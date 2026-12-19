@@ -29,3 +29,6 @@ Each dated entry is stored as a separate file under `changes/YYYY-MM-DD/`.
 - [00:21 +05:30 - Limit skill use to relevant guidance](changes/2026-12-20/0021-limit-skill-use-to-relevant-guidance.md)
 - [00:31 +05:30 - Add QA validation skill](changes/2026-12-20/0031-add-qa-validation-skill.md)
 - [00:40 +05:30 - Split change history into individual files](changes/2026-12-20/0040-split-change-history-into-individual-files.md)
+- [01:01 +05:30 - Define branch promotion and push confirmation flow](changes/2026-12-20/0101-define-branch-promotion-and-push-confirmation-flow.md)
+- [01:08 +05:30 - Create local development databases](changes/2026-12-20/0108-create-local-development-databases.md)
+- [01:32 +05:30 - Create conceptual database design image](changes/2026-12-20/0132-create-conceptual-database-design-image.md)

@@ -69,6 +69,12 @@ Read-only Git operations do not require this gate:
 Do not use indirect or implied permission. A general request to "fix the
 issue" is not permission to commit or push.
 
+Before every push, ask the user which branch they want as the destination
+unless the current request names it. Use the ask-user tool when the branch is
+unspecified. Confirm the remote as well if it is not unambiguous; never infer
+the destination branch from the checked-out branch, upstream, or default
+branch.
+
 Before a Git action, state:
 
 ```text
@@ -124,12 +130,30 @@ Use a focused commit message that describes the change.
 Only push after:
 
 1. The user explicitly permits pushing.
-2. The exact remote and branch are confirmed.
+2. The user has confirmed the destination branch for this push and the remote
+   is clear.
 3. The commit is complete and validated.
 4. The repository has no unexpected user changes that would be overwritten.
 
 Never force-push unless the user explicitly requests force-push and confirms
 the target branch.
+
+## Branch promotion flow
+
+For feature and bug-fix work, follow this sequence:
+
+1. Create and work on `feature/<slug>` or `bugfix/<slug>`, based on the latest
+   `dev` branch.
+2. Promote the completed change to `dev` only after the relevant QA test cases,
+   automated checks, formatting, lint, build, and review requirements pass.
+3. Promote from `dev` to `main` only after the complete applicable release
+   checks pass, QA has no unresolved blockers, and the change is ready for
+   release.
+
+At each push or promotion, ask the user to confirm the destination branch
+unless the current request already specifies it. Do not automatically merge,
+push to `dev`, or push to `main` when checks pass. If a required check cannot
+run or fails, disclose it and get the user's direction before promotion.
 
 ## Conflict and ambiguity
 

@@ -1,0 +1,225 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2200" height="1700" viewBox="0 0 2200 1700" role="img" aria-labelledby="title description">
+  <title id="title">Food Delivery System database design</title>
+  <desc id="description">Conceptual SQL Server entity relationship diagram for customers, restaurants, menu items, orders, payments, reviews, delivery trips, and Saver batching.</desc>
+  <defs>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#15233d" flood-opacity=".12"/>
+    </filter>
+    <style>
+      text { font-family: "Segoe UI", Arial, sans-serif; fill: #1d2b45; }
+      .title { font-size: 34px; font-weight: 700; }
+      .subtitle { font-size: 17px; fill: #53627a; }
+      .section { font-size: 15px; font-weight: 700; letter-spacing: 1.4px; fill: #62728b; }
+      .table { filter: url(#shadow); }
+      .header-text { font-size: 19px; font-weight: 700; fill: #fff; }
+      .field { font-size: 14px; }
+      .type { font-size: 12px; fill: #65748b; text-anchor: end; }
+      .key { font-size: 11px; font-weight: 700; fill: #375df5; }
+      .fk { fill: #158b85; }
+      .line { fill: none; stroke: #8d9bb0; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+      .line-dot { fill: #fff; stroke: #718198; stroke-width: 2; }
+      .note-title { font-size: 16px; font-weight: 700; fill: #243650; }
+      .note { font-size: 14px; fill: #40516b; }
+      .legend { font-size: 13px; fill: #52627a; }
+    </style>
+  </defs>
+
+  <rect width="2200" height="1700" fill="#f4f7fb"/>
+  <text class="title" x="60" y="58">Food Delivery System — Database Design</text>
+  <text class="subtitle" x="60" y="88">Conceptual ERD proposal • Microsoft SQL Server • image only — no schema or database has been implemented</text>
+
+  <text class="section" x="60" y="122">IDENTITY &amp; LOCATIONS</text>
+  <text class="section" x="580" y="122">RESTAURANTS &amp; ORDERS</text>
+  <text class="section" x="1660" y="122">DELIVERY &amp; BATCHING</text>
+
+  <g aria-label="Foreign key relationships">
+    <path class="line" d="M460 200 H530 V405 H1060 V200 H1100"/>
+    <path class="line" d="M260 310 V430"/>
+    <path class="line" d="M580 245 H520 V555 H460"/>
+    <path class="line" d="M790 390 V500"/>
+    <path class="line" d="M1100 235 H1050 V580 H1000"/>
+    <path class="line" d="M1310 360 V450"/>
+    <path class="line" d="M1100 280 H1070 V785 H900 V820"/>
+    <path class="line" d="M1000 285 H1045 V780 H650 V820"/>
+    <path class="line" d="M460 555 H520 V770 H635 V820"/>
+    <path class="line" d="M1000 980 H1100"/>
+    <path class="line" d="M1310 660 V820"/>
+    <path class="line" d="M570 980 H460"/>
+    <path class="line" d="M805 1160 V1230"/>
+    <path class="line" d="M1000 1090 H1050 V1290 H1100"/>
+    <path class="line" d="M1000 180 H1055 V1170 H1120 V1190"/>
+    <path class="line" d="M1520 260 H1550 V1290 H1520"/>
+    <path class="line" d="M1895 440 V520"/>
+    <path class="line" d="M2130 300 H2180 V990 H2130"/>
+    <path class="line" d="M1000 1110 H1040 V1170 H1640 V990 H1660"/>
+    <circle class="line-dot" cx="260" cy="140" r="4"/>
+    <circle class="line-dot" cx="1310" cy="140" r="4"/>
+  </g>
+
+  <g class="table" transform="translate(60 140)">
+    <rect width="400" height="170" rx="10" fill="#fff"/>
+    <path d="M10 0 H390 Q400 0 400 10 V48 H0 V10 Q0 0 10 0" fill="#6078a5"/>
+    <text class="header-text" x="18" y="31">CITIES</text>
+    <text class="key" x="18" y="75">PK</text><text class="field" x="52" y="75">city_id</text><text class="type" x="382" y="75">bigint</text>
+    <text class="key" x="18" y="103">UQ</text><text class="field" x="52" y="103">name, state, country_code</text>
+    <text class="field" x="52" y="131">is_active</text><text class="type" x="382" y="131">bit</text>
+  </g>
+
+  <g class="table" transform="translate(580 140)">
+    <rect width="420" height="250" rx="10" fill="#fff"/>
+    <path d="M10 0 H410 Q420 0 420 10 V48 H0 V10 Q0 0 10 0" fill="#6078a5"/>
+    <text class="header-text" x="18" y="31">USERS</text>
+    <text class="key" x="18" y="75">PK</text><text class="field" x="52" y="75">user_id</text><text class="type" x="402" y="75">bigint</text>
+    <text class="key" x="18" y="103">UQ</text><text class="field" x="52" y="103">email</text><text class="type" x="402" y="103">nvarchar(254)</text>
+    <text class="field" x="52" y="131">phone, password_hash</text><text class="type" x="402" y="131">nvarchar</text>
+    <text class="field" x="52" y="159">role: CUSTOMER / RESTAURANT / RIDER</text>
+    <text class="field" x="52" y="187">is_active</text><text class="type" x="402" y="187">bit</text>
+    <text class="field" x="52" y="215">created_at</text><text class="type" x="402" y="215">datetime2</text>
+  </g>
+
+  <g class="table" transform="translate(1100 140)">
+    <rect width="420" height="220" rx="10" fill="#fff"/>
+    <path d="M10 0 H410 Q420 0 420 10 V48 H0 V10 Q0 0 10 0" fill="#159a91"/>
+    <text class="header-text" x="18" y="31">RESTAURANTS</text>
+    <text class="key" x="18" y="75">PK</text><text class="field" x="52" y="75">restaurant_id</text><text class="type" x="402" y="75">bigint</text>
+    <text class="key fk" x="18" y="103">FK</text><text class="field" x="52" y="103">city_id → CITIES</text>
+    <text class="field" x="52" y="131">name, address_text</text><text class="type" x="402" y="131">nvarchar</text>
+    <text class="field" x="52" y="159">latitude, longitude</text><text class="type" x="402" y="159">decimal(9,6)</text>
+    <text class="field" x="52" y="187">is_active</text><text class="type" x="402" y="187">bit</text>
+  </g>
+
+  <g class="table" transform="translate(1660 140)">
+    <rect width="470" height="300" rx="10" fill="#fff"/>
+    <path d="M10 0 H460 Q470 0 470 10 V48 H0 V10 Q0 0 10 0" fill="#e58a31"/>
+    <text class="header-text" x="18" y="31">DELIVERY_TRIPS</text>
+    <text class="key" x="18" y="75">PK</text><text class="field" x="52" y="75">trip_id</text><text class="type" x="452" y="75">bigint</text>
+    <text class="key fk" x="18" y="103">FK</text><text class="field" x="52" y="103">restaurant_id → RESTAURANTS</text>
+    <text class="key fk" x="18" y="131">FK</text><text class="field" x="52" y="131">rider_user_id → RIDER_PROFILES</text>
+    <text class="field" x="52" y="159">delivery_type: EXPRESS / SAVER</text>
+    <text class="field" x="52" y="187">status: OPEN / CLOSED / ASSIGNED / ...</text>
+    <text class="field" x="52" y="215">anchor_latitude, anchor_longitude</text><text class="type" x="452" y="215">decimal(9,6)</text>
+    <text class="field" x="52" y="243">opened_at, closes_at, closed_at</text><text class="type" x="452" y="243">datetime2</text>
+  </g>
+
+  <g class="table" transform="translate(60 430)">
+    <rect width="400" height="250" rx="10" fill="#fff"/>
+    <path d="M10 0 H390 Q400 0 400 10 V48 H0 V10 Q0 0 10 0" fill="#6078a5"/>
+    <text class="header-text" x="18" y="31">CUSTOMER_ADDRESSES</text>
+    <text class="key" x="18" y="75">PK</text><text class="field" x="52" y="75">address_id</text><text class="type" x="382" y="75">bigint</text>
+    <text class="key fk" x="18" y="103">FK</text><text class="field" x="52" y="103">customer_user_id → USERS</text>
+    <text class="key fk" x="18" y="131">FK</text><text class="field" x="52" y="131">city_id → CITIES</text>
+    <text class="field" x="52" y="159">label, address_text</text><text class="type" x="382" y="159">nvarchar</text>
+    <text class="field" x="52" y="187">latitude, longitude</text><text class="type" x="382" y="187">decimal(9,6)</text>
+    <text class="field" x="52" y="215">is_default</text><text class="type" x="382" y="215">bit</text>
+  </g>
+
+  <g class="table" transform="translate(580 500)">
+    <rect width="420" height="160" rx="10" fill="#fff"/>
+    <path d="M10 0 H410 Q420 0 420 10 V48 H0 V10 Q0 0 10 0" fill="#159a91"/>
+    <text class="header-text" x="18" y="31">RESTAURANT_USERS</text>
+    <text class="key fk" x="18" y="75">PK/FK</text><text class="field" x="75" y="75">restaurant_id → RESTAURANTS</text>
+    <text class="key fk" x="18" y="103">PK/FK</text><text class="field" x="75" y="103">user_id → USERS</text>
+    <text class="field" x="75" y="131">staff_role</text><text class="type" x="402" y="131">nvarchar(20)</text>
+  </g>
+
+  <g class="table" transform="translate(1100 450)">
+    <rect width="420" height="210" rx="10" fill="#fff"/>
+    <path d="M10 0 H410 Q420 0 420 10 V48 H0 V10 Q0 0 10 0" fill="#159a91"/>
+    <text class="header-text" x="18" y="31">MENU_ITEMS</text>
+    <text class="key" x="18" y="75">PK</text><text class="field" x="52" y="75">menu_item_id</text><text class="type" x="402" y="75">bigint</text>
+    <text class="key fk" x="18" y="103">FK</text><text class="field" x="52" y="103">restaurant_id → RESTAURANTS</text>
+    <text class="field" x="52" y="131">name, description</text><text class="type" x="402" y="131">nvarchar</text>
+    <text class="field" x="52" y="159">current_price</text><text class="type" x="402" y="159">decimal(10,2)</text>
+    <text class="field" x="52" y="187">is_available, is_active</text><text class="type" x="402" y="187">bit</text>
+  </g>
+
+  <g class="table" transform="translate(1660 520)">
+    <rect width="470" height="170" rx="10" fill="#fff"/>
+    <path d="M10 0 H460 Q470 0 470 10 V48 H0 V10 Q0 0 10 0" fill="#e58a31"/>
+    <text class="header-text" x="18" y="31">RIDER_PROFILES</text>
+    <text class="key fk" x="18" y="75">PK/FK</text><text class="field" x="75" y="75">user_id → USERS</text>
+    <text class="field" x="75" y="103">is_available</text><text class="type" x="452" y="103">bit</text>
+    <text class="field" x="75" y="131">vehicle_type</text><text class="type" x="452" y="131">nvarchar(30)</text>
+  </g>
+
+  <g class="table" transform="translate(60 850)">
+    <rect width="400" height="220" rx="10" fill="#fff"/>
+    <path d="M10 0 H390 Q400 0 400 10 V48 H0 V10 Q0 0 10 0" fill="#cf5272"/>
+    <text class="header-text" x="18" y="31">PAYMENTS</text>
+    <text class="key" x="18" y="75">PK</text><text class="field" x="52" y="75">payment_id</text><text class="type" x="382" y="75">bigint</text>
+    <text class="key fk" x="18" y="103">FK</text><text class="field" x="52" y="103">order_id → ORDERS</text>
+    <text class="field" x="52" y="131">method: COD / ONLINE</text>
+    <text class="field" x="52" y="159">status: PENDING / PAID / FAILED / ...</text>
+    <text class="field" x="52" y="187">amount, paid_at, provider_reference</text>
+  </g>
+
+  <g class="table" transform="translate(570 820)">
+    <rect width="430" height="340" rx="10" fill="#fff"/>
+    <path d="M10 0 H420 Q430 0 430 10 V48 H0 V10 Q0 0 10 0" fill="#7655c8"/>
+    <text class="header-text" x="18" y="31">ORDERS</text>
+    <text class="key" x="18" y="75">PK</text><text class="field" x="52" y="75">order_id</text><text class="type" x="412" y="75">bigint</text>
+    <text class="key fk" x="18" y="103">FK</text><text class="field" x="52" y="103">customer_user_id → USERS</text>
+    <text class="key fk" x="18" y="131">FK</text><text class="field" x="52" y="131">restaurant_id → RESTAURANTS</text>
+    <text class="key fk" x="18" y="159">FK</text><text class="field" x="52" y="159">address_id → CUSTOMER_ADDRESSES</text>
+    <text class="field" x="52" y="187">delivery_type: EXPRESS / SAVER</text>
+    <text class="field" x="52" y="215">status: PLACED / ACCEPTED / ...</text>
+    <text class="field" x="52" y="243">subtotal, delivery_fee, tax, total</text><text class="type" x="412" y="243">decimal(10,2)</text>
+    <text class="field" x="52" y="271">delivery_address_snapshot</text><text class="type" x="412" y="271">nvarchar(500)</text>
+    <text class="field" x="52" y="299">delivery_latitude, delivery_longitude</text><text class="type" x="412" y="299">decimal(9,6)</text>
+    <text class="field" x="52" y="327">created_at</text><text class="type" x="412" y="327">datetime2</text>
+  </g>
+
+  <g class="table" transform="translate(1100 820)">
+    <rect width="420" height="240" rx="10" fill="#fff"/>
+    <path d="M10 0 H410 Q420 0 420 10 V48 H0 V10 Q0 0 10 0" fill="#7655c8"/>
+    <text class="header-text" x="18" y="31">ORDER_ITEMS</text>
+    <text class="key" x="18" y="75">PK</text><text class="field" x="52" y="75">order_item_id</text><text class="type" x="402" y="75">bigint</text>
+    <text class="key fk" x="18" y="103">FK</text><text class="field" x="52" y="103">order_id → ORDERS</text>
+    <text class="key fk" x="18" y="131">FK</text><text class="field" x="52" y="131">menu_item_id → MENU_ITEMS</text>
+    <text class="field" x="52" y="159">item_name_snapshot</text><text class="type" x="402" y="159">nvarchar(150)</text>
+    <text class="field" x="52" y="187">unit_price_snapshot, line_total</text><text class="type" x="402" y="187">decimal(10,2)</text>
+    <text class="field" x="52" y="215">quantity</text><text class="type" x="402" y="215">int</text>
+  </g>
+
+  <g class="table" transform="translate(1660 900)">
+    <rect width="470" height="180" rx="10" fill="#fff"/>
+    <path d="M10 0 H460 Q470 0 470 10 V48 H0 V10 Q0 0 10 0" fill="#e58a31"/>
+    <text class="header-text" x="18" y="31">TRIP_ORDERS</text>
+    <text class="key fk" x="18" y="75">PK/FK</text><text class="field" x="75" y="75">trip_id → DELIVERY_TRIPS</text>
+    <text class="key fk" x="18" y="103">UQ/FK</text><text class="field" x="75" y="103">order_id → ORDERS</text>
+    <text class="field" x="75" y="131">drop_sequence</text><text class="type" x="452" y="131">int</text>
+    <text class="legend" x="75" y="157">UNIQUE(order_id): one trip per order</text>
+  </g>
+
+  <g class="table" transform="translate(570 1230)">
+    <rect width="430" height="220" rx="10" fill="#fff"/>
+    <path d="M10 0 H420 Q430 0 430 10 V48 H0 V10 Q0 0 10 0" fill="#6078a5"/>
+    <text class="header-text" x="18" y="31">ORDER_STATUS_HISTORY</text>
+    <text class="key" x="18" y="75">PK</text><text class="field" x="52" y="75">history_id</text><text class="type" x="412" y="75">bigint</text>
+    <text class="key fk" x="18" y="103">FK</text><text class="field" x="52" y="103">order_id → ORDERS</text>
+    <text class="key fk" x="18" y="131">FK</text><text class="field" x="52" y="131">changed_by_user_id → USERS</text>
+    <text class="field" x="52" y="159">from_status, to_status</text>
+    <text class="field" x="52" y="187">changed_at, note</text><text class="type" x="412" y="187">datetime2</text>
+  </g>
+
+  <g class="table" transform="translate(1100 1190)">
+    <rect width="420" height="200" rx="10" fill="#fff"/>
+    <path d="M10 0 H410 Q420 0 420 10 V48 H0 V10 Q0 0 10 0" fill="#6078a5"/>
+    <text class="header-text" x="18" y="31">CUSTOMER_REVIEWS</text>
+    <text class="key" x="18" y="75">PK</text><text class="field" x="52" y="75">review_id</text><text class="type" x="402" y="75">bigint</text>
+    <text class="key fk" x="18" y="103">UQ/FK</text><text class="field" x="75" y="103">order_id → ORDERS</text>
+    <text class="key fk" x="18" y="131">FK</text><text class="field" x="52" y="131">customer_user_id → USERS</text>
+    <text class="key fk" x="18" y="159">FK</text><text class="field" x="52" y="159">restaurant_id → RESTAURANTS</text>
+    <text class="field" x="52" y="187">rating (1–5), comment, created_at</text>
+  </g>
+
+  <g>
+    <rect x="60" y="1500" width="2070" height="145" rx="12" fill="#e8eef8" stroke="#d3ddec"/>
+    <text class="note-title" x="84" y="1532">Important model rules</text>
+    <text class="note" x="84" y="1560">• Express order = its own trip. Saver trips match the same restaurant and nearby drops; maximum 4 orders, fixed 10-minute closes_at.</text>
+    <text class="note" x="84" y="1587">• Order address and item price/name are snapshots, so edits to saved addresses or menus do not rewrite order history.</text>
+    <text class="note" x="84" y="1614">• Trip/order and payment transitions must be enforced transactionally; enforce order-state rules and review eligibility in the service layer.</text>
+    <text class="legend" x="84" y="1637">Keys: PK primary key • FK foreign key • UQ unique • connector denotes an FK relationship (one-to-many unless uniqueness limits it).</text>
+    <text class="legend" x="1260" y="1637">Proposal for review only. A reporting date dimension can be added later; transactional timestamps are stored directly.</text>
+  </g>
+</svg>

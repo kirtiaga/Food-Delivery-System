@@ -97,6 +97,29 @@ git pull --ff-only origin dev
 git switch -c bugfix/<descriptive-slug>
 ```
 
+## Promotion flow
+
+Use this sequence for feature and bug-fix changes:
+
+```text
+feature/<slug> or bugfix/<slug> -> dev -> main
+```
+
+- Develop the change on its feature or bugfix branch, created from the latest
+  `dev`.
+- Promote it to `dev` only after the applicable QA cases, tests, formatting,
+  lint, build, and review checks pass.
+- Promote from `dev` to `main` only after the full applicable release checks
+  pass and there are no unresolved QA blockers.
+- Ask the user which branch to push to before every push unless the current
+  request already names the destination. Confirm the remote too if it is
+  unclear. Do not infer the destination branch from the active branch or its
+  upstream.
+- Do not automatically push, merge, or promote a change when checks pass.
+  Obtain explicit user authorization for each push and promotion.
+- If any required check fails or cannot run, report that before asking to
+  proceed; do not present the change as release-ready.
+
 ## Branch protection
 
 - Never create, rename, or switch branches as an unintended side effect.
