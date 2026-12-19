@@ -13,29 +13,36 @@ finished.
 
 The persistent records are stored in:
 
-- [CHANGE_LOG.md](../../project-history/CHANGE_LOG.md)
+- [CHANGE_LOG.md](../../project-history/CHANGE_LOG.md) - navigation index
+- `../../project-history/changes/YYYY-MM-DD/HHMM-short-title.md` - one detailed
+  record per work item
 - [DECISIONS.md](../../project-history/DECISIONS.md)
 - [OPEN_ISSUES.md](../../project-history/OPEN_ISSUES.md)
+
+Keep detailed change records in separate files grouped by date. Name each
+record `HHMM-short-title.md` using the project's local time and a concise
+lowercase hyphenated title. Update `CHANGE_LOG.md` with a link under the
+matching date; do not put full change details in the index.
 
 ## Mandatory behavior
 
 Apply `decision-brainstorming` before a non-trivial or ambiguous architecture,
 requirements, feature, library, API, UX, database, security, or trade-off
 decision. Record the approved result in `DECISIONS.md` and the task history in
-`CHANGE_LOG.md`.
+the relevant dated change-entry file.
 
 Before making a change:
 
 1. Read the existing project history files.
-2. Add or update an entry for the work item before implementation when the
-   change is more than a trivial read-only task.
+2. Create or update the work item's dated entry file before implementation
+   when the change is more than a trivial read-only task.
 3. Record the reason for the change and the affected files.
 4. Use the relevant project skills, standards, and checklists.
 
 After making a change:
 
-1. Add a new change-log entry for every added, modified, removed, renamed, or
-   restored file or behavior.
+1. Complete the work item's entry file and update the index for every added,
+   modified, removed, renamed, or restored file or behavior.
 2. Record the reason, implementation summary, alternatives considered, tests,
    validation, limitations, and follow-up work.
 3. Update `DECISIONS.md` for architecture, framework, API, database, security,
@@ -74,9 +81,9 @@ Record changes of all sizes, including:
 - Temporary workarounds
 - External package or service decisions
 
-## Change-log format
+## Entry-file format
 
-Append entries using this structure:
+Use this structure in each dated entry file:
 
 ```markdown
 ## YYYY-MM-DD HH:MM TZ - <short title>
@@ -135,7 +142,8 @@ frontend | backend | test | documentation | security | performance | PR feedback
 ```
 
 For a one-line edit, use a shorter entry, but still record the file, reason,
-before/after behavior, validation, and commit/push status.
+before/after behavior, validation, and commit/push status. Never append
+detailed work entries to `CHANGE_LOG.md`; it is only an index.
 
 ## Decision format
 

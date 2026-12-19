@@ -31,6 +31,33 @@ for database and script review.
 
 **Supersedes:** None
 
+## 2026-12-20 - Use the provided product PDFs as the project source of truth
+
+**Context:** Three product PDFs define the roles, screens, APIs, statuses,
+batching, and delivery behavior for the Food-Delivery-System.
+
+**Decision:** Use these PDF requirements as the canonical product context,
+documented in `docs/PROJECT_CONTEXT.md`, with implementation routed through
+the `project-context` skill.
+
+**Reason:** This keeps future work aligned with the same customer, restaurant,
+rider, Express, Saver, and smart-batching requirements.
+
+**Alternatives rejected:**
+
+- Implementing from memory or chat summaries - rejected
+- Treating prototype-only behavior as production requirements - rejected
+- Following PostgreSQL/Node.js text in the PDF over the approved Python,
+  React, and SQL Server stack - rejected
+
+**Consequences:**
+
+- Feature, bug, review, test, and architecture work must check product context
+- Source details remain in the repository instead of only chat history
+- Product conflicts require a recorded decision before implementation
+
+**Supersedes:** None
+
 ## 2026-12-19 - Use structured decision and brainstorming
 
 **Context:** The project can make many architecture and implementation

@@ -1,0 +1,226 @@
+# Food Delivery System Project Context
+
+## Product summary
+
+The application is a backend-driven food delivery system for three roles:
+
+- Customer
+- Restaurant
+- Rider
+
+It supports restaurant browsing, menus, carts, order placement and tracking,
+restaurant fulfilment, rider trips, cash on delivery, and smart batching for
+Saver orders.
+
+## Confirmed technology
+
+- Backend: Python
+- Frontend: React
+- Database: Microsoft SQL Server
+- Database review: SQL Server Management Studio
+- Authentication: JWT
+- API style: REST
+- Architecture: routes/controllers, services, repositories or their established
+  equivalents
+- Testing: Python backend tests and React frontend tests
+
+The source PDFs mention a PostgreSQL/Node.js example. That is not the active
+project stack. This project uses Python, React, and SQL Server unless a later
+approved architecture decision says otherwise.
+
+## Delivery types
+
+| Type    | Fee | Trip behavior                                          |
+| ------- | --- | ------------------------------------------------------ |
+| Express | ₹40 | One order in its own trip                              |
+| Saver   | ₹20 | May join an open nearby batch from the same restaurant |
+
+The server calculates item totals, delivery fees, grand totals, and estimates.
+Saver fee remains ₹20 when the order is placed even if nobody joins.
+
+## Smart batching
+
+A Saver order joins an existing open batch when:
+
+1. It uses the same restaurant.
+2. Its drop point is within 300 meters of the batch's first-order anchor.
+3. The batch has been open less than 10 minutes.
+4. The batch has fewer than 4 orders.
+
+The batch closes after 10 minutes or at 4 orders. Store `closes_at` on the
+batch and let the server close expired batches with a scheduled job. The demo
+may use a shorter configurable timer. Never reset the timer for new orders.
+
+Joining or creating a batch must lock the restaurant row in a transaction.
+This prevents duplicate batches, last-place races, and overfilled batches.
+
+Use Haversine distance for approximate straight-line matching. Use the
+restaurant and customer drop coordinates from stored addresses.
+
+## Order lifecycle
+
+```text
+PLACED -> ACCEPTED -> PREPARING -> OUT_FOR_DELIVERY -> DELIVERED
+PLACED -> CANCELLED
+PLACED -> CANCELLED (restaurant rejection)
+```
+
+Role permissions:
+
+- System creates `PLACED`
+- Customer cancels eligible `PLACED` orders
+- Restaurant accepts, rejects, or prepares orders
+- Rider performs pickup and delivery handover transitions
+
+The rider cannot mark pickup until every active order in the trip is
+`PREPARING`. Pickup moves all active trip orders to `OUT_FOR_DELIVERY`.
+
+## Trip lifecycle
+
+```text
+OPEN -> CLOSED -> ASSIGNED -> COMPLETED
+                     -> CANCELLED
+```
+
+The trip/batch status applies to Express and Saver:
+
+- Express trip closes immediately and contains one order.
+- Saver trip closes by timer or 4 orders.
+- Rider assignment uses a single successful atomic update.
+- Delivered drops are visited nearest-first.
+- COD payment becomes PAID for the delivered order.
+- The trip completes after the last drop.
+
+## Customer screens
+
+1. Login
+2. Home
+3. Restaurant menu
+4. Checkout
+5. Order tracking
+6. My orders
+
+Tracking updates order status and, for Saver, batch countdown and order count.
+The cancel action appears only while cancellation is allowed.
+
+## Restaurant screens
+
+1. Login
+2. Incoming and active orders
+3. Batch/trip status
+4. Menu management
+
+The restaurant can accept or reject placed orders and mark accepted orders
+preparing. The restaurant can move all batch orders one stage as a convenience
+operation only when each individual transition is valid.
+
+## Rider screens
+
+1. Login
+2. Available trips
+3. Trip details
+4. Pickup handover
+5. Ordered drops
+6. Completion
+
+Only one rider may accept a trip. Pickup is disabled until all active orders are
+preparing. Delivered appears for one nearest-first drop at a time.
+
+## Core entities
+
+- `users`
+- `restaurants`
+- `menu_items`
+- `addresses`
+- `batches` / trips
+- `orders`
+- `order_items`
+- `payments`
+
+Use SQL Server migrations or ordered versioned SQL scripts. Apply constraints,
+indexes, transactions, and foreign keys that preserve business rules.
+
+## API families
+
+- `POST /api/auth/register`
+- `POST /api/auth/login`
+- `GET /api/restaurants`
+- `GET /api/restaurants/:id/menu`
+- `POST /api/batches/check`
+- `POST /api/orders`
+- `GET /api/orders`
+- `GET /api/orders/:id`
+- `PATCH /api/orders/:id/status`
+- `GET /api/trips/available`
+- `POST /api/trips/:id/accept`
+- `GET /api/trips/:id`
+- `POST /api/trips/:id/pickup`
+- `PUT /api/menu-items/:id`
+
+The API list is a product baseline. Final routes must remain documented and
+consistent, and implementation details must not change without an approved
+architecture or API decision.
+
+## Roles and security
+
+Supported roles:
+
+- `CUSTOMER`
+- `RESTAURANT`
+- `RIDER`
+
+Requirements:
+
+- JWT authentication
+- Password hashing
+- Role and ownership authorization
+- Customer address ownership
+- Restaurant menu and order ownership
+- No rider status changes for another rider
+- Parameterized SQL
+- Server-authoritative totals and status transitions
+- Secret-free logs and environment configuration
+
+## Testing
+
+Required coverage includes:
+
+- Express and Saver placement
+- 300-meter batching boundary
+- Same-restaurant matching
+- 10-minute expiry
+- Four-order close
+- Fixed Saver fee
+- Last-place concurrency
+- Concurrent first-order batching
+- Duplicate rider acceptance
+- Cancellation and restaurant rejection
+- Handover waiting and pickup
+- Nearest-first deliveries
+- COD payment status
+- Role authorization
+- Invalid menu items and addresses
+
+Use deterministic timers and locations in tests.
+
+## Prototype exclusions
+
+The clickable prototype is a UX reference only. Do not copy its in-memory
+behavior into production. The real system must:
+
+- Persist all state
+- Use server timers
+- Validate orders and addresses
+- Store prices and totals
+- Refresh or stream live status
+- Use SQL Server transactions
+
+## Source material
+
+- `Food Delivery System Screens and End-to-End Flow.pdf`
+- `Food_Delivery_Smart_Batching_System.pdf`
+- `Food_Delivery_Screens_and_Flow.pdf`
+
+The PDFs are under `C:\Users\kirti.agarwal\Downloads` unless moved into the
+project. They describe product behavior and screen flow, not final framework
+choices.

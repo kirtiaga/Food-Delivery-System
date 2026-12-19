@@ -16,14 +16,21 @@ tests, or pushes for **Food-Delivery-System**.
 Before writing code or changing a repository, inspect the available project
 skills in `.cursor/skills/` and determine which skills apply.
 
+Use only skills that are relevant to the current task. Do not load, invoke, or
+apply unrelated skills just because they are available. If the task scope
+changes, reassess which skills are relevant.
+
 Examples:
 
-- Code review or PR review: use `pr-review`
+- Working on Food-Delivery-System requirements or implementation: use `project-context`
+- Developing a feature or fixing a bug: use `project-context`,
+  `qa-validation`, and `project-change-log`
+- Reviewing a PR, diff, or branch: use `pr-review`
 - Architecture, requirements, feature, library, UX, or trade-off decisions: use `decision-brainstorming`
+- Creating or changing a Git branch: use `branch-naming`
 - Every implementation or repository change: use `project-change-log`
-- Implementation, testing, or debugging: use `pr-review` and every additional
-  project skill that covers the changed area
-- Pull request comment resolution: use `pr-review` and `mandatory-skill`
+- Pull request comment resolution: use `pr-review` and `mandatory-skill`;
+  also use `qa-validation` if code behavior changes
 - Git operations: use `mandatory-skill`
 
 Rules:
