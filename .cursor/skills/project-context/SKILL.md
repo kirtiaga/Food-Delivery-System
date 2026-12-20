@@ -17,6 +17,51 @@ technical or product decision. If it conflicts with a later approved decision,
 update this context through `project-change-log` and `DECISIONS.md`; do not
 silently choose one version.
 
+## Approved sources and conflict handling
+
+Use the current approved materials according to their scope:
+
+- `C:\Users\kirti.agarwal\Downloads\Clean_Code_Guide_Book.pdf` defines the
+  code-quality practices to apply across Python, React, and SQL work.
+- `C:\Users\kirti.agarwal\Downloads\Food Delivery Order Ecosystem-2026-12-15-103120.pdf`
+  is the conceptual database ERD and describes the intended entities and
+  relationships.
+- `docs/PROJECT_CONTEXT.md`, `DECISIONS.md`, and the current versioned SQL
+  migrations record the project-approved behavior and implemented physical
+  database model.
+
+The Clean Code guide and ERD do not change the approved Flask, React, and
+Microsoft SQL Server stack. Treat the ERD as a conceptual model: use the
+versioned SQL migrations and database documentation for actual SQL Server
+object names and constraints. Do not rename or reshape existing database
+objects just to match a naming example in a guide. If approved product
+requirements, an ERD, and the implemented schema materially conflict, stop
+before making an incompatible change and resolve it through the project
+decision and change-log workflow.
+
+## Clean Code practices
+
+Apply these practices to every code change:
+
+- Choose precise names and keep functions, methods, and components focused on
+  one clear responsibility.
+- Prefer straightforward control flow and cohesive modules; avoid duplication,
+  unnecessary indirection, and premature abstractions.
+- Keep comments for intent, constraints, or non-obvious decisions; do not
+  narrate code that is already clear.
+- Validate inputs at boundaries, handle failures explicitly, release resources
+  reliably, and avoid silent fallbacks or broad exception handling.
+- Keep business rules in the appropriate backend/domain layer, not solely in
+  React or persistence plumbing.
+- Add focused, behavior-oriented tests for changed logic and relevant edge
+  cases; keep changes and cleanup limited to the requested scope.
+- Follow the repository's configured formatters and linters: Black/Ruff for
+  Python and Prettier/ESLint for JavaScript and React. Do not add tooling
+  without an established need and approval.
+- Preserve existing conventions in touched code. Use Python `snake_case` and
+  `UPPER_CASE` constants, React component `PascalCase` and JavaScript
+  `camelCase`; follow the current SQL schema's naming for existing objects.
+
 ## Purpose
 
 Build a backend-driven food delivery application with:
@@ -29,7 +74,7 @@ Build a backend-driven food delivery application with:
 - Cash on delivery
 - Role-based authentication and authorization
 - Relational SQL Server persistence
-- Python REST APIs
+- Flask REST APIs
 - React web applications
 
 ## Mandatory project alignment

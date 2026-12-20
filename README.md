@@ -8,9 +8,10 @@ should be reviewed and managed using SQL Server Management Studio (SSMS).
 
 ## Current project status
 
-This repository currently contains the initial development setup and project
-governance files. Application source code, database schema, React dependencies,
-and Python application frameworks are not yet implemented.
+This repository contains the initial development setup, project governance,
+and a versioned SQL Server schema with test data. Application source code,
+React dependencies, and Flask backend dependencies/scaffolding are not yet
+implemented.
 
 ## Development tools
 
@@ -89,7 +90,7 @@ pushing, use the project formatting, linting, testing, and review skills.
 
 ## Next setup
 
-- Select Django, FastAPI, or Flask for the Python backend
+- Create the Flask backend structure and install its dependencies
 - Install React and its test dependencies
 - Define the application folder structure
 - Configure SQL Server connection settings through environment variables

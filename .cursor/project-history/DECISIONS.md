@@ -31,6 +31,38 @@ for database and script review.
 
 **Supersedes:** None
 
+## 2026-12-20 - Implement the initial SQL Server database schema
+
+**Context:** The approved conceptual ERD is ready to become a working schema.
+The project has separate `FoodDelivery_Test` and `FoodDelivery_Prod` databases;
+the application code is not yet implemented.
+
+**Decision:** Implement the ERD as ordered, versioned SQL Server scripts,
+separate schema creation from demo seeding, and apply both only to
+`FoodDelivery_Test`. Model delivery trips for Express and Saver, preserve
+order-time address and item snapshots, and constrain trip/order relationships.
+
+**Reason:** Versioned scripts are reviewable, reproducible, testable in SSMS,
+and keep database changes aligned with source control. Demo records belong in
+the isolated test database, never in the application/demo database.
+
+**Alternatives rejected:**
+
+- Manual SSMS-only changes - rejected because they would not be reproducible or
+  tracked in source control
+- Applying dummy records to `FoodDelivery_Prod` - rejected to keep test data
+  isolated
+- PostgreSQL or MySQL scripts - rejected because the approved database is
+  Microsoft SQL Server
+
+**Consequences:** The schema will enforce keys, status/value domains,
+address/order ownership, same-restaurant/same-delivery-type trip membership,
+one trip per order, and trip capacity. Matching Saver orders by the 300-meter
+radius and fixed 10-minute deadline, and serializing batch creation/joining,
+remain application-service responsibilities.
+
+**Supersedes:** None
+
 ## 2026-12-20 - Use the provided product PDFs as the project source of truth
 
 **Context:** Three product PDFs define the roles, screens, APIs, statuses,
@@ -83,3 +115,26 @@ preserves user control, and prevents repeated brainstorming on resolved topics.
 - The project history can distinguish resolved decisions from open issues
 
 **Supersedes:** None
+
+## 2026-12-20 - Use Flask for the Python backend
+
+**Context:** The project selected Python for the backend, but deferred choosing
+its web framework.
+
+**Decision:** Use Flask to implement the Python REST API.
+
+**Reason:** The user explicitly selected Flask.
+
+**Alternatives rejected:**
+
+- Django - not selected
+- FastAPI - not selected
+
+**Consequences:**
+
+- New backend HTTP endpoints will use Flask.
+- The database driver or ORM, request-validation library, and Flask application
+  structure remain to be selected based on implementation needs.
+- No Flask code or dependencies are added by this decision alone.
+
+**Supersedes:** The framework deferral in "Use a Python and React project stack" (2026-12-19)

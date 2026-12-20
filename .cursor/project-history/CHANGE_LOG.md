@@ -32,3 +32,6 @@ Each dated entry is stored as a separate file under `changes/YYYY-MM-DD/`.
 - [01:01 +05:30 - Define branch promotion and push confirmation flow](changes/2026-12-20/0101-define-branch-promotion-and-push-confirmation-flow.md)
 - [01:08 +05:30 - Create local development databases](changes/2026-12-20/0108-create-local-development-databases.md)
 - [01:32 +05:30 - Create conceptual database design image](changes/2026-12-20/0132-create-conceptual-database-design-image.md)
+- [01:57 +05:30 - Implement SQL Server schema and demo data](changes/2026-12-20/0157-implement-database-schema-and-demo-data.md)
+- [19:27 +05:30 - Align project skills with approved guides](changes/2026-12-20/1927-align-project-skills-with-approved-guides.md)
+- [19:35 +05:30 - Select Flask backend](changes/2026-12-20/1935-select-flask-backend.md)

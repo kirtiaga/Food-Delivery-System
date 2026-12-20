@@ -26,7 +26,7 @@
 
   <rect width="2200" height="1700" fill="#f4f7fb"/>
   <text class="title" x="60" y="58">Food Delivery System — Database Design</text>
-  <text class="subtitle" x="60" y="88">Conceptual ERD proposal • Microsoft SQL Server • image only — no schema or database has been implemented</text>
+  <text class="subtitle" x="60" y="88">Microsoft SQL Server ERD • baseline implemented on FoodDelivery_Test • FoodDelivery_Prod untouched</text>
 
   <text class="section" x="60" y="122">IDENTITY &amp; LOCATIONS</text>
   <text class="section" x="580" y="122">RESTAURANTS &amp; ORDERS</text>
@@ -36,7 +36,7 @@
     <path class="line" d="M460 200 H530 V405 H1060 V200 H1100"/>
     <path class="line" d="M260 310 V430"/>
     <path class="line" d="M580 245 H520 V555 H460"/>
-    <path class="line" d="M790 390 V500"/>
+    <path class="line" d="M790 420 V500"/>
     <path class="line" d="M1100 235 H1050 V580 H1000"/>
     <path class="line" d="M1310 360 V450"/>
     <path class="line" d="M1100 280 H1070 V785 H900 V820"/>
@@ -45,11 +45,11 @@
     <path class="line" d="M1000 980 H1100"/>
     <path class="line" d="M1310 660 V820"/>
     <path class="line" d="M570 980 H460"/>
-    <path class="line" d="M805 1160 V1230"/>
+    <path class="line" d="M805 1220 V1230"/>
     <path class="line" d="M1000 1090 H1050 V1290 H1100"/>
     <path class="line" d="M1000 180 H1055 V1170 H1120 V1190"/>
     <path class="line" d="M1520 260 H1550 V1290 H1520"/>
-    <path class="line" d="M1895 440 V520"/>
+    <path class="line" d="M1895 470 V520"/>
     <path class="line" d="M2130 300 H2180 V990 H2130"/>
     <path class="line" d="M1000 1110 H1040 V1170 H1640 V990 H1660"/>
     <circle class="line-dot" cx="260" cy="140" r="4"/>
@@ -66,15 +66,16 @@
   </g>
 
   <g class="table" transform="translate(580 140)">
-    <rect width="420" height="250" rx="10" fill="#fff"/>
+    <rect width="420" height="280" rx="10" fill="#fff"/>
     <path d="M10 0 H410 Q420 0 420 10 V48 H0 V10 Q0 0 10 0" fill="#6078a5"/>
     <text class="header-text" x="18" y="31">USERS</text>
     <text class="key" x="18" y="75">PK</text><text class="field" x="52" y="75">user_id</text><text class="type" x="402" y="75">bigint</text>
     <text class="key" x="18" y="103">UQ</text><text class="field" x="52" y="103">email</text><text class="type" x="402" y="103">nvarchar(254)</text>
-    <text class="field" x="52" y="131">phone, password_hash</text><text class="type" x="402" y="131">nvarchar</text>
-    <text class="field" x="52" y="159">role: CUSTOMER / RESTAURANT / RIDER</text>
-    <text class="field" x="52" y="187">is_active</text><text class="type" x="402" y="187">bit</text>
-    <text class="field" x="52" y="215">created_at</text><text class="type" x="402" y="215">datetime2</text>
+    <text class="field" x="52" y="131">full_name</text><text class="type" x="402" y="131">nvarchar(120)</text>
+    <text class="field" x="52" y="159">phone, password_hash</text><text class="type" x="402" y="159">nvarchar</text>
+    <text class="field" x="52" y="187">role: CUSTOMER / RESTAURANT / RIDER</text>
+    <text class="field" x="52" y="215">is_active</text><text class="type" x="402" y="215">bit</text>
+    <text class="field" x="52" y="243">created_at</text><text class="type" x="402" y="243">datetime2</text>
   </g>
 
   <g class="table" transform="translate(1100 140)">
@@ -89,7 +90,7 @@
   </g>
 
   <g class="table" transform="translate(1660 140)">
-    <rect width="470" height="300" rx="10" fill="#fff"/>
+    <rect width="470" height="330" rx="10" fill="#fff"/>
     <path d="M10 0 H460 Q470 0 470 10 V48 H0 V10 Q0 0 10 0" fill="#e58a31"/>
     <text class="header-text" x="18" y="31">DELIVERY_TRIPS</text>
     <text class="key" x="18" y="75">PK</text><text class="field" x="52" y="75">trip_id</text><text class="type" x="452" y="75">bigint</text>
@@ -99,6 +100,7 @@
     <text class="field" x="52" y="187">status: OPEN / CLOSED / ASSIGNED / ...</text>
     <text class="field" x="52" y="215">anchor_latitude, anchor_longitude</text><text class="type" x="452" y="215">decimal(9,6)</text>
     <text class="field" x="52" y="243">opened_at, closes_at, closed_at</text><text class="type" x="452" y="243">datetime2</text>
+    <text class="field" x="52" y="271">assigned_at, completed_at</text><text class="type" x="452" y="271">datetime2</text>
   </g>
 
   <g class="table" transform="translate(60 430)">
@@ -154,7 +156,7 @@
   </g>
 
   <g class="table" transform="translate(570 820)">
-    <rect width="430" height="340" rx="10" fill="#fff"/>
+    <rect width="430" height="400" rx="10" fill="#fff"/>
     <path d="M10 0 H420 Q430 0 430 10 V48 H0 V10 Q0 0 10 0" fill="#7655c8"/>
     <text class="header-text" x="18" y="31">ORDERS</text>
     <text class="key" x="18" y="75">PK</text><text class="field" x="52" y="75">order_id</text><text class="type" x="412" y="75">bigint</text>
@@ -167,6 +169,8 @@
     <text class="field" x="52" y="271">delivery_address_snapshot</text><text class="type" x="412" y="271">nvarchar(500)</text>
     <text class="field" x="52" y="299">delivery_latitude, delivery_longitude</text><text class="type" x="412" y="299">decimal(9,6)</text>
     <text class="field" x="52" y="327">created_at</text><text class="type" x="412" y="327">datetime2</text>
+    <text class="field" x="52" y="355">discount_amount</text><text class="type" x="412" y="355">decimal(12,2)</text>
+    <text class="field" x="52" y="383">cancelled_at, cancellation_reason</text>
   </g>
 
   <g class="table" transform="translate(1100 820)">
@@ -220,6 +224,6 @@
     <text class="note" x="84" y="1587">• Order address and item price/name are snapshots, so edits to saved addresses or menus do not rewrite order history.</text>
     <text class="note" x="84" y="1614">• Trip/order and payment transitions must be enforced transactionally; enforce order-state rules and review eligibility in the service layer.</text>
     <text class="legend" x="84" y="1637">Keys: PK primary key • FK foreign key • UQ unique • connector denotes an FK relationship (one-to-many unless uniqueness limits it).</text>
-    <text class="legend" x="1260" y="1637">Proposal for review only. A reporting date dimension can be added later; transactional timestamps are stored directly.</text>
+    <text class="legend" x="1260" y="1637">SchemaMigrations and SeedHistory are operational metadata; DIM_DATE is not required for transactional storage.</text>
   </g>
 </svg>

@@ -52,8 +52,9 @@ When a review is requested:
 
 1. Confirm the review scope: PR URL, PR number, branch, commit, or uncommitted
    changes.
-2. Detect the project structure and stack from manifests and configuration
-   files. Do not assume a framework or language.
+2. Detect the project structure from manifests and configuration files.
+   Expect a Flask backend, React frontend, and SQL Server persistence; flag
+   an unexplained mismatch with the approved project decisions.
 3. Read the diff and existing review comments.
 4. Use [STANDARDS.md](STANDARDS.md) and [CHECKLIST.md](CHECKLIST.md).
 5. Report findings by severity, with file paths and line numbers.
@@ -109,14 +110,11 @@ Before reviewing, inspect:
 
 Examples of common project markers:
 
-| Project type   | Markers                                                                      |
-| -------------- | ---------------------------------------------------------------------------- |
-| Python backend | `pyproject.toml`, `requirements*.txt`, `manage.py`, `main.py`, `alembic.ini` |
-| Django         | `manage.py`, `settings.py`, `django.db.models`, migrations                   |
-| FastAPI        | `main.py`, `routers/`, `dependencies/`, `pydantic`                           |
-| Flask          | `app.py`, `create_app()`, `routes/`, `flask`                                 |
-| React frontend | `package.json`, `src/`, `components/`, `vite.config.*`, `next.config.*`      |
-| SQL Server     | `migrations/`, `.sql` files, SQLAlchemy/Alembic or Django migrations         |
+| Project type   | Markers                                                                 |
+| -------------- | ----------------------------------------------------------------------- |
+| Flask backend  | `app.py`, `create_app()`, `routes/`, `flask`                            |
+| React frontend | `package.json`, `src/`, `components/`, `vite.config.*`, `next.config.*` |
+| SQL Server     | `database/migrations/`, ordered `.sql` scripts                          |
 
 Do not repeat every convention as a finding. Apply only rules supported by the
 repository and the changed code.

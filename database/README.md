@@ -1,0 +1,64 @@
+# SQL Server database
+
+This folder contains ordered SQL Server schema migrations, a demo-data seed,
+and database-level verification checks.
+
+## Apply to the test database
+
+Run the scripts in order against `FoodDelivery_Test` only:
+
+```powershell
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\001_initial_schema.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\002_trip_membership_guard.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\001_demo_data.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\001_schema_constraints.sql
+```
+
+Replace `<server-instance>` with the SQL Server instance configured on your
+machine. `-E` uses Windows authentication and `-b` makes `sqlcmd` return a
+failure code for SQL errors. Review the target database name before running a
+script. **Do not run the seed against `FoodDelivery_Prod`.**
+
+Migration 001 is transactional and records its version in
+`dbo.SchemaMigrations`. Migration 002 adds a trip-membership trigger and
+records its version. The seed is transactional and records completion in
+`dbo.SeedHistory`; it skips safely if already applied.
+
+## Schema overview
+
+The domain tables are:
+
+- `Cities`, `Users`, `CustomerAddresses`
+- `Restaurants`, `RestaurantUsers`, `RiderProfiles`, `MenuItems`
+- `Orders`, `OrderItems`, `Payments`, `OrderStatusHistory`, `CustomerReviews`
+- `DeliveryTrips`, `TripOrders`
+
+The migrations add primary/foreign keys, unique constraints, status and
+coordinate checks, indexes, computed totals, order-time address/item snapshots,
+and a trip-membership guard. `TripOrders` constraints ensure each order belongs
+to at most one trip and that a trip cannot mix restaurants or delivery types.
+The trigger rejects more than four Saver orders or more than one Express order
+per trip, and rejects adding to expired or closed trips.
+
+Saver matching by restaurant, Haversine distance, and the fixed 10-minute
+window, plus serializing batch creation/joining with a restaurant-row lock,
+must be implemented in the application service. The database guard does not
+replace those matching rules.
+
+## Demo records
+
+The sample seed creates:
+
+- Four cities, four restaurants, five customer addresses, five menu items
+- Five customers, two restaurant staff users, and two rider users
+- Four nearby Saver orders in a full trip, plus a separate distant open Saver
+  trip
+- Four completed Express orders, each in its own trip, with COD payments and
+  customer reviews
+- Matching order items, payments, and order-status history
+
+All seed emails use the reserved `.test` domain. Password values are explicit
+non-authenticating placeholders, not usable credentials.
+
+The ERD image omits the operational metadata tables `SchemaMigrations` and
+`SeedHistory`.

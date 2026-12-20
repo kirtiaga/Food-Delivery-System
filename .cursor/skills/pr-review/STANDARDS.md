@@ -34,12 +34,12 @@ database operations.
 
 ## Python backend
 
-- Follow the repository's framework conventions (Django, FastAPI, Flask, or
-  another established framework).
+- Use Flask for the HTTP layer and follow the application's established
+  structure.
 - Keep routes/controllers thin; place reusable domain logic in services or
   domain modules.
-- Validate request data at API boundaries with Pydantic, Django forms/serializers,
-  or the framework's established validation mechanism.
+- Validate request data at API boundaries with the validation mechanism
+  selected for the Flask application.
 - Avoid mutable default arguments, broad `except Exception` blocks, and resource
   leaks.
 - Use ORM methods or parameterized SQL; never concatenate untrusted values into
@@ -89,8 +89,8 @@ database operations.
 ## Data and migrations
 
 - Use SQL Server syntax and SQL Server-compatible migration tooling.
-- Prefer Django migrations or Alembic migrations when the project uses those
-  frameworks; otherwise use ordered, reviewed SQL scripts.
+- Use the project's ordered, reviewed SQL Server scripts under
+  `database/migrations`.
 - Review SQL scripts through SSMS for object names, constraints, indexes,
   transaction behavior, and destructive operations.
 - Make schema changes reversible or document irreversible operations.

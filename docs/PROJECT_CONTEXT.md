@@ -14,7 +14,7 @@ Saver orders.
 
 ## Confirmed technology
 
-- Backend: Python
+- Backend: Flask (Python)
 - Frontend: React
 - Database: Microsoft SQL Server
 - Database review: SQL Server Management Studio
@@ -220,7 +220,13 @@ behavior into production. The real system must:
 - `Food Delivery System Screens and End-to-End Flow.pdf`
 - `Food_Delivery_Smart_Batching_System.pdf`
 - `Food_Delivery_Screens_and_Flow.pdf`
+- `C:\Users\kirti.agarwal\Downloads\Food Delivery Order Ecosystem-2026-12-15-103120.pdf` - approved conceptual database ERD
+- `C:\Users\kirti.agarwal\Downloads\Clean_Code_Guide_Book.pdf` - approved code-quality guide for Python, React, and SQL
 
-The PDFs are under `C:\Users\kirti.agarwal\Downloads` unless moved into the
-project. They describe product behavior and screen flow, not final framework
-choices.
+The source PDFs are under `C:\Users\kirti.agarwal\Downloads` unless moved into
+the project. The ecosystem ERD describes the conceptual data model; the
+versioned SQL scripts under `database\migrations` and [the database README](../database/README.md)
+define the implemented SQL Server schema. The Clean Code guide provides
+implementation principles and does not override the approved Flask, React, and
+SQL Server stack. Follow [the project-context skill](../.cursor/skills/project-context/SKILL.md)
+for the practical code-quality rules and conflict workflow.
