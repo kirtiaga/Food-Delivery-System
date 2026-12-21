@@ -31,3 +31,16 @@ temporary limitations.
   replay behavior in tests.
 - Workaround: Browser logout removes the local cookies; rotate `JWT_SECRET_KEY`
   to invalidate all outstanding tokens during an emergency.
+
+## Implement customer addresses, cart, and order placement
+
+- Status: open
+- Added: 2026-12-21
+- Affected area: Customer ordering, Flask API, SQL Server persistence, React
+  checkout
+- Reason: Customers can now discover active restaurants and view their menus,
+  but they cannot save delivery addresses, create a cart, or place orders.
+- Needed next step: Implement customer-owned address management, server-side
+  menu and address validation, authoritative totals, Express/Saver selection,
+  and persisted order/payment creation.
+- Workaround: None; ordering is not available yet.

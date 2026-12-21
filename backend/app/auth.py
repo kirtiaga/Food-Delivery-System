@@ -59,7 +59,7 @@ def _session_response(user: User, status: int = 200):
     return response, status
 
 
-def _current_user() -> User | None:
+def current_user_from_token() -> User | None:
     identity = get_jwt_identity()
     try:
         user_id = int(identity)
@@ -73,7 +73,7 @@ def _current_user() -> User | None:
 
 
 def _admin_user() -> User | None:
-    user = _current_user()
+    user = current_user_from_token()
     return user if user is not None and user.role == "ADMIN" else None
 
 
@@ -331,7 +331,7 @@ def decide_application(user_id: int):
 @auth_blueprint.get("/me")
 @jwt_required()
 def current_session():
-    user = _current_user()
+    user = current_user_from_token()
     if user is None:
         response = jsonify(error="The account is unavailable.")
         unset_jwt_cookies(response)
@@ -342,7 +342,7 @@ def current_session():
 @auth_blueprint.post("/refresh")
 @jwt_required(refresh=True)
 def refresh_session():
-    user = _current_user()
+    user = current_user_from_token()
     if user is None:
         response = jsonify(error="The account is unavailable.")
         unset_jwt_cookies(response)

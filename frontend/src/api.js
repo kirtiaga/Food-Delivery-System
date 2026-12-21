@@ -75,6 +75,18 @@ export function decideApplication(userId, decision) {
   });
 }
 
+export function getRestaurants({ limit = 20, offset = 0, city = '' } = {}) {
+  const query = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  if (city) {
+    query.set('city', city);
+  }
+  return request(`/api/restaurants?${query}`);
+}
+
+export function getRestaurantMenu(restaurantId) {
+  return request(`/api/restaurants/${encodeURIComponent(restaurantId)}/menu`);
+}
+
 export async function getCurrentUser() {
   try {
     const response = await request('/api/auth/me');
