@@ -100,8 +100,9 @@ and logout.
 
 **Commit/push:**
 
-- Commit: not performed
-- Push: not performed
+- Commit: `686768bc3bf92c1e6b45da35673ec1972d276c0e` - feature implementation on `feature/authentication`
+- Push: `origin/feature/authentication`
+- PR: [#1](https://github.com/kirtiaga/Food-Delivery-System/pull/1) targeting `dev`; open and not merged
 
 **Follow-up:**
 
