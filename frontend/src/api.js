@@ -1,0 +1,92 @@
+export class ApiError extends Error {
+  constructor(message, status) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
+function readCookie(name) {
+  const cookie = document.cookie.split('; ').find((part) => part.startsWith(`${name}=`));
+
+  return cookie ? decodeURIComponent(cookie.slice(name.length + 1)) : null;
+}
+
+async function request(path, options = {}) {
+  const method = (options.method || 'GET').toUpperCase();
+  const headers = new Headers(options.headers);
+
+  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
+    const cookieName = path.endsWith('/refresh') ? 'csrf_refresh_token' : 'csrf_access_token';
+    const csrfToken = readCookie(cookieName);
+    if (csrfToken) {
+      headers.set('X-CSRF-TOKEN', csrfToken);
+    }
+  }
+
+  if (options.body && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+
+  const response = await fetch(path, {
+    ...options,
+    credentials: 'include',
+    headers,
+  });
+  const contentType = response.headers.get('content-type') || '';
+  const payload = contentType.includes('application/json') ? await response.json() : null;
+
+  if (!response.ok) {
+    throw new ApiError(
+      payload?.error || payload?.msg || `The request failed with status ${response.status}.`,
+      response.status,
+    );
+  }
+
+  if (payload === null) {
+    throw new ApiError('The server returned an unexpected response.', response.status);
+  }
+
+  return payload;
+}
+
+export function login(credentials) {
+  return request('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify(credentials),
+  });
+}
+
+export function register(details) {
+  return request('/api/auth/register', {
+    method: 'POST',
+    body: JSON.stringify(details),
+  });
+}
+
+export async function getCurrentUser() {
+  try {
+    const response = await request('/api/auth/me');
+    return response.user;
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 401) {
+      throw error;
+    }
+  }
+
+  try {
+    await request('/api/auth/refresh', { method: 'POST' });
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) {
+      return null;
+    }
+    throw error;
+  }
+
+  const response = await request('/api/auth/me');
+  return response.user;
+}
+
+export function logout() {
+  return request('/api/auth/logout', { method: 'POST' });
+}

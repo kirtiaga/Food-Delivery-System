@@ -40,3 +40,4 @@ Each dated entry is stored as a separate file under `changes/YYYY-MM-DD/`.
 ### 2026-12-21
 
 - [08:41 +05:30 - Review backend foundation and define feature PR workflow](changes/2026-12-21/0841-review-backend-and-automate-feature-prs.md)
+- [12:07 +05:30 - Implement full-stack authentication](changes/2026-12-21/1207-implement-authentication.md)

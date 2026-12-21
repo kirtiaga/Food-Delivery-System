@@ -147,6 +147,9 @@ SQLAlchemy models do not create or migrate database tables.
 
 - `POST /api/auth/register`
 - `POST /api/auth/login`
+- `GET /api/auth/me`
+- `POST /api/auth/refresh`
+- `POST /api/auth/logout`
 - `GET /api/restaurants`
 - `GET /api/restaurants/:id/menu`
 - `POST /api/batches/check`
@@ -183,6 +186,15 @@ Requirements:
 - Parameterized SQL
 - Server-authoritative totals and status transitions
 - Secret-free logs and environment configuration
+- Customer self-registration; Restaurant and Rider accounts are provisioned
+  and may sign in but cannot self-register
+- Access and refresh JWTs in HttpOnly, SameSite=Lax cookies with double-submit
+  CSRF protection for unsafe requests
+- Access JWT lifetime is 15 minutes; refresh JWT lifetime is 7 days
+- Secure cookies are enabled by default; local HTTP development must explicitly
+  set `JWT_COOKIE_SECURE=false`
+- Logout clears browser cookies; server-side revocation of copied tokens is a
+  tracked follow-up
 
 ## Testing
 
@@ -203,6 +215,8 @@ Required coverage includes:
 - COD payment status
 - Role authorization
 - Invalid menu items and addresses
+- Authentication registration, role handling, password hashing, cookie/CSRF
+  behavior, refresh, and logout
 
 Use deterministic timers and locations in tests.
 

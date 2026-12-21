@@ -17,3 +17,17 @@ temporary limitations.
 - Needed next step: Implement the Saver matching service using Haversine
   distance and a restaurant-row lock; add boundary and concurrency tests.
 - Workaround: None; the SQL seed data demonstrates valid scenarios only.
+
+## Add server-side JWT session revocation
+
+- Status: open
+- Added: 2026-12-21
+- Affected area: Flask authentication, logout, and refresh-token security
+- Reason: Logout clears the browser cookies but does not revoke a copied JWT.
+  An access token can remain usable for up to 15 minutes and a refresh token
+  for up to 7 days if either is stolen.
+- Needed next step: Select and implement persistent token revocation or refresh
+  token rotation using a reviewed SQL Server migration; cover logout and token
+  replay behavior in tests.
+- Workaround: Browser logout removes the local cookies; rotate `JWT_SECRET_KEY`
+  to invalidate all outstanding tokens during an emergency.

@@ -201,6 +201,41 @@ keeping development isolated from the shared integration branch until review.
 - This standing authorization does not apply to the already active
   `feature/flask-backend-foundation` work; the user said "from next time".
 
+## 2026-12-21 - Implement cookie-based authentication with Flask-JWT-Extended
+
+**Context:** The first full-stack feature is authentication for a Flask API and
+a Vite/React application. The existing SQL Server `dbo.Users` table stores
+customer, restaurant, and rider accounts; only customers may self-register.
+
+**Decision:** Implement authentication on `feature/authentication` using
+Flask-JWT-Extended access and refresh JWT cookies. Use a 15-minute access
+token and a 7-day refresh token. Keep token cookies HttpOnly, SameSite=Lax,
+and Secure in production; enable the library's double-submit CSRF protection
+for unsafe cookie-authenticated requests. Use the existing Werkzeug password
+hashing functions. The React app will use a Vite same-origin `/api` proxy to
+Flask and React Router for login, customer registration, and authenticated
+session restoration/logout.
+
+**Reason:** The user approved cookie-based JWTs with CSRF protection and
+selected Flask-JWT-Extended after reviewing the library and session-lifetime
+choice. Its cookie and CSRF helpers avoid bespoke security-sensitive token
+handling. Same-origin development avoids unnecessary CORS configuration.
+
+**Alternatives rejected:**
+
+- Hand-rolled JWT and CSRF handling with PyJWT - rejected to avoid duplicating
+  security-sensitive cookie and CSRF logic.
+- Access-only tokens - rejected because they would end the session whenever
+  the short-lived access token expired.
+
+**Consequences:** Restaurant and rider accounts can log in but cannot be
+created through public registration. The secret key and production cookie
+security setting must be supplied through environment configuration. Logout
+clears the browser's JWT cookies; server-side token revocation is not included
+in this initial feature.
+
+**Supersedes:** None
+
 **Supersedes:** The per-action commit, feature-branch push, and PR-creation
 confirmation requirement for future completed feature PRs in the repository
 workflow.
