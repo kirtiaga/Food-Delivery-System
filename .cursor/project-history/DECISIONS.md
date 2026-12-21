@@ -138,3 +138,69 @@ its web framework.
 - No Flask code or dependencies are added by this decision alone.
 
 **Supersedes:** The framework deferral in "Use a Python and React project stack" (2026-12-19)
+
+## 2026-12-20 - Use SQLAlchemy ORM for Flask persistence
+
+**Context:** Flask is selected for the Python REST API, and the database is
+Microsoft SQL Server with an existing set of ordered SQL schema scripts.
+
+**Decision:** Use Flask-SQLAlchemy with SQLAlchemy 2.x ORM and the `pyodbc`
+SQL Server driver. Keep the existing ordered SQL scripts as the authority for
+schema creation and changes; do not generate or apply ORM-managed migrations.
+
+**Reason:** The user selected SQLAlchemy ORM. Flask-SQLAlchemy integrates
+SQLAlchemy session lifecycle with Flask application contexts while preserving
+the project's existing SQL Server scripts.
+
+**Alternatives rejected:**
+
+- Direct `pyodbc` query handling - rejected because the user selected ORM
+  persistence.
+- ORM-generated migrations - rejected because the project already uses
+  reviewed, versioned SQL Server scripts.
+
+**Consequences:**
+
+- Backend database access uses SQLAlchemy sessions and parameterized ORM/query
+  APIs.
+- The SQL Server connection is configured through the `DATABASE_URL`
+  environment variable and uses `pyodbc`.
+- SQL Server ODBC driver installation remains an environment prerequisite.
+
+**Supersedes:** None
+
+## 2026-12-21 - Automatically open PRs for completed features
+
+**Context:** The user wants completed feature work reviewed and raised as a pull
+request instead of stopping at uncommitted local changes.
+
+**Decision:** For future completed features only, after applicable checks pass
+and the final diff is reviewed, create a commit on the feature branch, push
+that branch to `origin`, and open a PR targeting `dev` without asking again for
+those specific actions.
+
+**Reason:** This gives completed feature work a consistent review path while
+keeping development isolated from the shared integration branch until review.
+
+**Alternatives rejected:**
+
+- Ask for permission for each feature commit, push, and PR - rejected by the
+  user's standing authorization.
+- Push directly to `dev` or merge PRs automatically - not authorized.
+
+**Consequences:**
+
+- Use the latest `dev` as the base for new feature branches.
+- Run applicable tests, formatters, linters, builds, and review before creating
+  the commit and PR.
+- If a relevant required check fails or cannot run, stop and ask the user how
+  to proceed; do not represent the feature as ready.
+- Push only the feature branch to `origin` and open its PR with base `dev`.
+- Do not merge the PR, push to `dev` or `main`, force-push, or perform other
+  GitHub actions without separate approval.
+- This standing authorization does not apply to the already active
+  `feature/flask-backend-foundation` work; the user said "from next time".
+
+**Supersedes:** The per-action commit, feature-branch push, and PR-creation
+confirmation requirement for future completed feature PRs in the repository
+workflow.

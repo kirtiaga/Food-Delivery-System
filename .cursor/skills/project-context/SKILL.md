@@ -76,6 +76,7 @@ Build a backend-driven food delivery application with:
 - Relational SQL Server persistence
 - Flask REST APIs
 - React web applications
+- SQLAlchemy ORM through Flask-SQLAlchemy and the `pyodbc` SQL Server driver
 
 ## Mandatory project alignment
 
@@ -244,13 +245,17 @@ Core entities:
 
 Use:
 
-- Parameterized SQL or ORM APIs
+- SQLAlchemy ORM APIs or parameterized SQL for database access
 - Foreign keys and indexes
 - Transactions for batching and cancellation
 - SQL Server row locks or transaction isolation appropriate to the operation
 - Migrations or ordered versioned SQL scripts
 - Environment variables for credentials
 - SSMS for database script review
+
+The ordered scripts under `database/migrations` remain the schema source of
+truth. Do not use ORM-generated migrations unless a later approved decision
+changes this policy.
 
 Do not hardcode secrets or put sample credentials in source code.
 

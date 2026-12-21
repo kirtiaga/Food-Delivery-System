@@ -107,16 +107,22 @@ feature/<slug> or bugfix/<slug> -> dev -> main
 
 - Develop the change on its feature or bugfix branch, created from the latest
   `dev`.
-- Promote it to `dev` only after the applicable QA cases, tests, formatting,
-  lint, build, and review checks pass.
+- Open a PR to `dev` after the applicable QA cases, tests, formatting, lint,
+  build, and review checks pass, following the applicable permission rules.
 - Promote from `dev` to `main` only after the full applicable release checks
   pass and there are no unresolved QA blockers.
-- Ask the user which branch to push to before every push unless the current
-  request already names the destination. Confirm the remote too if it is
-  unclear. Do not infer the destination branch from the active branch or its
-  upstream.
-- Do not automatically push, merge, or promote a change when checks pass.
-  Obtain explicit user authorization for each push and promotion.
+- For future completed features, the user has authorized committing on the
+  feature branch, pushing it to `origin`, and opening a PR targeting `dev`
+  after applicable checks and review pass. See
+  [the mandatory workflow](../mandatory-skill/SKILL.md) for the limits of this
+  authorization.
+- Bug-fix commits, pushes, and PRs still require separate explicit
+  authorization unless the user gives a different standing instruction.
+- This standing authorization does not permit direct pushes to `dev` or
+  `main`, PR merges, force-pushes, or release promotion.
+- For any other push, ask the user which branch and remote to target unless
+  the current request names them. Do not infer destinations from the active
+  branch or its upstream.
 - If any required check fails or cannot run, report that before asking to
   proceed; do not present the change as release-ready.
 
@@ -125,7 +131,8 @@ feature/<slug> or bugfix/<slug> -> dev -> main
 - Never create, rename, or switch branches as an unintended side effect.
 - Do not delete `main` or `dev`.
 - Do not rename an existing branch unless the user explicitly requests it.
-- Do not push a branch unless the user explicitly permits the exact push.
+- Do not push a branch unless the user explicitly permits it or the standing
+  future feature PR authorization applies.
 - Do not merge a feature or bug branch unless explicitly requested.
 
 ## Branch name confirmation

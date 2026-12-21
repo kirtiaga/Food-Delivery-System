@@ -44,7 +44,27 @@ Rules:
 ## Permission gate
 
 Never commit or push to GitHub or any remote repository without the user's
-explicit permission for that exact action.
+explicit permission, except for the standing feature PR authorization below.
+
+### Standing authorization for future feature PRs
+
+The user has authorized the following workflow for **future completed
+features**, after applicable required checks pass and the final diff is
+reviewed:
+
+1. Create a focused commit on the feature branch.
+2. Push that feature branch to `origin`.
+3. Open a pull request targeting `dev`.
+
+This authorization does not apply to the already active
+`feature/flask-backend-foundation` work; it was given "from next time."
+If a relevant required check fails or cannot run, stop and ask the user how to
+proceed before committing, pushing, or opening the PR.
+
+This authorization covers only the feature-branch commit, push to `origin`,
+and PR creation targeting `dev`. It does not authorize direct pushes to
+`dev` or `main`, merging, force-pushing, changing settings, posting or
+resolving review comments, approving PRs, or unrelated GitHub actions.
 
 Permission is required separately for:
 
@@ -56,6 +76,10 @@ Permission is required separately for:
 - Changing repository settings or protections
 - Posting or resolving review comments
 - Approving or merging a pull request
+
+The standing authorization for future completed feature PRs is the only
+exception to asking separately for a feature-branch commit, push to `origin`,
+and PR creation targeting `dev`.
 
 Read-only Git operations do not require this gate:
 
@@ -69,11 +93,11 @@ Read-only Git operations do not require this gate:
 Do not use indirect or implied permission. A general request to "fix the
 issue" is not permission to commit or push.
 
-Before every push, ask the user which branch they want as the destination
-unless the current request names it. Use the ask-user tool when the branch is
-unspecified. Confirm the remote as well if it is not unambiguous; never infer
-the destination branch from the checked-out branch, upstream, or default
-branch.
+For pushes outside the standing feature PR workflow, ask the user which
+branch they want as the destination unless the current request names it. Use
+the ask-user tool when the branch is unspecified. Confirm the remote as well
+if it is not unambiguous; never infer the destination branch from the
+checked-out branch, upstream, or default branch.
 
 Before a Git action, state:
 
@@ -82,7 +106,8 @@ This will create a commit on <branch> / push <local> to <remote>/<branch>.
 ```
 
 Wait for explicit approval unless the user has clearly authorized the exact
-action in the current request.
+action in the current request or the standing feature PR authorization above
+applies.
 
 ## Safe coding workflow
 
@@ -94,7 +119,8 @@ action in the current request.
 6. Review the final diff for secrets, unrelated changes, and generated files.
 7. Report what changed and validation performed.
 
-Do not commit as a side effect of implementing or fixing code.
+Do not commit as a side effect of implementing or fixing code, except when
+completing a future feature under the standing feature PR authorization above.
 
 ## Pull request comment workflow
 
@@ -117,7 +143,8 @@ conflict and ask for a decision instead of guessing.
 
 Only create a commit after:
 
-1. The user explicitly permits the commit.
+1. The user explicitly permits the commit or the standing feature PR
+   authorization applies.
 2. The relevant project skills have been followed.
 3. Tests and validation have been run or limitations are clearly reported.
 4. The diff has been reviewed.
@@ -129,9 +156,10 @@ Use a focused commit message that describes the change.
 
 Only push after:
 
-1. The user explicitly permits pushing.
-2. The user has confirmed the destination branch for this push and the remote
-   is clear.
+1. The user explicitly permits pushing or the standing feature PR
+   authorization applies.
+2. The user has confirmed the destination and remote, or the standing feature
+   PR authorization specifies feature branch to `origin`.
 3. The commit is complete and validated.
 4. The repository has no unexpected user changes that would be overwritten.
 
@@ -150,10 +178,12 @@ For feature and bug-fix work, follow this sequence:
    checks pass, QA has no unresolved blockers, and the change is ready for
    release.
 
-At each push or promotion, ask the user to confirm the destination branch
-unless the current request already specifies it. Do not automatically merge,
-push to `dev`, or push to `main` when checks pass. If a required check cannot
-run or fails, disclose it and get the user's direction before promotion.
+For future completed features, follow the standing authorization to push the
+feature branch to `origin` and open a PR targeting `dev` after checks and
+review pass. Do not automatically merge, push directly to `dev`, or push to
+`main`. For any other push or promotion, ask the user to confirm the
+destination. If a required check cannot run or fails, disclose it and get the
+user's direction before promotion.
 
 ## Conflict and ambiguity
 

@@ -20,6 +20,7 @@ Saver orders.
 - Database review: SQL Server Management Studio
 - Authentication: JWT
 - API style: REST
+- Persistence: SQLAlchemy ORM through Flask-SQLAlchemy and `pyodbc`
 - Architecture: routes/controllers, services, repositories or their established
   equivalents
 - Testing: Python backend tests and React frontend tests
@@ -139,6 +140,8 @@ preparing. Delivered appears for one nearest-first drop at a time.
 
 Use SQL Server migrations or ordered versioned SQL scripts. Apply constraints,
 indexes, transactions, and foreign keys that preserve business rules.
+The checked-in ordered SQL scripts remain authoritative for schema changes;
+SQLAlchemy models do not create or migrate database tables.
 
 ## API families
 

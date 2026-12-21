@@ -35,3 +35,8 @@ Each dated entry is stored as a separate file under `changes/YYYY-MM-DD/`.
 - [01:57 +05:30 - Implement SQL Server schema and demo data](changes/2026-12-20/0157-implement-database-schema-and-demo-data.md)
 - [19:27 +05:30 - Align project skills with approved guides](changes/2026-12-20/1927-align-project-skills-with-approved-guides.md)
 - [19:35 +05:30 - Select Flask backend](changes/2026-12-20/1935-select-flask-backend.md)
+- [19:45 +05:30 - Create Flask backend foundation](changes/2026-12-20/1945-create-flask-backend-foundation.md)
+
+### 2026-12-21
+
+- [08:41 +05:30 - Review backend foundation and define feature PR workflow](changes/2026-12-21/0841-review-backend-and-automate-feature-prs.md)
