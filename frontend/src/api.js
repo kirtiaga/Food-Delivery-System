@@ -64,6 +64,17 @@ export function register(details) {
   });
 }
 
+export function getApplications() {
+  return request('/api/auth/applications');
+}
+
+export function decideApplication(userId, decision) {
+  return request(`/api/auth/applications/${userId}/decision`, {
+    method: 'POST',
+    body: JSON.stringify({ decision }),
+  });
+}
+
 export async function getCurrentUser() {
   try {
     const response = await request('/api/auth/me');

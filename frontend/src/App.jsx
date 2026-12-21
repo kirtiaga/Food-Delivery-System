@@ -1,7 +1,14 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { BrowserRouter, Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 
-import { getCurrentUser, login, logout, register } from './api.js';
+import {
+  decideApplication,
+  getApplications,
+  getCurrentUser,
+  login,
+  logout,
+  register,
+} from './api.js';
 
 const AuthContext = createContext(null);
 
@@ -42,7 +49,10 @@ function AuthProvider({ children }) {
 
   async function signUp(details) {
     const response = await register(details);
-    setUser(response.user);
+    if (response.user) {
+      setUser(response.user);
+    }
+    return response;
   }
 
   async function signOut() {
@@ -165,7 +175,7 @@ function LoginPage() {
         </button>
       </form>
       <p className="auth-switch">
-        New to Food Delivery? <Link to="/register">Create a customer account</Link>
+        New to Food Delivery? <Link to="/register">Create an account</Link>
       </p>
     </AuthLayout>
   );
@@ -176,6 +186,8 @@ function RegisterPage() {
   const navigate = useNavigate();
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [role, setRole] = useState('CUSTOMER');
+  const [applicationSubmitted, setApplicationSubmitted] = useState(false);
 
   if (loading) {
     return <LoadingState />;
@@ -183,20 +195,50 @@ function RegisterPage() {
   if (user) {
     return <Navigate to="/" replace />;
   }
+  if (applicationSubmitted) {
+    return (
+      <AuthLayout
+        eyebrow="Application submitted"
+        title="Thanks for applying"
+        description="An administrator will review your application. You can sign in after it is approved."
+      >
+        <p className="pending-notice" role="status">
+          Your {role.toLowerCase()} application is pending approval.
+        </p>
+        <Link className="primary-button button-link" to="/login">
+          Return to sign in
+        </Link>
+      </AuthLayout>
+    );
+  }
 
   async function handleSubmit(event) {
     event.preventDefault();
     setError('');
     setSubmitting(true);
     const form = event.currentTarget;
+    const details = {
+      fullName: form.elements.namedItem('fullName').value,
+      email: form.elements.namedItem('email').value,
+      phone: form.elements.namedItem('phone').value || null,
+      password: form.elements.namedItem('password').value,
+      role,
+    };
+    if (role === 'RIDER') {
+      details.vehicleType = form.elements.namedItem('vehicleType').value;
+    } else if (role === 'RESTAURANT') {
+      details.restaurantName = form.elements.namedItem('restaurantName').value;
+      details.city = form.elements.namedItem('city').value;
+      details.stateProvince = form.elements.namedItem('stateProvince').value;
+      details.addressText = form.elements.namedItem('addressText').value;
+    }
     try {
-      await signUp({
-        fullName: form.elements.namedItem('fullName').value,
-        email: form.elements.namedItem('email').value,
-        phone: form.elements.namedItem('phone').value || null,
-        password: form.elements.namedItem('password').value,
-      });
-      navigate('/');
+      const response = await signUp(details);
+      if (response.status === 'PENDING') {
+        setApplicationSubmitted(true);
+      } else {
+        navigate('/');
+      }
     } catch (submitError) {
       setError(submitError.message);
     } finally {
@@ -208,7 +250,7 @@ function RegisterPage() {
     <AuthLayout
       eyebrow="Get started"
       title="Create your account"
-      description="Sign up as a customer to discover and order from local restaurants."
+      description="Choose an account type. Rider and restaurant applications need administrator approval."
     >
       <form className="auth-form" onSubmit={handleSubmit}>
         {sessionError && (
@@ -225,6 +267,17 @@ function RegisterPage() {
           placeholder="Your name"
           required
         />
+        <label htmlFor="register-role">Register as</label>
+        <select
+          id="register-role"
+          name="role"
+          onChange={(event) => setRole(event.target.value)}
+          value={role}
+        >
+          <option value="CUSTOMER">Customer</option>
+          <option value="RIDER">Rider</option>
+          <option value="RESTAURANT">Restaurant owner</option>
+        </select>
         <label htmlFor="register-email">Email address</label>
         <input
           autoComplete="email"
@@ -236,16 +289,55 @@ function RegisterPage() {
           type="email"
         />
         <label htmlFor="register-phone">
-          Phone number <span>(optional)</span>
+          Phone number <span>{role === 'CUSTOMER' ? '(optional)' : '(required)'}</span>
         </label>
         <input
           autoComplete="tel"
           id="register-phone"
           maxLength="20"
           name="phone"
-          placeholder="+1 555 123 4567"
+          placeholder="+91 98765 43210"
+          required={role !== 'CUSTOMER'}
           type="tel"
         />
+        {role === 'RIDER' && (
+          <>
+            <label htmlFor="register-vehicle">Vehicle type</label>
+            <select id="register-vehicle" name="vehicleType" required>
+              <option value="">Select a vehicle</option>
+              <option value="MOTORCYCLE">Motorcycle</option>
+              <option value="SCOOTER">Scooter</option>
+              <option value="BICYCLE">Bicycle</option>
+            </select>
+          </>
+        )}
+        {role === 'RESTAURANT' && (
+          <>
+            <label htmlFor="register-restaurant-name">Restaurant name</label>
+            <input id="register-restaurant-name" maxLength="150" name="restaurantName" required />
+            <label htmlFor="register-city">City</label>
+            <input
+              autoComplete="address-level2"
+              id="register-city"
+              maxLength="100"
+              name="city"
+              placeholder="Type a city name"
+              required
+            />
+            <label htmlFor="register-state">State / Province</label>
+            <input
+              autoComplete="address-level1"
+              id="register-state"
+              maxLength="100"
+              name="stateProvince"
+              placeholder="Type a state or province"
+              required
+            />
+            <p className="field-hint">New cities are added to the application in India.</p>
+            <label htmlFor="register-address">Restaurant address</label>
+            <input id="register-address" maxLength="500" name="addressText" required />
+          </>
+        )}
         <label htmlFor="register-password">Password</label>
         <input
           autoComplete="new-password"
@@ -263,7 +355,13 @@ function RegisterPage() {
           </p>
         )}
         <button className="primary-button" disabled={submitting} type="submit">
-          {submitting ? 'Creating account...' : 'Create account'}
+          {submitting
+            ? role === 'CUSTOMER'
+              ? 'Creating account...'
+              : 'Submitting application...'
+            : role === 'CUSTOMER'
+              ? 'Create account'
+              : 'Submit application'}
         </button>
       </form>
       <p className="auth-switch">
@@ -284,6 +382,9 @@ function HomePage() {
   }
   if (!user) {
     return <Navigate to="/login" replace />;
+  }
+  if (user.role === 'ADMIN') {
+    return <AdminDashboard />;
   }
 
   async function handleSignOut() {
@@ -331,6 +432,148 @@ function HomePage() {
             {error}
           </p>
         )}
+      </section>
+    </main>
+  );
+}
+
+function AdminDashboard() {
+  const { signOut } = useAuth();
+  const navigate = useNavigate();
+  const [applications, setApplications] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [reviewingId, setReviewingId] = useState(null);
+
+  const loadApplications = useCallback(async () => {
+    setLoading(true);
+    try {
+      const response = await getApplications();
+      setApplications(response.applications);
+      setError('');
+    } catch (loadError) {
+      setError(loadError.message);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    getApplications()
+      .then((response) => {
+        if (active) {
+          setApplications(response.applications);
+          setError('');
+        }
+      })
+      .catch((loadError) => {
+        if (active) {
+          setError(loadError.message);
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function reviewApplication(userId, decision) {
+    setReviewingId(userId);
+    setError('');
+    try {
+      await decideApplication(userId, decision);
+      setApplications((current) => current.filter((application) => application.user.id !== userId));
+    } catch (reviewError) {
+      setError(reviewError.message);
+    } finally {
+      setReviewingId(null);
+    }
+  }
+
+  async function handleSignOut() {
+    try {
+      await signOut();
+      navigate('/login');
+    } catch (signOutError) {
+      setError(signOutError.message);
+    }
+  }
+
+  return (
+    <main className="dashboard-page">
+      <header className="dashboard-header">
+        <div className="dashboard-brand">
+          <span className="brand-mark" aria-hidden="true">
+            FD
+          </span>
+          <span>Administrator review</span>
+        </div>
+        <button className="secondary-button" onClick={handleSignOut}>
+          Sign out
+        </button>
+      </header>
+      <section className="admin-panel">
+        <p className="eyebrow">Onboarding</p>
+        <h1>Pending applications</h1>
+        <p className="intro">Review rider and restaurant applications before enabling access.</p>
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
+        {loading ? (
+          <p role="status">Loading applications...</p>
+        ) : applications.length === 0 ? (
+          <p className="empty-state">There are no pending applications.</p>
+        ) : (
+          <div className="application-list">
+            {applications.map((application) => (
+              <article className="application-card" key={application.user.id}>
+                <div>
+                  <span className="role-badge">{application.user.role}</span>
+                  <h2>{application.user.fullName}</h2>
+                  <p>{application.user.email}</p>
+                  <p>{application.user.phone}</p>
+                  {application.vehicleType && <p>Vehicle: {application.vehicleType}</p>}
+                  {application.restaurant && (
+                    <div className="application-details">
+                      <strong>{application.restaurant.name}</strong>
+                      <span>{application.restaurant.address}</span>
+                      <span>
+                        {application.restaurant.city}, {application.restaurant.stateProvince}
+                      </span>
+                    </div>
+                  )}
+                </div>
+                <div className="application-actions">
+                  <button
+                    className="primary-button"
+                    disabled={reviewingId === application.user.id}
+                    onClick={() => reviewApplication(application.user.id, 'APPROVE')}
+                  >
+                    Approve
+                  </button>
+                  <button
+                    className="secondary-button"
+                    disabled={reviewingId === application.user.id}
+                    onClick={() => reviewApplication(application.user.id, 'REJECT')}
+                  >
+                    Reject
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+        <button className="secondary-button refresh-button" onClick={loadApplications}>
+          Refresh applications
+        </button>
       </section>
     </main>
   );

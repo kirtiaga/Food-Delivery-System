@@ -2,11 +2,13 @@
 
 ## Product summary
 
-The application is a backend-driven food delivery system for three roles:
+The application is a backend-driven food delivery system for three operational
+roles and one administrator role:
 
 - Customer
 - Restaurant
 - Rider
+- Administrator
 
 It supports restaurant browsing, menus, carts, order placement and tracking,
 restaurant fulfilment, rider trips, cash on delivery, and smart batching for
@@ -55,8 +57,9 @@ may use a shorter configurable timer. Never reset the timer for new orders.
 Joining or creating a batch must lock the restaurant row in a transaction.
 This prevents duplicate batches, last-place races, and overfilled batches.
 
-Use Haversine distance for approximate straight-line matching. Use the
-restaurant and customer drop coordinates from stored addresses.
+Use Haversine distance for approximate straight-line matching between
+customer drop coordinates stored on addresses and orders. Restaurant identity
+still constrains batch matching.
 
 ## Order lifecycle
 
@@ -150,6 +153,8 @@ SQLAlchemy models do not create or migrate database tables.
 - `GET /api/auth/me`
 - `POST /api/auth/refresh`
 - `POST /api/auth/logout`
+- `GET /api/auth/applications`
+- `POST /api/auth/applications/:userId/decision`
 - `GET /api/restaurants`
 - `GET /api/restaurants/:id/menu`
 - `POST /api/batches/check`
@@ -174,6 +179,7 @@ Supported roles:
 - `CUSTOMER`
 - `RESTAURANT`
 - `RIDER`
+- `ADMIN`
 
 Requirements:
 
@@ -186,8 +192,20 @@ Requirements:
 - Parameterized SQL
 - Server-authoritative totals and status transitions
 - Secret-free logs and environment configuration
-- Customer self-registration; Restaurant and Rider accounts are provisioned
-  and may sign in but cannot self-register
+- Four roles: `CUSTOMER`, `RESTAURANT`, `RIDER`, and provisioned-only `ADMIN`
+- Customers may self-register and become active immediately
+- Rider and Restaurant applicants may self-register but cannot sign in or
+  perform role actions until an ADMIN approves them
+- Restaurant applications require business name, a typed city and
+  state/province, and street address. New city records use country code `IN`;
+  approval activates the restaurant and creates an OWNER association
+- Restaurant profile coordinates are not collected, exposed by the API, or
+  stored in the `Restaurants` table; customer delivery and trip coordinates
+  remain
+- Rider applications require a vehicle type and create an unavailable rider
+  profile until approval
+- ADMIN accounts are never self-registered; a trusted operator provisions the
+  initial admin using the local Flask CLI command
 - Access and refresh JWTs in HttpOnly, SameSite=Lax cookies with double-submit
   CSRF protection for unsafe requests
 - Access JWT lifetime is 15 minutes; refresh JWT lifetime is 7 days

@@ -85,8 +85,7 @@
     <text class="key" x="18" y="75">PK</text><text class="field" x="52" y="75">restaurant_id</text><text class="type" x="402" y="75">bigint</text>
     <text class="key fk" x="18" y="103">FK</text><text class="field" x="52" y="103">city_id → CITIES</text>
     <text class="field" x="52" y="131">name, address_text</text><text class="type" x="402" y="131">nvarchar</text>
-    <text class="field" x="52" y="159">latitude, longitude</text><text class="type" x="402" y="159">decimal(9,6)</text>
-    <text class="field" x="52" y="187">is_active</text><text class="type" x="402" y="187">bit</text>
+    <text class="field" x="52" y="159">is_active</text><text class="type" x="402" y="159">bit</text>
   </g>
 
   <g class="table" transform="translate(1660 140)">

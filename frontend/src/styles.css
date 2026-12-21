@@ -21,7 +21,8 @@ body {
 }
 
 button,
-input {
+input,
+select {
   font: inherit;
 }
 
@@ -125,7 +126,8 @@ h2 {
   font-weight: 400;
 }
 
-.auth-form input {
+.auth-form input,
+.auth-form select {
   width: 100%;
   min-height: 48px;
   padding: 0 14px;
@@ -143,7 +145,8 @@ h2 {
   color: #a0aaa6;
 }
 
-.auth-form input:focus {
+.auth-form input:focus,
+.auth-form select:focus {
   border-color: #1b9879;
   box-shadow: 0 0 0 3px #087c621a;
 }
@@ -250,6 +253,30 @@ h2 {
   line-height: 1.5;
 }
 
+.pending-notice {
+  margin: 8px 0 16px;
+  padding: 14px 16px;
+  border: 1px solid #b8e4d2;
+  border-radius: 10px;
+  color: #155e49;
+  background: #eaf7f1;
+  line-height: 1.5;
+}
+
+.button-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 20px;
+}
+
+.field-hint {
+  margin: 0;
+  color: #6b7976;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 .loading-state {
   display: grid;
   min-height: 100vh;
@@ -344,6 +371,82 @@ h2 {
   margin-top: 18px;
 }
 
+.admin-panel {
+  max-width: 960px;
+  margin: 64px auto 0;
+  padding: clamp(24px, 5vw, 48px);
+  border: 1px solid #e8ecef;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 16px 50px #17372b0d;
+}
+
+.admin-panel > .eyebrow {
+  margin-top: 0;
+}
+
+.admin-panel h1 {
+  margin-bottom: 8px;
+  font-size: clamp(30px, 4vw, 40px);
+}
+
+.application-list {
+  display: grid;
+  gap: 14px;
+}
+
+.application-card {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 22px;
+  border: 1px solid #e4ebe7;
+  border-radius: 14px;
+  background: #fbfcfb;
+}
+
+.application-card h2 {
+  margin: 12px 0 6px;
+  font-size: 20px;
+}
+
+.application-card p {
+  margin-bottom: 6px;
+  color: #6b7976;
+  overflow-wrap: anywhere;
+}
+
+.application-details {
+  display: grid;
+  gap: 4px;
+  margin-top: 14px;
+  color: #52635d;
+  line-height: 1.5;
+}
+
+.application-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+}
+
+.application-actions .primary-button {
+  margin-top: 0;
+  padding: 0 16px;
+}
+
+.empty-state {
+  padding: 18px;
+  border-radius: 10px;
+  color: #52635d;
+  background: #f5f7fb;
+}
+
+.refresh-button {
+  margin-top: 18px;
+}
+
 @media (max-width: 880px) {
   .auth-page {
     grid-template-columns: 1fr;
@@ -383,5 +486,19 @@ h2 {
 
   .dashboard-page {
     padding: 18px;
+  }
+
+  .application-card {
+    flex-direction: column;
+    gap: 16px;
+    padding: 18px;
+  }
+
+  .application-actions {
+    width: 100%;
+  }
+
+  .application-actions button {
+    flex: 1;
   }
 }

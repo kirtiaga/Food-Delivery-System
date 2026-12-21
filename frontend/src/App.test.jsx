@@ -119,7 +119,161 @@ describe('authentication screens', () => {
       email: 'alex@example.com',
       phone: null,
       password: 'correct-horse-7',
+      role: 'CUSTOMER',
     });
+  });
+
+  it('submits a rider application and shows the pending approval state', async () => {
+    window.history.pushState({}, '', '/register');
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Create your account' });
+    globalThis.fetch.mockImplementation(async (url) => {
+      if (url.endsWith('/register')) {
+        return jsonResponse({ status: 'PENDING', role: 'RIDER' }, 202);
+      }
+      return jsonResponse({ error: 'Authentication required.' }, 401);
+    });
+
+    fireEvent.change(screen.getByLabelText('Register as'), {
+      target: { value: 'RIDER' },
+    });
+    fireEvent.change(screen.getByLabelText('Full name'), {
+      target: { value: 'Alex Rider' },
+    });
+    fireEvent.change(screen.getByLabelText('Email address'), {
+      target: { value: 'rider@example.com' },
+    });
+    fireEvent.change(screen.getByLabelText('Phone number (required)'), {
+      target: { value: '+919876543210' },
+    });
+    fireEvent.change(screen.getByLabelText('Vehicle type'), {
+      target: { value: 'BICYCLE' },
+    });
+    fireEvent.change(screen.getByLabelText('Password'), {
+      target: { value: 'correct-horse-7' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit application' }));
+
+    expect(await screen.findByText('Your rider application is pending approval.')).toBeVisible();
+    const registerCall = globalThis.fetch.mock.calls.find(([url]) => url.endsWith('/register'));
+    expect(JSON.parse(registerCall[1].body)).toEqual({
+      fullName: 'Alex Rider',
+      email: 'rider@example.com',
+      phone: '+919876543210',
+      password: 'correct-horse-7',
+      role: 'RIDER',
+      vehicleType: 'BICYCLE',
+    });
+  });
+
+  it('submits a restaurant application with typed city details and no coordinates', async () => {
+    window.history.pushState({}, '', '/register');
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Create your account' });
+    globalThis.fetch.mockImplementation(async (url) => {
+      if (url.endsWith('/register')) {
+        return jsonResponse({ status: 'PENDING', role: 'RESTAURANT' }, 202);
+      }
+      return jsonResponse({ error: 'Authentication required.' }, 401);
+    });
+
+    fireEvent.change(screen.getByLabelText('Register as'), {
+      target: { value: 'RESTAURANT' },
+    });
+    fireEvent.change(screen.getByLabelText('Full name'), {
+      target: { value: 'Alex Owner' },
+    });
+    fireEvent.change(screen.getByLabelText('Email address'), {
+      target: { value: 'owner@example.com' },
+    });
+    fireEvent.change(screen.getByLabelText('Phone number (required)'), {
+      target: { value: '+919876543210' },
+    });
+    fireEvent.change(screen.getByLabelText('Restaurant name'), {
+      target: { value: 'Mysuru Meals' },
+    });
+    fireEvent.change(screen.getByLabelText('City'), {
+      target: { value: 'Mysuru' },
+    });
+    fireEvent.change(screen.getByLabelText('State / Province'), {
+      target: { value: 'Karnataka' },
+    });
+    fireEvent.change(screen.getByLabelText('Restaurant address'), {
+      target: { value: '12 Sample Road' },
+    });
+    fireEvent.change(screen.getByLabelText('Password'), {
+      target: { value: 'correct-horse-7' },
+    });
+
+    expect(screen.queryByLabelText('Latitude')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Longitude')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Submit application' }));
+
+    expect(
+      await screen.findByText('Your restaurant application is pending approval.'),
+    ).toBeVisible();
+    const registerCall = globalThis.fetch.mock.calls.find(([url]) => url.endsWith('/register'));
+    expect(JSON.parse(registerCall[1].body)).toEqual({
+      fullName: 'Alex Owner',
+      email: 'owner@example.com',
+      phone: '+919876543210',
+      password: 'correct-horse-7',
+      role: 'RESTAURANT',
+      restaurantName: 'Mysuru Meals',
+      city: 'Mysuru',
+      stateProvince: 'Karnataka',
+      addressText: '12 Sample Road',
+    });
+  });
+
+  it('allows an administrator to approve a pending rider application', async () => {
+    globalThis.fetch.mockImplementation(async (url) => {
+      if (url.endsWith('/me')) {
+        return jsonResponse({
+          user: { id: 1, fullName: 'Admin User', email: 'admin@example.com', role: 'ADMIN' },
+        });
+      }
+      if (url.endsWith('/applications')) {
+        return jsonResponse({
+          applications: [
+            {
+              user: {
+                id: 8,
+                fullName: 'Alex Rider',
+                email: 'rider@example.com',
+                phone: '+919876543210',
+                role: 'RIDER',
+              },
+              status: 'PENDING',
+              vehicleType: 'BICYCLE',
+            },
+          ],
+        });
+      }
+      if (url.endsWith('/applications/8/decision')) {
+        return jsonResponse({
+          user: { id: 8, role: 'RIDER' },
+          approvalStatus: 'APPROVED',
+        });
+      }
+      return jsonResponse({ error: 'Authentication required.' }, 401);
+    });
+
+    window.history.pushState({}, '', '/');
+    render(<App />);
+
+    expect(await screen.findByRole('heading', { name: 'Pending applications' })).toBeVisible();
+    expect(await screen.findByText('Alex Rider')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('There are no pending applications.')).toBeVisible();
+    });
+    const decisionCall = globalThis.fetch.mock.calls.find(([url]) =>
+      url.endsWith('/applications/8/decision'),
+    );
+    expect(decisionCall[1].method).toBe('POST');
+    expect(JSON.parse(decisionCall[1].body)).toEqual({ decision: 'APPROVE' });
   });
 
   it('restores a session with the refresh cookie', async () => {

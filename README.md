@@ -9,7 +9,8 @@ should be reviewed and managed using SQL Server Management Studio (SSMS).
 ## Current project status
 
 This repository contains the SQL Server schema and test data, a Flask API, and
-the initial React authentication application.
+a React authentication application with administrator-approved rider and
+restaurant onboarding.
 
 ## Development tools
 
@@ -93,17 +94,27 @@ same-origin during development.
 
 Authentication endpoints:
 
-- `POST /api/auth/register` - create a CUSTOMER account and start a session
-- `POST /api/auth/login` - sign in a CUSTOMER, RESTAURANT, or RIDER account
+- `POST /api/auth/register` - create a CUSTOMER account or submit a pending
+  RIDER/RESTAURANT application
+- `POST /api/auth/login` - sign in an approved CUSTOMER, RESTAURANT, RIDER, or
+  ADMIN account
 - `GET /api/auth/me` - restore the current access-token session
 - `POST /api/auth/refresh` - renew the access cookie using the refresh cookie
 - `POST /api/auth/logout` - clear the JWT cookies
+- `GET /api/auth/applications` - list pending applications (ADMIN only)
+- `POST /api/auth/applications/<userId>/decision` - approve or reject an
+  application (ADMIN only)
 
 The browser sends the CSRF cookie value in `X-CSRF-TOKEN` for refresh and
-logout. Public registration always creates a customer; restaurant and rider
-accounts must be provisioned by an administrator. Logout clears browser
-cookies, but copied tokens are not revoked server-side and remain valid until
-expiry; token revocation or refresh-token rotation is a tracked follow-up.
+logout. Customer registration activates immediately. Rider and restaurant
+registration creates a pending application that requires administrator
+approval; restaurant applicants type a city and state/province, and new Indian
+cities are added automatically. Restaurant coordinates are not collected or
+stored. Rider applicants must choose a vehicle type. Admin accounts are
+provisioned by a trusted operator with the Flask `create-admin` command and are
+not publicly registered. Logout clears browser cookies, but copied tokens are
+not revoked server-side and remain valid until expiry; token revocation or
+refresh-token rotation is a tracked follow-up.
 
 Run backend tests with:
 

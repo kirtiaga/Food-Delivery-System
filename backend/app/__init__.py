@@ -5,6 +5,7 @@ from datetime import timedelta
 from flask import Flask
 
 from .auth import auth_blueprint
+from .commands import register_commands
 from .extensions import db, jwt
 from .health import health_blueprint
 
@@ -47,6 +48,7 @@ def create_app(test_config: Mapping[str, object] | None = None) -> Flask:
 
     db.init_app(app)
     jwt.init_app(app)
+    register_commands(app)
     app.register_blueprint(auth_blueprint, url_prefix="/api/auth")
     app.register_blueprint(health_blueprint)
     return app

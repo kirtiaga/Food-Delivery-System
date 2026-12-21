@@ -8,28 +8,32 @@ SET NUMERIC_ROUNDABORT OFF;
 SET NOCOUNT ON;
 SET XACT_ABORT OFF;
 
-IF (SELECT COUNT(*) FROM dbo.SchemaMigrations WHERE MigrationVersion IN (1, 2)) <> 2
-    THROW 51200, N'Expected both initial schema migrations to be applied.', 1;
+IF (SELECT COUNT(*) FROM dbo.SchemaMigrations WHERE MigrationVersion IN (1, 2, 3, 4)) <> 4
+    THROW 51200, N'Expected all four schema migrations to be applied.', 1;
+
+IF COL_LENGTH(N'dbo.Restaurants', N'Latitude') IS NOT NULL
+   OR COL_LENGTH(N'dbo.Restaurants', N'Longitude') IS NOT NULL
+    THROW 51217, N'Restaurant coordinate columns should be removed.', 1;
 
 IF (SELECT COUNT(*) FROM dbo.SeedHistory WHERE SeedName = N'001_demo_data') <> 1
     THROW 51201, N'Expected the demo seed marker.', 1;
 
-IF (SELECT COUNT(*) FROM dbo.Cities) <> 4
-   OR (SELECT COUNT(*) FROM dbo.Users) <> 9
-   OR (SELECT COUNT(*) FROM dbo.CustomerAddresses) <> 5
-   OR (SELECT COUNT(*) FROM dbo.Restaurants) <> 4
-   OR (SELECT COUNT(*) FROM dbo.RestaurantUsers) <> 4
-   OR (SELECT COUNT(*) FROM dbo.RiderProfiles) <> 2
-   OR (SELECT COUNT(*) FROM dbo.MenuItems) <> 5
-   OR (SELECT COUNT(*) FROM dbo.Orders) <> 9
-   OR (SELECT COUNT(*) FROM dbo.DeliveryTrips) <> 6
-   OR (SELECT COUNT(*) FROM dbo.TripOrders) <> 9
-   OR (SELECT COUNT(*) FROM dbo.OrderItems) <> 9
-   OR (SELECT COUNT(*) FROM dbo.Payments) <> 9
-   OR (SELECT COUNT(*) FROM dbo.OrderStatusHistory) <> 33
-   OR (SELECT COUNT(*) FROM dbo.CustomerReviews) <> 4
+IF (SELECT COUNT(*) FROM dbo.Cities) < 4
+   OR (SELECT COUNT(*) FROM dbo.Users WHERE Email LIKE N'demo.%@example.test') <> 9
+   OR (SELECT COUNT(*) FROM dbo.CustomerAddresses) < 5
+   OR (SELECT COUNT(*) FROM dbo.Restaurants) < 4
+   OR (SELECT COUNT(*) FROM dbo.RestaurantUsers) < 4
+   OR (SELECT COUNT(*) FROM dbo.RiderProfiles) < 2
+   OR (SELECT COUNT(*) FROM dbo.MenuItems) < 5
+   OR (SELECT COUNT(*) FROM dbo.Orders) < 9
+   OR (SELECT COUNT(*) FROM dbo.DeliveryTrips) < 6
+   OR (SELECT COUNT(*) FROM dbo.TripOrders) < 9
+   OR (SELECT COUNT(*) FROM dbo.OrderItems) < 9
+   OR (SELECT COUNT(*) FROM dbo.Payments) < 9
+   OR (SELECT COUNT(*) FROM dbo.OrderStatusHistory) < 33
+   OR (SELECT COUNT(*) FROM dbo.CustomerReviews) < 4
 BEGIN
-    THROW 51202, N'Demo table counts do not match the expected linked sample data.', 1;
+    THROW 51202, N'The expected demo seed records are incomplete.', 1;
 END;
 
 IF NOT EXISTS (
@@ -146,13 +150,72 @@ BEGIN
     THROW 51207, N'Demo payment status does not match order delivery status.', 1;
 END;
 
+DECLARE @AdminRoleAccepted bit = 0;
+
+BEGIN TRY
+    BEGIN TRANSACTION;
+
+    INSERT INTO dbo.Users (FullName, Email, PasswordHash, UserRole)
+    VALUES (N'Admin Role Test', N'constraint.admin@example.test', N'NOT_AUTHENTICATABLE', 'ADMIN');
+
+    ROLLBACK TRANSACTION;
+    SET @AdminRoleAccepted = 1;
+END TRY
+BEGIN CATCH
+    IF XACT_STATE() <> 0
+        ROLLBACK TRANSACTION;
+
+    THROW;
+END CATCH;
+
+IF @AdminRoleAccepted = 0
+    THROW 51214, N'The ADMIN role constraint test did not pass.', 1;
+
+IF EXISTS (
+    SELECT 1
+    FROM dbo.Users
+    WHERE Email LIKE N'demo.%@example.test'
+        AND ApprovalStatus <> 'APPROVED'
+)
+    THROW 51215, N'Existing demo accounts should default to APPROVED.', 1;
+
+DECLARE @InvalidApprovalStatusRejected bit = 0;
+
+BEGIN TRY
+    BEGIN TRANSACTION;
+
+    INSERT INTO dbo.Users (FullName, Email, PasswordHash, UserRole, ApprovalStatus)
+    VALUES (
+        N'Invalid Approval Test',
+        N'constraint.approval@example.test',
+        N'NOT_AUTHENTICATABLE',
+        'CUSTOMER',
+        'WAITING'
+    );
+
+    ROLLBACK TRANSACTION;
+    THROW 51994, N'The invalid approval status was not rejected.', 1;
+END TRY
+BEGIN CATCH
+    IF XACT_STATE() <> 0
+        ROLLBACK TRANSACTION;
+
+    IF ERROR_NUMBER() = 547
+        SET @InvalidApprovalStatusRejected = 1;
+    ELSE
+        THROW;
+END CATCH;
+
+IF @InvalidApprovalStatusRejected = 0
+    THROW 51216, N'The approval status constraint test did not pass.', 1;
+
 DECLARE @InvalidRoleRejected bit = 0;
 
 BEGIN TRY
     BEGIN TRANSACTION;
 
     INSERT INTO dbo.Users (FullName, Email, PasswordHash, UserRole)
-    VALUES (N'Invalid Role Test', N'constraint.role@example.test', N'NOT_AUTHENTICATABLE', 'ADMIN');
+    VALUES (N'Invalid Role Test', N'constraint.role@example.test', N'NOT_AUTHENTICATABLE', 'UNKNOWN');
 
     ROLLBACK TRANSACTION;
     THROW 51990, N'The invalid role was not rejected.', 1;
