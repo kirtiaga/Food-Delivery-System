@@ -70,10 +70,11 @@ authorization to open a PR for each future completed feature.
 
 **Commit/push:**
 
-- Commit: not performed
-- Push: not performed
-- Current backend foundation branch is excluded from the standing future
-  feature authorization.
+- Commit: `fef980f` - created on `feature/flask-backend-foundation`
+- Push: `dev` pushed to `origin/dev` by fast-forward under separate explicit
+  user instruction for this current branch
+- Current backend foundation branch was excluded from the standing future
+  feature authorization; its promotion was separately requested.
 
 **Follow-up:**
 
