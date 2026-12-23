@@ -527,3 +527,91 @@ before merging.
 
 **Supersedes:** The local-only timing in "Stack restaurant browsing on the
 open authentication PR"; the stacked branch and dependency remain.
+
+## 2026-12-22 - Capture delivery location with browser geolocation
+
+**Context:** Customer addresses and orders require coordinates for delivery
+and Saver batching. The user requested that coordinate fields not be shown
+and chose browser geolocation.
+
+**Decision:** Request browser geolocation explicitly when a customer saves an
+address. Keep coordinate values out of the visible form, store them on the
+customer address, and copy them to the order snapshot at placement. Do not
+send address text or coordinates to a third-party geocoding provider.
+
+**Reason:** The existing SQL Server schema requires coordinates, and Saver
+batch matching depends on delivery-point distance. Browser geolocation
+satisfies the schema without asking customers to type coordinates or
+transmitting addresses to an external service.
+
+**Alternatives rejected:**
+
+- Manually typed latitude and longitude - rejected by the user's preference
+  not to expose coordinate fields.
+- External geocoding or hosted map pin service - rejected to avoid sending
+  customer location/address data to an external provider.
+- Address-only placement - rejected because the current order schema requires
+  coordinates and Saver matching needs them.
+
+**Consequences:** Address creation requires successful browser location
+permission. The customer should place the pin/device at the delivery location
+before saving; device location may not represent a remote delivery address.
+
+**Supersedes:** None
+
+## 2026-12-22 - Persist the customer cart in SQL Server
+
+**Context:** The existing schema has order and order-item tables but no
+customer cart. The user selected persistent cart storage.
+
+**Decision:** Add versioned SQL Server tables and customer-only APIs for one
+active cart per customer, with items belonging to one restaurant. Store menu
+item identity and quantity in the cart, not prices; validate current
+availability and calculate prices/totals on the server at checkout.
+
+**Reason:** Persistence preserves the cart across refreshes and sessions while
+ensuring the final order uses authoritative menu prices and availability.
+Existing orders are restaurant-scoped, so a cart is scoped to one restaurant.
+
+**Alternatives rejected:**
+
+- Browser-only cart - rejected because the user selected persistence and the
+  project requires durable application state.
+- Persist prices in cart items - rejected because menu prices can change and
+  the order must use current server-side prices.
+- Multi-restaurant checkout - rejected for this iteration because an order
+  and delivery trip belong to a single restaurant.
+
+**Consequences:** A new ordered SQL Server migration is required. Switching
+restaurants requires the customer to clear/replace the current cart; checkout
+revalidates every line item.
+
+**Supersedes:** None
+
+## 2026-12-22 - Require a city before customer ordering
+
+**Context:** Customers can browse and order from sample restaurants across
+multiple Indian cities. The customer ordering flow needs to start with the
+city where the customer intends to order, and cart quantities should be quick
+to adjust without a dropdown.
+
+**Decision:** Require customers to choose a city before customer screens are
+available. Filter restaurant discovery by that city, show the current city on
+customer home and menu screens, and use it when creating a delivery address.
+Use plus/minus controls for cart item quantities on menu and checkout screens.
+
+**Reason:** This keeps restaurant discovery and new delivery addresses aligned
+to the customer's intended city and makes repeated quantity changes direct.
+
+**Alternatives rejected:**
+
+- Ask for city only at checkout - rejected because customers would browse and
+  add items before the ordering location was known.
+- Keep quantity dropdowns - rejected because the user requested plus/minus
+  controls for changing item quantities.
+
+**Consequences:** Keep the chosen city for the browser session and allow the
+customer to change it from home or menu screens. Address state/province entry
+remains necessary to resolve the city record accurately.
+
+**Supersedes:** None

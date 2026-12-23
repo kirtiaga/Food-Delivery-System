@@ -11,16 +11,43 @@ import {
 
 import {
   decideApplication,
+  addCartItem,
+  createCustomerAddress,
+  getCustomerAddresses,
   getApplications,
+  getCustomerCart,
   getCurrentUser,
   getRestaurantMenu,
   getRestaurants,
   login,
   logout,
+  placeCustomerOrder,
+  removeCartItem,
   register,
+  updateCartItem,
 } from './api.js';
 
 const AuthContext = createContext(null);
+const CityContext = createContext(null);
+
+function CityProvider({ children }) {
+  const [selectedCity, setSelectedCity] = useState(
+    () => sessionStorage.getItem('customer-city') || '',
+  );
+  const chooseCity = useCallback((city) => {
+    const normalizedCity = city.trim();
+    setSelectedCity(normalizedCity);
+    if (normalizedCity) sessionStorage.setItem('customer-city', normalizedCity);
+    else sessionStorage.removeItem('customer-city');
+  }, []);
+  return (
+    <CityContext.Provider value={{ selectedCity, chooseCity }}>{children}</CityContext.Provider>
+  );
+}
+
+function useCity() {
+  return useContext(CityContext);
+}
 
 function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -383,6 +410,7 @@ function RegisterPage() {
 
 function HomePage() {
   const { user, loading, signOut } = useAuth();
+  const { selectedCity, chooseCity } = useCity();
   const navigate = useNavigate();
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -424,9 +452,21 @@ function HomePage() {
           </span>
           <span>Food Delivery</span>
         </Link>
-        <button className="secondary-button" disabled={submitting} onClick={handleSignOut}>
-          {submitting ? 'Signing out...' : 'Sign out'}
-        </button>
+        <div className="header-actions">
+          {user.role === 'CUSTOMER' && (
+            <>
+              <button className="secondary-button" onClick={() => chooseCity('')} type="button">
+                City: {selectedCity} · Change
+              </button>
+              <Link className="secondary-button button-link" to="/checkout">
+                Cart and checkout
+              </Link>
+            </>
+          )}
+          <button className="secondary-button" disabled={submitting} onClick={handleSignOut}>
+            {submitting ? 'Signing out...' : 'Sign out'}
+          </button>
+        </div>
       </header>
       {error && (
         <p className="form-error dashboard-error" role="alert">
@@ -434,7 +474,7 @@ function HomePage() {
         </p>
       )}
       {user.role === 'CUSTOMER' ? (
-        <RestaurantCatalog />
+        <RestaurantCatalog selectedCity={selectedCity} />
       ) : (
         <section className="welcome-panel">
           <div className="welcome-icon" aria-hidden="true">
@@ -450,10 +490,10 @@ function HomePage() {
   );
 }
 
-function RestaurantCatalog() {
+function RestaurantCatalog({ selectedCity }) {
   const [restaurants, setRestaurants] = useState([]);
-  const [cityFilter, setCityFilter] = useState('');
-  const [appliedCity, setAppliedCity] = useState('');
+  const [cityFilter, setCityFilter] = useState(selectedCity);
+  const [appliedCity, setAppliedCity] = useState(selectedCity);
   const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -489,7 +529,7 @@ function RestaurantCatalog() {
 
   useEffect(() => {
     let active = true;
-    getRestaurants({ limit: 20, offset: 0 })
+    getRestaurants({ limit: 20, offset: 0, city: selectedCity })
       .then((response) => {
         if (active) {
           applyRestaurantPage(response, 0);
@@ -509,7 +549,7 @@ function RestaurantCatalog() {
     return () => {
       active = false;
     };
-  }, [applyRestaurantPage]);
+  }, [applyRestaurantPage, selectedCity]);
 
   return (
     <section aria-labelledby="restaurant-catalog-heading" className="catalog-section">
@@ -617,6 +657,7 @@ function RestaurantCatalog() {
 
 function RestaurantMenuPage() {
   const { user, loading: sessionLoading } = useAuth();
+  const { selectedCity, chooseCity } = useCity();
   const { restaurantId } = useParams();
   const [menu, setMenu] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -682,9 +723,17 @@ function RestaurantMenuPage() {
           </span>
           <span>Food Delivery</span>
         </Link>
-        <Link className="secondary-button button-link" to="/">
-          All restaurants
-        </Link>
+        <div className="header-actions">
+          <button className="secondary-button" onClick={() => chooseCity('')} type="button">
+            City: {selectedCity} · Change
+          </button>
+          <Link className="secondary-button button-link" to="/checkout">
+            Cart and checkout
+          </Link>
+          <Link className="secondary-button button-link" to="/">
+            All restaurants
+          </Link>
+        </div>
       </header>
       <section aria-labelledby="restaurant-menu-heading" className="menu-panel">
         {loading ? (
@@ -728,11 +777,419 @@ function RestaurantMenuPage() {
                       <span className={item.available ? 'availability available' : 'availability'}>
                         {item.available ? 'Available' : 'Currently unavailable'}
                       </span>
+                      {item.available && (
+                        <AddToCartButton restaurantId={menu.restaurant.id} menuItemId={item.id} />
+                      )}
                     </div>
                   </article>
                 ))}
               </div>
             )}
+          </>
+        )}
+      </section>
+    </main>
+  );
+}
+
+function AddToCartButton({ restaurantId, menuItemId }) {
+  const [busy, setBusy] = useState(false);
+  const [quantity, setQuantity] = useState(0);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    getCustomerCart()
+      .then(({ cart }) => {
+        if (active) {
+          setQuantity(
+            cart?.restaurant.id === restaurantId
+              ? cart.items.find((item) => item.menuItemId === menuItemId)?.quantity || 0
+              : 0,
+          );
+        }
+      })
+      .catch((loadError) => {
+        if (active) setError(loadError.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [menuItemId, restaurantId]);
+
+  async function addItem() {
+    setBusy(true);
+    setError('');
+    try {
+      const response = await addCartItem(restaurantId, menuItemId);
+      setQuantity(
+        response.cart.items.find((item) => item.menuItemId === menuItemId)?.quantity || 0,
+      );
+    } catch (addError) {
+      setError(addError.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function decreaseItem() {
+    if (quantity <= 0) return;
+    setBusy(true);
+    setError('');
+    try {
+      if (quantity === 1) {
+        await removeCartItem(menuItemId);
+        setQuantity(0);
+      } else {
+        const response = await updateCartItem(menuItemId, quantity - 1);
+        setQuantity(
+          response.cart.items.find((item) => item.menuItemId === menuItemId)?.quantity || 0,
+        );
+      }
+    } catch (updateError) {
+      setError(updateError.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="cart-add-control">
+      {quantity === 0 ? (
+        <button className="secondary-button" disabled={busy} onClick={addItem} type="button">
+          {busy ? 'Adding...' : 'Add to cart'}
+        </button>
+      ) : (
+        <div className="quantity-control" aria-label={`Menu item quantity ${quantity}`}>
+          <button
+            aria-label="Decrease item quantity"
+            disabled={busy || quantity <= 0}
+            onClick={decreaseItem}
+            type="button"
+          >
+            −
+          </button>
+          <span aria-live="polite">{quantity}</span>
+          <button
+            aria-label="Increase item quantity"
+            disabled={busy || quantity >= 99}
+            onClick={addItem}
+            type="button"
+          >
+            +
+          </button>
+        </div>
+      )}
+      {error && (
+        <span className="cart-error" role="alert">
+          {error}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function CheckoutPage() {
+  const { user, loading: sessionLoading } = useAuth();
+  const { selectedCity } = useCity();
+  const navigate = useNavigate();
+  const [cart, setCart] = useState(null);
+  const [addresses, setAddresses] = useState([]);
+  const [addressId, setAddressId] = useState('');
+  const [deliveryType, setDeliveryType] = useState('EXPRESS');
+  const [form, setForm] = useState({ label: '', addressText: '', stateProvince: '' });
+  const [location, setLocation] = useState(null);
+  const [isAddressFormOpen, setIsAddressFormOpen] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [order, setOrder] = useState(null);
+
+  useEffect(() => {
+    if (user?.role !== 'CUSTOMER') return undefined;
+
+    let active = true;
+    Promise.all([getCustomerCart(), getCustomerAddresses()])
+      .then(([cartResponse, addressResponse]) => {
+        if (!active) return;
+        setCart(cartResponse.cart);
+        setAddresses(addressResponse.addresses);
+        setAddressId(
+          (current) =>
+            current ||
+            String(
+              addressResponse.addresses.find((address) => address.isDefault)?.id ||
+                addressResponse.addresses[0]?.id ||
+                '',
+            ),
+        );
+      })
+      .catch((loadError) => {
+        if (active) setError(loadError.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
+  if (sessionLoading) return <LoadingState />;
+  if (!user) return <Navigate to="/login" replace />;
+  if (user.role !== 'CUSTOMER') return <Navigate to="/" replace />;
+
+  function captureLocation() {
+    setError('');
+    if (!navigator.geolocation) {
+      setError('This browser cannot capture a delivery location.');
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => setLocation({ latitude: coords.latitude, longitude: coords.longitude }),
+      () =>
+        setError(
+          'Location access is needed to save a delivery address. Allow location access and try again.',
+        ),
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
+    );
+  }
+
+  async function saveAddress(event) {
+    event.preventDefault();
+    if (!location) {
+      setError('Capture your delivery location before saving the address.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const response = await createCustomerAddress({
+        ...form,
+        city: selectedCity,
+        ...location,
+        isDefault: addresses.length === 0,
+      });
+      setAddresses((current) => [...current, response.address]);
+      setAddressId(String(response.address.id));
+      setForm({ label: '', addressText: '', stateProvince: '' });
+      setLocation(null);
+      setIsAddressFormOpen(false);
+      setError('');
+    } catch (saveError) {
+      setError(saveError.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function checkout() {
+    setBusy(true);
+    setError('');
+    try {
+      const response = await placeCustomerOrder(Number(addressId), deliveryType);
+      setOrder(response.order);
+      setCart(null);
+    } catch (checkoutError) {
+      setError(checkoutError.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const fee = deliveryType === 'EXPRESS' ? 40 : 20;
+  return (
+    <main className="dashboard-page">
+      <header className="dashboard-header">
+        <Link aria-label="Food Delivery home" className="dashboard-brand" to="/">
+          <span className="brand-mark" aria-hidden="true">
+            FD
+          </span>
+          <span>Food Delivery</span>
+        </Link>
+        <Link className="secondary-button button-link" to="/">
+          Continue browsing
+        </Link>
+      </header>
+      <section className="checkout-panel">
+        <p className="eyebrow">Your order</p>
+        <h1>Cart and checkout</h1>
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
+        {loading ? (
+          <p role="status">Loading your cart...</p>
+        ) : order ? (
+          <div className="order-confirmation">
+            <h2>Order placed</h2>
+            <p>
+              Order {order.orderNumber} at {order.restaurant}
+            </p>
+            <p>
+              {order.deliveryType} · ₹{order.grandTotal} · Cash on delivery
+            </p>
+            <p>Status: {order.status}</p>
+            <button className="primary-button" onClick={() => navigate('/')}>
+              Back to restaurants
+            </button>
+          </div>
+        ) : !cart ? (
+          <p className="empty-state">
+            Your cart is empty. Choose items from a restaurant menu to get started.
+          </p>
+        ) : (
+          <>
+            <h2>{cart.restaurant.name}</h2>
+            <div className="checkout-cart-items">
+              {cart.items.map((item) => (
+                <div className="checkout-cart-item" key={item.menuItemId}>
+                  <div>
+                    <strong>{item.name}</strong>
+                    <span>₹{item.price} each</span>
+                  </div>
+                  <div className="quantity-control" aria-label={`${item.name} quantity`}>
+                    <button
+                      aria-label={`Decrease ${item.name} quantity`}
+                      disabled={busy}
+                      onClick={async () => {
+                        try {
+                          const response =
+                            item.quantity === 1
+                              ? await removeCartItem(item.menuItemId)
+                              : await updateCartItem(item.menuItemId, item.quantity - 1);
+                          setCart(response.cart);
+                        } catch (updateError) {
+                          setError(updateError.message);
+                        }
+                      }}
+                      type="button"
+                    >
+                      −
+                    </button>
+                    <span aria-live="polite">{item.quantity}</span>
+                    <button
+                      aria-label={`Increase ${item.name} quantity`}
+                      disabled={busy || item.quantity >= 99}
+                      onClick={async () => {
+                        try {
+                          setCart((await updateCartItem(item.menuItemId, item.quantity + 1)).cart);
+                        } catch (updateError) {
+                          setError(updateError.message);
+                        }
+                      }}
+                      type="button"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <fieldset className="delivery-choice">
+              <legend>Delivery speed</legend>
+              <label>
+                <input
+                  checked={deliveryType === 'EXPRESS'}
+                  onChange={() => setDeliveryType('EXPRESS')}
+                  type="radio"
+                  value="EXPRESS"
+                />{' '}
+                Express · ₹40
+              </label>
+              <label>
+                <input
+                  checked={deliveryType === 'SAVER'}
+                  onChange={() => setDeliveryType('SAVER')}
+                  type="radio"
+                  value="SAVER"
+                />{' '}
+                Saver · ₹20
+              </label>
+            </fieldset>
+            <h2>Delivery address</h2>
+            {addresses.length > 0 && (
+              <label className="checkout-address-select">
+                Saved address
+                <select
+                  aria-label="Saved address"
+                  onChange={(event) => setAddressId(event.target.value)}
+                  value={addressId}
+                >
+                  {addresses.map((address) => (
+                    <option key={address.id} value={address.id}>
+                      {address.label}: {address.addressText}, {address.city}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <div className="address-actions">
+              <button
+                className="secondary-button"
+                onClick={() => setIsAddressFormOpen((open) => !open)}
+                type="button"
+              >
+                {isAddressFormOpen ? 'Cancel adding address' : 'Add address'}
+              </button>
+              {addresses.length === 0 && (
+                <p className="field-hint">Add a delivery address to place your order.</p>
+              )}
+            </div>
+            {isAddressFormOpen && (
+              <form className="address-form" onSubmit={saveAddress}>
+                <h3>Add a delivery address</h3>
+                <p>
+                  City: <strong>{selectedCity}</strong>
+                </p>
+                <label htmlFor="address-label">Label</label>
+                <input
+                  id="address-label"
+                  maxLength="50"
+                  onChange={(event) => setForm({ ...form, label: event.target.value })}
+                  placeholder="Home"
+                  required
+                  value={form.label}
+                />
+                <label htmlFor="address-text">Street address</label>
+                <input
+                  id="address-text"
+                  maxLength="500"
+                  onChange={(event) => setForm({ ...form, addressText: event.target.value })}
+                  required
+                  value={form.addressText}
+                />
+                <label htmlFor="address-state">State / province</label>
+                <input
+                  id="address-state"
+                  maxLength="100"
+                  onChange={(event) => setForm({ ...form, stateProvince: event.target.value })}
+                  required
+                  value={form.stateProvince}
+                />
+                <button className="secondary-button" onClick={captureLocation} type="button">
+                  {location ? 'Delivery location captured' : 'Use my delivery location'}
+                </button>
+                <button className="secondary-button" disabled={busy || !location} type="submit">
+                  {busy ? 'Saving address...' : 'Save address'}
+                </button>
+              </form>
+            )}
+            <div className="checkout-total">
+              <p>
+                Subtotal <strong>₹{cart.subtotal}</strong>
+              </p>
+              <p>
+                Delivery fee <strong>₹{fee.toFixed(2)}</strong>
+              </p>
+              <p className="grand-total">
+                Total <strong>₹{(Number(cart.subtotal) + fee).toFixed(2)}</strong>
+              </p>
+              <button className="primary-button" disabled={busy || !addressId} onClick={checkout}>
+                {busy ? 'Placing order...' : 'Place COD order'}
+              </button>
+            </div>
           </>
         )}
       </section>
@@ -883,11 +1340,52 @@ function AdminDashboard() {
 }
 
 function AppRoutes() {
+  const { user, loading: sessionLoading } = useAuth();
+  const { selectedCity, chooseCity } = useCity();
+  const [cityInput, setCityInput] = useState('');
+
+  if (sessionLoading) return <LoadingState />;
+  if (user?.role === 'CUSTOMER' && !selectedCity) {
+    return (
+      <main className="dashboard-page">
+        <section className="checkout-panel city-selection-panel">
+          <p className="eyebrow">Before you order</p>
+          <h1>Which city are you ordering in?</h1>
+          <p className="intro">
+            We’ll show restaurants in your city and use it for your delivery address.
+          </p>
+          <form
+            className="city-selection-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (cityInput.trim()) chooseCity(cityInput);
+            }}
+          >
+            <label htmlFor="customer-city">Your city</label>
+            <input
+              autoComplete="address-level2"
+              autoFocus
+              id="customer-city"
+              maxLength="100"
+              onChange={(event) => setCityInput(event.target.value)}
+              placeholder="Enter your city"
+              required
+              value={cityInput}
+            />
+            <button className="primary-button" disabled={!cityInput.trim()} type="submit">
+              Continue
+            </button>
+          </form>
+        </section>
+      </main>
+    );
+  }
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/restaurants/:restaurantId" element={<RestaurantMenuPage />} />
+      <Route path="/checkout" element={<CheckoutPage />} />
       <Route path="/" element={<HomePage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
@@ -897,9 +1395,11 @@ function AppRoutes() {
 export default function App() {
   return (
     <AuthProvider>
-      <BrowserRouter>
-        <AppRoutes />
-      </BrowserRouter>
+      <CityProvider>
+        <BrowserRouter>
+          <AppRoutes />
+        </BrowserRouter>
+      </CityProvider>
     </AuthProvider>
   );
 }

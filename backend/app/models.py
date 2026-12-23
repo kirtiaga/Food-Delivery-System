@@ -75,7 +75,14 @@ class Restaurant(db.Model):
 
 class MenuItem(db.Model):
     __tablename__ = "MenuItems"
-    __table_args__ = {"schema": "dbo"}
+    __table_args__ = (
+        db.UniqueConstraint(
+            "MenuItemId",
+            "RestaurantId",
+            name="UQ_MenuItems_Id_Restaurant",
+        ),
+        {"schema": "dbo"},
+    )
 
     id = db.Column(
         "MenuItemId",
@@ -94,6 +101,380 @@ class MenuItem(db.Model):
     current_price = db.Column("CurrentPrice", db.Numeric(10, 2), nullable=False)
     is_available = db.Column("IsAvailable", db.Boolean, nullable=False, default=True)
     is_active = db.Column("IsActive", db.Boolean, nullable=False, default=True)
+
+
+class CustomerAddress(db.Model):
+    __tablename__ = "CustomerAddresses"
+    __table_args__ = (
+        db.UniqueConstraint(
+            "AddressId",
+            "CustomerUserId",
+            name="UQ_CustomerAddresses_Id_Customer",
+        ),
+        {"schema": "dbo"},
+    )
+
+    id = db.Column(
+        "AddressId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        primary_key=True,
+        autoincrement=True,
+    )
+    customer_user_id = db.Column(
+        "CustomerUserId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        db.ForeignKey("dbo.Users.UserId"),
+        nullable=False,
+    )
+    city_id = db.Column(
+        "CityId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        db.ForeignKey("dbo.Cities.CityId"),
+        nullable=False,
+    )
+    label = db.Column("Label", db.Unicode(50), nullable=False)
+    address_text = db.Column("AddressText", db.Unicode(500), nullable=False)
+    latitude = db.Column("Latitude", db.Numeric(9, 6), nullable=False)
+    longitude = db.Column("Longitude", db.Numeric(9, 6), nullable=False)
+    is_default = db.Column("IsDefault", db.Boolean, nullable=False, default=False)
+    is_active = db.Column("IsActive", db.Boolean, nullable=False, default=True)
+    created_at = db.Column(
+        "CreatedAt",
+        db.DateTime,
+        nullable=False,
+        default=lambda: datetime.now(UTC).replace(tzinfo=None),
+    )
+
+
+class CustomerCart(db.Model):
+    __tablename__ = "CustomerCarts"
+    __table_args__ = (
+        db.UniqueConstraint("CartId", "RestaurantId", name="UQ_CustomerCarts_Id_Restaurant"),
+        {"schema": "dbo"},
+    )
+
+    id = db.Column(
+        "CartId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        primary_key=True,
+        autoincrement=True,
+    )
+    customer_user_id = db.Column(
+        "CustomerUserId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        db.ForeignKey("dbo.Users.UserId"),
+        nullable=False,
+        unique=True,
+    )
+    restaurant_id = db.Column(
+        "RestaurantId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        db.ForeignKey("dbo.Restaurants.RestaurantId"),
+        nullable=False,
+    )
+    created_at = db.Column(
+        "CreatedAt",
+        db.DateTime,
+        nullable=False,
+        default=lambda: datetime.now(UTC).replace(tzinfo=None),
+    )
+    updated_at = db.Column(
+        "UpdatedAt",
+        db.DateTime,
+        nullable=False,
+        default=lambda: datetime.now(UTC).replace(tzinfo=None),
+        onupdate=lambda: datetime.now(UTC).replace(tzinfo=None),
+    )
+
+
+class CustomerCartItem(db.Model):
+    __tablename__ = "CustomerCartItems"
+    __table_args__ = (
+        db.ForeignKeyConstraint(
+            ["CartId", "RestaurantId"],
+            ["dbo.CustomerCarts.CartId", "dbo.CustomerCarts.RestaurantId"],
+            name="FK_CustomerCartItems_Carts",
+        ),
+        db.ForeignKeyConstraint(
+            ["MenuItemId", "RestaurantId"],
+            ["dbo.MenuItems.MenuItemId", "dbo.MenuItems.RestaurantId"],
+            name="FK_CustomerCartItems_MenuItems",
+        ),
+        db.UniqueConstraint(
+            "CartId",
+            "MenuItemId",
+            name="UQ_CustomerCartItems_Cart_MenuItem",
+        ),
+        db.CheckConstraint("Quantity BETWEEN 1 AND 99", name="CK_CustomerCartItems_Quantity"),
+        {"schema": "dbo"},
+    )
+
+    id = db.Column(
+        "CartItemId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        primary_key=True,
+        autoincrement=True,
+    )
+    cart_id = db.Column(
+        "CartId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        nullable=False,
+    )
+    restaurant_id = db.Column(
+        "RestaurantId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        nullable=False,
+    )
+    menu_item_id = db.Column(
+        "MenuItemId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        nullable=False,
+    )
+    quantity = db.Column("Quantity", db.Integer, nullable=False)
+    created_at = db.Column(
+        "CreatedAt",
+        db.DateTime,
+        nullable=False,
+        default=lambda: datetime.now(UTC).replace(tzinfo=None),
+    )
+    updated_at = db.Column(
+        "UpdatedAt",
+        db.DateTime,
+        nullable=False,
+        default=lambda: datetime.now(UTC).replace(tzinfo=None),
+        onupdate=lambda: datetime.now(UTC).replace(tzinfo=None),
+    )
+
+
+class DeliveryTrip(db.Model):
+    __tablename__ = "DeliveryTrips"
+    __table_args__ = (
+        db.UniqueConstraint(
+            "TripId",
+            "RestaurantId",
+            "DeliveryType",
+            name="UQ_DeliveryTrips_Id_Restaurant_Type",
+        ),
+        {"schema": "dbo"},
+    )
+
+    id = db.Column(
+        "TripId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        primary_key=True,
+        autoincrement=True,
+    )
+    restaurant_id = db.Column(
+        "RestaurantId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        db.ForeignKey("dbo.Restaurants.RestaurantId"),
+        nullable=False,
+    )
+    rider_user_id = db.Column(
+        "RiderUserId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        db.ForeignKey("dbo.RiderProfiles.UserId"),
+    )
+    delivery_type = db.Column("DeliveryType", db.String(10), nullable=False)
+    trip_status = db.Column("TripStatus", db.String(16), nullable=False)
+    anchor_latitude = db.Column("AnchorLatitude", db.Numeric(9, 6))
+    anchor_longitude = db.Column("AnchorLongitude", db.Numeric(9, 6))
+    opened_at = db.Column("OpenedAt", db.DateTime, nullable=False)
+    closes_at = db.Column("ClosesAt", db.DateTime, nullable=False)
+    closed_at = db.Column("ClosedAt", db.DateTime)
+
+
+class CustomerOrder(db.Model):
+    __tablename__ = "Orders"
+    __table_args__ = (
+        db.UniqueConstraint(
+            "OrderId",
+            "RestaurantId",
+            "DeliveryType",
+            name="UQ_Orders_Id_Restaurant_Type",
+        ),
+        db.ForeignKeyConstraint(
+            ["CustomerAddressId", "CustomerUserId"],
+            ["dbo.CustomerAddresses.AddressId", "dbo.CustomerAddresses.CustomerUserId"],
+            name="FK_Orders_CustomerAddressOwner",
+        ),
+        {"schema": "dbo"},
+    )
+
+    id = db.Column(
+        "OrderId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        primary_key=True,
+        autoincrement=True,
+    )
+    order_number = db.Column("OrderNumber", db.Unicode(40), nullable=False, unique=True)
+    customer_user_id = db.Column(
+        "CustomerUserId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        db.ForeignKey("dbo.Users.UserId"),
+        nullable=False,
+    )
+    restaurant_id = db.Column(
+        "RestaurantId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        db.ForeignKey("dbo.Restaurants.RestaurantId"),
+        nullable=False,
+    )
+    customer_address_id = db.Column(
+        "CustomerAddressId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+    )
+    delivery_type = db.Column("DeliveryType", db.String(10), nullable=False)
+    order_status = db.Column("OrderStatus", db.String(24), nullable=False)
+    subtotal_amount = db.Column("SubtotalAmount", db.Numeric(12, 2), nullable=False)
+    delivery_fee = db.Column("DeliveryFee", db.Numeric(12, 2), nullable=False)
+    tax_amount = db.Column("TaxAmount", db.Numeric(12, 2), nullable=False, default=0)
+    discount_amount = db.Column("DiscountAmount", db.Numeric(12, 2), nullable=False, default=0)
+    grand_total = db.Column(
+        "GrandTotal",
+        db.Numeric(12, 2),
+        db.Computed("SubtotalAmount + DeliveryFee + TaxAmount - DiscountAmount", persisted=True),
+    )
+    delivery_address_snapshot = db.Column(
+        "DeliveryAddressSnapshot",
+        db.Unicode(500),
+        nullable=False,
+    )
+    delivery_city_snapshot = db.Column("DeliveryCitySnapshot", db.Unicode(100), nullable=False)
+    delivery_latitude = db.Column("DeliveryLatitude", db.Numeric(9, 6), nullable=False)
+    delivery_longitude = db.Column("DeliveryLongitude", db.Numeric(9, 6), nullable=False)
+    placed_at = db.Column(
+        "PlacedAt",
+        db.DateTime,
+        nullable=False,
+        default=lambda: datetime.now(UTC).replace(tzinfo=None),
+    )
+
+
+class OrderItem(db.Model):
+    __tablename__ = "OrderItems"
+    __table_args__ = {"schema": "dbo"}
+
+    id = db.Column(
+        "OrderItemId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        primary_key=True,
+        autoincrement=True,
+    )
+    order_id = db.Column(
+        "OrderId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        db.ForeignKey("dbo.Orders.OrderId"),
+        nullable=False,
+    )
+    menu_item_id = db.Column(
+        "MenuItemId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        db.ForeignKey("dbo.MenuItems.MenuItemId"),
+    )
+    item_name_snapshot = db.Column("ItemNameSnapshot", db.Unicode(150), nullable=False)
+    unit_price_snapshot = db.Column("UnitPriceSnapshot", db.Numeric(10, 2), nullable=False)
+    quantity = db.Column("Quantity", db.Integer, nullable=False)
+    line_total = db.Column(
+        "LineTotal",
+        db.Numeric(12, 2),
+        db.Computed("UnitPriceSnapshot * Quantity", persisted=True),
+    )
+
+
+class Payment(db.Model):
+    __tablename__ = "Payments"
+    __table_args__ = {"schema": "dbo"}
+
+    id = db.Column(
+        "PaymentId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        primary_key=True,
+        autoincrement=True,
+    )
+    order_id = db.Column(
+        "OrderId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        db.ForeignKey("dbo.Orders.OrderId"),
+        nullable=False,
+    )
+    payment_method = db.Column("PaymentMethod", db.String(10), nullable=False)
+    payment_status = db.Column("PaymentStatus", db.String(12), nullable=False)
+    amount = db.Column("Amount", db.Numeric(12, 2), nullable=False)
+    currency_code = db.Column("CurrencyCode", db.String(3), nullable=False, default="INR")
+
+
+class TripOrder(db.Model):
+    __tablename__ = "TripOrders"
+    __table_args__ = (
+        db.UniqueConstraint("OrderId", name="UQ_TripOrders_Order"),
+        db.UniqueConstraint("TripId", "DropSequence", name="UQ_TripOrders_DropSequence"),
+        db.ForeignKeyConstraint(
+            ["TripId", "RestaurantId", "DeliveryType"],
+            [
+                "dbo.DeliveryTrips.TripId",
+                "dbo.DeliveryTrips.RestaurantId",
+                "dbo.DeliveryTrips.DeliveryType",
+            ],
+            name="FK_TripOrders_TripRestaurantType",
+        ),
+        db.ForeignKeyConstraint(
+            ["OrderId", "RestaurantId", "DeliveryType"],
+            ["dbo.Orders.OrderId", "dbo.Orders.RestaurantId", "dbo.Orders.DeliveryType"],
+            name="FK_TripOrders_OrderRestaurantType",
+        ),
+        {"schema": "dbo"},
+    )
+
+    trip_id = db.Column(
+        "TripId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        primary_key=True,
+    )
+    order_id = db.Column(
+        "OrderId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        primary_key=True,
+    )
+    restaurant_id = db.Column(
+        "RestaurantId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        nullable=False,
+    )
+    delivery_type = db.Column("DeliveryType", db.String(10), nullable=False)
+    drop_sequence = db.Column("DropSequence", db.Integer, nullable=False)
+
+
+class OrderStatusHistory(db.Model):
+    __tablename__ = "OrderStatusHistory"
+    __table_args__ = {"schema": "dbo"}
+
+    id = db.Column(
+        "HistoryId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        primary_key=True,
+        autoincrement=True,
+    )
+    order_id = db.Column(
+        "OrderId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        db.ForeignKey("dbo.Orders.OrderId"),
+        nullable=False,
+    )
+    changed_by_user_id = db.Column(
+        "ChangedByUserId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        db.ForeignKey("dbo.Users.UserId"),
+    )
+    from_status = db.Column("FromStatus", db.String(24))
+    to_status = db.Column("ToStatus", db.String(24), nullable=False)
+    changed_at = db.Column(
+        "ChangedAt",
+        db.DateTime,
+        nullable=False,
+        default=lambda: datetime.now(UTC).replace(tzinfo=None),
+    )
+    note = db.Column("Note", db.Unicode(250))
 
 
 class RestaurantUser(db.Model):

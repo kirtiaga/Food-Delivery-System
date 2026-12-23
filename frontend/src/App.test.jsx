@@ -15,6 +15,8 @@ function jsonResponse(body, status = 200) {
 describe('authentication screens', () => {
   beforeEach(() => {
     window.history.pushState({}, '', '/login');
+    sessionStorage.clear();
+    sessionStorage.setItem('customer-city', 'Bengaluru');
     document.cookie = 'csrf_access_token=csrf-value; path=/';
     document.cookie = 'csrf_refresh_token=refresh-csrf-value; path=/';
     globalThis.fetch = vi.fn(async (url) => {
@@ -23,6 +25,39 @@ describe('authentication screens', () => {
       }
       throw new Error(`Unexpected request: ${url}`);
     });
+  });
+
+  it('asks customers for their city before loading restaurant results', async () => {
+    sessionStorage.removeItem('customer-city');
+    globalThis.fetch.mockImplementation(async (url) => {
+      if (url.endsWith('/me')) {
+        return jsonResponse({
+          user: { id: 5, fullName: 'Alex Customer', email: 'alex@example.com', role: 'CUSTOMER' },
+        });
+      }
+      if (url.includes('/api/restaurants?')) {
+        return jsonResponse({
+          restaurants: [],
+          pagination: { limit: 20, offset: 0, hasMore: false },
+        });
+      }
+      return jsonResponse({}, 404);
+    });
+
+    window.history.pushState({}, '', '/');
+    render(<App />);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Which city are you ordering in?' }),
+    ).toBeVisible();
+    expect(globalThis.fetch.mock.calls.some(([url]) => url.includes('/api/restaurants?'))).toBe(
+      false,
+    );
+    fireEvent.change(screen.getByLabelText('Your city'), { target: { value: 'Jaipur' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+
+    expect(await screen.findByRole('heading', { name: 'Explore restaurants' })).toBeVisible();
+    expect(globalThis.fetch.mock.calls.some(([url]) => url.includes('city=Jaipur'))).toBe(true);
   });
 
   it.each(['CUSTOMER', 'RESTAURANT', 'RIDER'])('signs in a %s account', async (role) => {
@@ -415,29 +450,22 @@ describe('authentication screens', () => {
         });
       }
       if (url.includes('/api/restaurants?')) {
-        const restaurants = url.includes('city=Bengaluru')
+        const restaurants = url.includes('city=Mangaluru')
           ? [
-              {
-                id: 9,
-                name: 'Bengaluru Bistro',
-                address: '1 Bengaluru Bistro Road',
-                city: 'Bengaluru',
-                stateProvince: 'Karnataka',
-              },
-            ]
-          : [
-              {
-                id: 7,
-                name: 'Curry Corner',
-                address: '1 Curry Corner Road',
-                city: 'Bengaluru',
-                stateProvince: 'Karnataka',
-              },
               {
                 id: 8,
                 name: 'Coastal Kitchen',
                 address: '1 Coastal Kitchen Road',
                 city: 'Mangaluru',
+                stateProvince: 'Karnataka',
+              },
+            ]
+          : [
+              {
+                id: 9,
+                name: 'Bengaluru Bistro',
+                address: '1 Bengaluru Bistro Road',
+                city: 'Bengaluru',
                 stateProvince: 'Karnataka',
               },
             ];
@@ -451,17 +479,17 @@ describe('authentication screens', () => {
 
     window.history.pushState({}, '', '/');
     render(<App />);
-    expect(await screen.findByText('Coastal Kitchen')).toBeVisible();
+    expect(await screen.findByText('Bengaluru Bistro')).toBeVisible();
 
     fireEvent.change(screen.getByLabelText('Filter by city'), {
-      target: { value: 'Bengaluru' },
+      target: { value: 'Mangaluru' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Search' }));
 
-    expect(await screen.findByText('Bengaluru Bistro')).toBeVisible();
-    expect(screen.getByText('Restaurants in Bengaluru')).toBeVisible();
-    expect(screen.queryByText('Coastal Kitchen')).not.toBeInTheDocument();
-    expect(globalThis.fetch.mock.calls.some(([url]) => url.includes('city=Bengaluru'))).toBe(true);
+    expect(await screen.findByText('Coastal Kitchen')).toBeVisible();
+    expect(screen.getByText('Restaurants in Mangaluru')).toBeVisible();
+    expect(screen.queryByText('Bengaluru Bistro')).not.toBeInTheDocument();
+    expect(globalThis.fetch.mock.calls.some(([url]) => url.includes('city=Mangaluru'))).toBe(true);
   });
 
   it('loads the next restaurant page without replacing the current page', async () => {
@@ -653,5 +681,37 @@ describe('authentication screens', () => {
     expect(globalThis.fetch.mock.calls.some(([url]) => url.includes('/api/restaurants/'))).toBe(
       false,
     );
+  });
+
+  it('shows and updates the cart quantity with plus and minus controls', async () => {
+    let quantity = 3;
+    const cart = () => ({
+      restaurant: { id: 7, name: 'Curry Corner', city: 'Bengaluru', stateProvince: 'Karnataka' },
+      items: [{ menuItemId: 10, name: 'Paneer Bowl', price: '240.00', quantity, available: true }],
+      subtotal: (quantity * 240).toFixed(2),
+    });
+    globalThis.fetch.mockImplementation(async (url, options = {}) => {
+      if (url.endsWith('/me')) {
+        return jsonResponse({
+          user: { id: 5, fullName: 'Alex Customer', email: 'alex@example.com', role: 'CUSTOMER' },
+        });
+      }
+      if (url.endsWith('/api/customer/cart/items/10') && options.method === 'PUT') {
+        quantity = JSON.parse(options.body).quantity;
+        return jsonResponse({ cart: cart() });
+      }
+      if (url.endsWith('/api/customer/cart')) return jsonResponse({ cart: cart() });
+      if (url.endsWith('/api/customer/addresses')) return jsonResponse({ addresses: [] });
+      return jsonResponse({}, 404);
+    });
+
+    window.history.pushState({}, '', '/checkout');
+    render(<App />);
+
+    expect(await screen.findByText('3', { selector: '.quantity-control span' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Increase Paneer Bowl quantity' }));
+    expect(await screen.findByText('4', { selector: '.quantity-control span' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Decrease Paneer Bowl quantity' }));
+    expect(await screen.findByText('3', { selector: '.quantity-control span' })).toBeVisible();
   });
 });

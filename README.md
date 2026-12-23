@@ -117,7 +117,33 @@ The customer home screen lists restaurants and links to each menu. Unavailable
 items remain visible with their availability status; inactive menu items and
 restaurants are not exposed. Browsing requires an approved customer session.
 Menu prices are returned as decimal strings to preserve SQL Server precision.
-Ordering and cart management are not part of this module.
+
+Customer ordering endpoints (approved CUSTOMER session required):
+
+- `GET /api/customer/addresses` - list the customer's active saved addresses
+- `POST /api/customer/addresses` - save an address with browser-captured
+  latitude and longitude
+- `PUT /api/customer/addresses/<addressId>` - update an owned address
+- `DELETE /api/customer/addresses/<addressId>` - deactivate an owned address
+- `GET /api/customer/cart` - read the persistent single-restaurant cart
+- `POST /api/customer/cart/items` - add a currently available menu item
+- `PUT /api/customer/cart/items/<menuItemId>` - update item quantity
+- `DELETE /api/customer/cart/items/<menuItemId>` - remove a cart item
+- `DELETE /api/customer/cart` - clear the cart
+- `POST /api/orders` - place an Express or Saver COD order
+
+The browser requests location only when a customer saves a delivery address;
+coordinates are not shown as editable fields or sent to a third party. The
+server validates address ownership and current menu availability, calculates
+the order total and delivery fee, stores order-time snapshots and payment
+state, and creates an Express trip or joins/opens an eligible Saver trip.
+Applying `database/migrations/005_customer_carts.sql` is required before using
+the cart endpoints.
+
+Before opening customer ordering screens, customers choose their ordering
+city. Restaurant discovery starts filtered to that city, and customers can
+change it from home or a restaurant menu. Menu and checkout cart quantities
+use plus/minus controls.
 
 The browser sends the CSRF cookie value in `X-CSRF-TOKEN` for refresh and
 logout. Customer registration activates immediately. Rider and restaurant
@@ -173,6 +199,5 @@ already active Flask foundation work.
 
 ## Next setup
 
-- Implement customer address management, cart, and order placement workflows
 - Implement Saver batching and the restaurant/rider operations
 - Add end-to-end coverage across the authenticated customer journeys
