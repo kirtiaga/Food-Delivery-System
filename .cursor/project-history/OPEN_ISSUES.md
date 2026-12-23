@@ -38,10 +38,9 @@ temporary limitations.
 - Added: 2026-12-21
 - Affected area: Customer ordering, Flask API, SQL Server persistence, React
   checkout
-- Reason: Customers can now discover active restaurants and view their menus,
-  but they cannot save delivery addresses, create a cart, or place orders.
-- Needed next step: Run focused backend and frontend validation, apply
-  complete SQL Server integration verification, and complete focused
-  automated validation before marking the feature complete.
-- Workaround: Migration 005 is applied to `FoodDelivery_Test`; no database
-  setup workaround is needed.
+- Reason: The feature and migration are implemented and PR #3 is open, but
+  SQL-backed order placement has not been exercised end to end.
+- Needed next step: Verify address, cart, and order placement against the
+  configured `FoodDelivery_Test` SQL Server database.
+- Workaround: Backend behavior tests use SQLite and migration/schema checks
+  pass against `FoodDelivery_Test`.

@@ -132,10 +132,11 @@ restarted, and migration 005 was applied to `FoodDelivery_Test`.
 
 - Commit: `23e69a1` - `feat(ordering): add customer address and checkout flow`
 - Push: pushed to `origin/feature/customer-ordering`.
+- PR: [#3](https://github.com/kirtiaga/Food-Delivery-System/pull/3), open
+  against `feature/restaurant-menu-browsing`.
 
 **Follow-up:**
 
 - Open this stacked PR against `feature/restaurant-menu-browsing`; rebase it
   onto updated `dev` after PR #1 and PR #2 merge.
 - SQL-backed order placement was not exercised end to end.
-- PR creation needs the GitHub connector connected in this workspace.
