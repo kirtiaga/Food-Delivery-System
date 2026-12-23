@@ -69,6 +69,8 @@ describe('authentication screens', () => {
           user: { id: 1, fullName: 'Alex User', email: 'alex@example.com', role },
         });
       }
+      if (url.endsWith('/api/restaurant/orders')) return jsonResponse({ orders: [] });
+      if (url.endsWith('/api/restaurant/menu')) return jsonResponse({ restaurants: [] });
       return jsonResponse({ error: 'Authentication required.' }, 401);
     });
 
@@ -84,6 +86,11 @@ describe('authentication screens', () => {
       expect(await screen.findByRole('heading', { name: 'Explore restaurants' })).toBeVisible();
       expect(screen.queryByText('You are signed in')).not.toBeInTheDocument();
       expect(screen.queryByText('CUSTOMER')).not.toBeInTheDocument();
+    } else if (role === 'RESTAURANT') {
+      expect(
+        await screen.findByRole('heading', { name: 'Incoming and active orders' }),
+      ).toBeVisible();
+      expect(await screen.findByRole('heading', { name: 'Menu items and prices' })).toBeVisible();
     } else {
       expect(await screen.findByRole('heading', { name: 'Welcome, Alex User' })).toBeVisible();
       expect(screen.getByText(role)).toBeVisible();
@@ -713,5 +720,58 @@ describe('authentication screens', () => {
     expect(await screen.findByText('4', { selector: '.quantity-control span' })).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Decrease Paneer Bowl quantity' }));
     expect(await screen.findByText('3', { selector: '.quantity-control span' })).toBeVisible();
+  });
+
+  it('lets a restaurant add menu items and update item prices', async () => {
+    const items = [
+      { id: 10, name: 'Masala Dosa', description: 'Fresh dosa', price: '90.00', available: true },
+    ];
+    globalThis.fetch.mockImplementation(async (url, options = {}) => {
+      if (url.endsWith('/me')) {
+        return jsonResponse({
+          user: {
+            id: 8,
+            fullName: 'Riley Restaurant',
+            email: 'riley@example.com',
+            role: 'RESTAURANT',
+          },
+        });
+      }
+      if (url.endsWith('/api/restaurant/orders')) return jsonResponse({ orders: [] });
+      if (url.endsWith('/api/restaurant/menu') && options.method === 'POST') {
+        const item = { id: 11, ...JSON.parse(options.body), available: true };
+        items.push(item);
+        return jsonResponse({ item }, 201);
+      }
+      if (url.endsWith('/api/restaurant/menu')) {
+        return jsonResponse({
+          restaurants: [{ id: 7, name: 'Curry Corner', items: [...items] }],
+        });
+      }
+      if (url.endsWith('/api/restaurant/menu-items/10') && options.method === 'PUT') {
+        items[0].price = JSON.parse(options.body).price;
+        return jsonResponse({ item: items[0] });
+      }
+      return jsonResponse({}, 404);
+    });
+
+    window.history.pushState({}, '', '/');
+    render(<App />);
+
+    expect(await screen.findByText('Masala Dosa')).toBeVisible();
+    fireEvent.change(screen.getByLabelText('Price'), { target: { value: '99.00' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save price' }));
+    expect(await screen.findByText('Menu price updated.')).toBeVisible();
+    expect(items[0].price).toBe('99.00');
+
+    fireEvent.change(screen.getByLabelText('Item name'), { target: { value: 'Paneer Bowl' } });
+    fireEvent.change(screen.getByLabelText('Description'), {
+      target: { value: 'Paneer with seasonal vegetables' },
+    });
+    fireEvent.change(screen.getByLabelText('Price (₹)'), { target: { value: '145.50' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add item' }));
+
+    expect(await screen.findByText('Paneer Bowl')).toBeVisible();
+    expect(items[1].price).toBe('145.50');
   });
 });

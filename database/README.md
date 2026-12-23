@@ -16,6 +16,7 @@ sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\001_demo_data.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\002_indian_state_restaurants.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\003_indian_capitals_and_major_cities.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\004_restaurant_incoming_orders.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\001_schema_constraints.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\002_indian_state_restaurants.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\003_indian_capitals_and_major_cities.sql
@@ -53,6 +54,13 @@ shared capital city for Punjab and Haryana, and adds no other Union Territory
 sample locations. The matching test checks all 28 state capitals and the
 restaurant/menu-item counts. This seed can be applied to existing test
 databases without rerunning seeds 001 or 002.
+Seed 004 adds one PLACED Express order for each active restaurant that has an
+approved restaurant account and an active customer address in the same city.
+It adds a demo menu item when that restaurant has no available item, then
+creates the order item, pending COD payment, closed Express trip, trip
+membership, and initial status history. It can be run on an existing test
+database after migration 005 and seed 001; it records completion in
+`dbo.SeedHistory` and safely skips on later runs.
 
 The trusted operator provisions the initial administrator through the Flask
 CLI (`flask create-admin`); public registration cannot create ADMIN accounts.
