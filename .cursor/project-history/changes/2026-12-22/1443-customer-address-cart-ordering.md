@@ -111,12 +111,15 @@ restarted, and migration 005 was applied to `FoodDelivery_Test`.
 - `.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` - 58 passed.
 - `npm test` - 19 passed.
 - `npm run build` - passed.
-- Targeted ESLint and Prettier checks - passed.
-- Targeted Ruff and Black checks - passed.
+- Targeted ESLint on `App.jsx`, `App.test.jsx`, and `api.js` - passed.
+- Targeted Prettier check on changed frontend and documentation files - passed.
+- Targeted Ruff and Black checks on `ordering.py` and `test_ordering.py` -
+  passed.
 - SQL Server migration 005 verification script - passed against
   `FoodDelivery_Test`.
 - `git diff --check` - passed.
-- Result: passed; SQL-backed order placement was not exercised end to end.
+- Result: local checks passed; SQL-backed order placement was not exercised
+  end to end.
 
 **Tests:**
 
@@ -127,12 +130,12 @@ restarted, and migration 005 was applied to `FoodDelivery_Test`.
 
 **Commit/push:**
 
-- Commit: not performed
-- Push: not performed; current branch is `feature/customer-ordering`, stacked
-  on the open catalog PR branch `feature/restaurant-menu-browsing`.
+- Commit: `23e69a1` - `feat(ordering): add customer address and checkout flow`
+- Push: pushed to `origin/feature/customer-ordering`.
 
 **Follow-up:**
 
 - Open this stacked PR against `feature/restaurant-menu-browsing`; rebase it
   onto updated `dev` after PR #1 and PR #2 merge.
 - SQL-backed order placement was not exercised end to end.
+- PR creation needs the GitHub connector connected in this workspace.
