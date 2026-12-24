@@ -444,12 +444,18 @@ function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [reviewingId, setReviewingId] = useState(null);
+  const [offset, setOffset] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
 
-  const loadApplications = useCallback(async () => {
+  const loadApplications = useCallback(async (nextOffset = 0) => {
     setLoading(true);
     try {
-      const response = await getApplications();
-      setApplications(response.applications);
+      const response = await getApplications({ offset: nextOffset });
+      setApplications((current) =>
+        nextOffset === 0 ? response.applications : [...current, ...response.applications],
+      );
+      setOffset(nextOffset + response.applications.length);
+      setHasMore(response.hasMore);
       setError('');
     } catch (loadError) {
       setError(loadError.message);
@@ -464,6 +470,8 @@ function AdminDashboard() {
       .then((response) => {
         if (active) {
           setApplications(response.applications);
+          setOffset(response.applications.length);
+          setHasMore(response.hasMore);
           setError('');
         }
       })
@@ -571,7 +579,15 @@ function AdminDashboard() {
             ))}
           </div>
         )}
-        <button className="secondary-button refresh-button" onClick={loadApplications}>
+        {hasMore && !loading && (
+          <button
+            className="secondary-button refresh-button"
+            onClick={() => loadApplications(offset)}
+          >
+            Load more applications
+          </button>
+        )}
+        <button className="secondary-button refresh-button" onClick={() => loadApplications()}>
           Refresh applications
         </button>
       </section>

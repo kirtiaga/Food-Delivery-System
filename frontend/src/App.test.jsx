@@ -233,7 +233,7 @@ describe('authentication screens', () => {
           user: { id: 1, fullName: 'Admin User', email: 'admin@example.com', role: 'ADMIN' },
         });
       }
-      if (url.endsWith('/applications')) {
+      if (url.includes('/applications?')) {
         return jsonResponse({
           applications: [
             {

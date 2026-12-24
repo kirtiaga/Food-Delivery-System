@@ -45,6 +45,13 @@ def create_app(test_config: Mapping[str, object] | None = None) -> Flask:
         raise RuntimeError("Set DATABASE_URL before creating the Flask application.")
     if not app.config.get("JWT_SECRET_KEY"):
         raise RuntimeError("Set JWT_SECRET_KEY before creating the Flask application.")
+    jwt_secret = app.config["JWT_SECRET_KEY"]
+    if (
+        not isinstance(jwt_secret, str)
+        or len(jwt_secret) < 32
+        or jwt_secret == "replace-with-a-unique-random-secret"
+    ):
+        raise RuntimeError("JWT_SECRET_KEY must be a unique secret of at least 32 characters.")
 
     db.init_app(app)
     jwt.init_app(app)
