@@ -264,10 +264,10 @@ def test_restaurant_registration_creates_new_indian_city(client, app):
                 City.country_code == "IN",
             )
         ).scalar_one()
-        assert city.is_active is True
+        assert city.is_active is False
 
 
-def test_restaurant_registration_rejects_inactive_city(client, app):
+def test_restaurant_application_can_use_inactive_city_until_approval(client, app):
     _create_city(app, is_active=False)
 
     response = client.post(
@@ -275,8 +275,10 @@ def test_restaurant_registration_rejects_inactive_city(client, app):
         json=_restaurant_application_payload(),
     )
 
-    assert response.status_code == 400
-    assert "not currently accepting applications" in response.json["error"]
+    assert response.status_code == 202
+    with app.app_context():
+        city = db.session.execute(db.select(City).where(City.name == "Bengaluru")).scalar_one()
+        assert city.is_active is False
 
 
 def test_restaurant_registration_requires_city_and_state(client):
@@ -354,6 +356,8 @@ def test_admin_can_approve_restaurant_and_activate_its_profile(client, app):
         ).scalar_one()
         restaurant = db.session.get(Restaurant, association.restaurant_id)
         assert restaurant.is_active is True
+        city = db.session.get(City, restaurant.city_id)
+        assert city.is_active is True
         admin = db.session.get(User, admin_id)
         assert admin.role == "ADMIN"
 
@@ -474,3 +478,81 @@ def test_logout_requires_csrf_and_clears_session(client):
     assert response.status_code == 200
     assert response.json == {"message": "Logged out."}
     assert client.get("/api/auth/me").status_code == 401
+
+
+def test_expired_access_cookie_can_logout_with_valid_csrf(client):
+    assert _register(client).status_code == 201
+    csrf = _csrf_header(client)
+    client.set_cookie("access_token_cookie", "expired-access-token")
+
+    response = client.post("/api/auth/logout", headers=csrf)
+
+    assert response.status_code == 200
+    assert response.json == {"message": "Logged out."}
+
+
+def test_login_is_rate_limited_with_retry_after(client):
+    client.application.config["AUTH_RATE_LIMITS"] = {"login": (2, 60), "register": (10, 3600)}
+    for _ in range(2):
+        assert (
+            client.post(
+                "/api/auth/login",
+                json={"email": "missing@example.com", "password": "incorrect"},
+            ).status_code
+            == 401
+        )
+
+    limited = client.post(
+        "/api/auth/login",
+        json={"email": "missing@example.com", "password": "incorrect"},
+    )
+
+    assert limited.status_code == 429
+    assert int(limited.headers["Retry-After"]) > 0
+
+
+def test_rejected_rider_can_reapply(client, app):
+    admin_id = _create_admin(app)
+    assert _register(client, role="RIDER", vehicleType="SCOOTER").status_code == 202
+    with app.app_context():
+        user_id = (
+            db.session.execute(db.select(User).where(User.email == "taylor@example.com"))
+            .scalar_one()
+            .id
+        )
+
+    assert (
+        client.post(
+            "/api/auth/login",
+            json={"email": "admin@example.com", "password": "admin-password-123"},
+        ).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            f"/api/auth/applications/{user_id}/decision",
+            json={"decision": "REJECT"},
+            headers=_csrf_header(client),
+        ).status_code
+        == 200
+    )
+
+    reapplied = _register(
+        client,
+        role="RIDER",
+        vehicleType="BICYCLE",
+        fullName="Taylor Reapplicant",
+        password="new-correct-horse-8",
+    )
+
+    assert reapplied.status_code == 202
+    with app.app_context():
+        user = db.session.get(User, user_id)
+        rider = db.session.get(RiderProfile, user_id)
+        assert user.approval_status == "PENDING"
+        assert user.is_active is False
+        assert user.full_name == "Taylor Reapplicant"
+        assert check_password_hash(user.password_hash, "new-correct-horse-8")
+        assert rider.vehicle_type == "BICYCLE"
+        assert rider.is_available is False
+        assert db.session.get(User, admin_id) is not None

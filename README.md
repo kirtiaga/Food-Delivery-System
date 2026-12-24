@@ -137,7 +137,7 @@ coordinates are not shown as editable fields or sent to a third party. The
 server validates address ownership and current menu availability, calculates
 the order total and delivery fee, stores order-time snapshots and payment
 state, and creates an Express trip or joins/opens an eligible Saver trip.
-Applying `database/migrations/005_customer_carts.sql` is required before using
+Applying `database/migrations/006_customer_carts.sql` is required before using
 the cart endpoints.
 
 Before opening customer ordering screens, customers choose their ordering

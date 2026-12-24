@@ -1,13 +1,10 @@
-import re
-
 import click
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import generate_password_hash
 
 from .extensions import db
 from .models import User
-
-EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+from .validation import is_valid_email
 
 
 def register_commands(app):
@@ -24,7 +21,7 @@ def register_commands(app):
 
         if not 1 <= len(full_name) <= 120:
             raise click.ClickException("Full name must be between 1 and 120 characters.")
-        if len(email) > 254 or not EMAIL_PATTERN.fullmatch(email):
+        if not is_valid_email(email):
             raise click.ClickException("Enter a valid email address.")
         if not 12 <= len(password) <= 128:
             raise click.ClickException("Password must be between 12 and 128 characters.")

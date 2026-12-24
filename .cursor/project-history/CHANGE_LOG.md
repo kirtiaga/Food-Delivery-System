@@ -51,3 +51,12 @@ Each dated entry is stored as a separate file under `changes/YYYY-MM-DD/`.
 ### 2026-12-22
 
 - [14:43 +05:30 - Implement customer addresses and ordering](changes/2026-12-22/1443-customer-address-cart-ordering.md)
+
+### 2026-12-24
+
+- [23:06 +05:30 - Resolve authentication PR review feedback](changes/2026-12-24/2306-resolve-authentication-pr-review-feedback.md)
+- [23:50 +05:30 - Resolve catalog PR review feedback](changes/2026-12-24/2350-resolve-catalog-pr-review-feedback.md)
+
+### 2026-12-25
+
+- [02:50 +05:30 - Resolve customer ordering PR review feedback](changes/2026-12-25/0250-resolve-ordering-pr-review-feedback.md)
