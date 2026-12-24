@@ -12,6 +12,7 @@ sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\002_trip_membership_guard.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\003_auth_role_approvals.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\004_remove_restaurant_coordinates.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\005_auth_rate_limits.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\001_demo_data.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\002_indian_state_restaurants.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\003_indian_capitals_and_major_cities.sql
@@ -29,7 +30,9 @@ Migration 001 is transactional and records its version in
 `dbo.SchemaMigrations`. Migration 002 adds a trip-membership trigger; migration
 003 adds the ADMIN role and account approval status. Each records its version.
 Migration 004 removes restaurant latitude/longitude columns and their
-constraints; customer address and delivery coordinates are retained.
+constraints; customer address and delivery coordinates are retained. Migration
+005 creates the persistent SQL Server table used to rate limit login and
+registration attempts across application instances.
 The seed is transactional and records completion in `dbo.SeedHistory`; it skips
 safely if already applied.
 Seed 002 adds one synthetic restaurant and two non-authenticating sample menu

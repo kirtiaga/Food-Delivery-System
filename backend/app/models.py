@@ -127,3 +127,15 @@ class RiderProfile(db.Model):
     )
     vehicle_type = db.Column("VehicleType", db.String(30))
     is_available = db.Column("IsAvailable", db.Boolean, nullable=False, default=False)
+
+
+class AuthRateLimit(db.Model):
+    __tablename__ = "AuthRateLimits"
+    __table_args__ = (
+        db.CheckConstraint("RequestCount >= 0", name="CK_AuthRateLimits_RequestCount"),
+        {"schema": "dbo"},
+    )
+
+    key = db.Column("RateLimitKey", db.String(64), primary_key=True)
+    window_started_at = db.Column("WindowStartedAt", db.DateTime, nullable=False)
+    request_count = db.Column("RequestCount", db.Integer, nullable=False)

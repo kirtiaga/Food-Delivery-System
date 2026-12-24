@@ -47,3 +47,8 @@ Each dated entry is stored as a separate file under `changes/YYYY-MM-DD/`.
 - [22:07 +05:30 - Add customer restaurant discovery and menu browsing](changes/2026-12-21/2207-restaurant-browsing-menu.md)
 - [22:43 +05:30 - Seed Indian states and streamline customer home](changes/2026-12-21/2243-indian-state-samples-and-customer-home.md)
 - [23:10 +05:30 - Fix catalog SQL Server filters and add city samples](changes/2026-12-21/2310-fix-catalog-and-expand-city-samples.md)
+
+### 2026-12-24
+
+- [23:06 +05:30 - Resolve authentication PR review feedback](changes/2026-12-24/2306-resolve-authentication-pr-review-feedback.md)
+- [23:50 +05:30 - Resolve catalog PR review feedback](changes/2026-12-24/2350-resolve-catalog-pr-review-feedback.md)

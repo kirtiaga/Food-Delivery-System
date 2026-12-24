@@ -527,3 +527,40 @@ before merging.
 
 **Supersedes:** The local-only timing in "Stack restaurant browsing on the
 open authentication PR"; the stacked branch and dependency remain.
+
+## 2026-12-24 - Harden authentication and pending application review
+
+**Context:** Review feedback on PR #1 identified login and registration abuse,
+JWT expiration handling, concurrent approval decisions, abandoned application
+records, and admin pagination gaps.
+
+**Decision:** Persist fixed-window login and registration counters in SQL Server
+so throttling is shared by all application workers. Keep newly typed cities
+inactive until an associated restaurant application is approved. Allow rejected
+rider and restaurant applicants to submit a new application using the same
+account. Refresh once and retry protected API requests after an access-token
+401. Permit logout with valid double-submit CSRF when the access token is
+expired, while requiring an access or refresh session cookie. Serialize admin
+decisions on the applicant row and only decide pending applications. Page admin
+applications in batches of 50.
+
+**Reason:** These changes address abuse, stale session, race, and discoverability
+issues raised directly in PR review while using the existing SQL Server and
+JWT-cookie architecture.
+
+**Alternatives considered:**
+
+- Process-local rate limits - rejected because separate workers would each
+  receive an independent allowance.
+- Leave rejected applications permanently blocked - rejected because reviewers
+  explicitly identified the inability to correct and reapply.
+- Keep inactive new cities active immediately - rejected because a city should
+  become available to customers only after an associated restaurant is approved.
+
+**Consequences:** Add migration 005 for persistent rate-limit rows and update
+the demo seed prerequisite to require migrations 001 through 005. Rate-limit
+rows use hashed endpoint/IP keys; operational cleanup of expired rows remains a
+follow-up. Further App.jsx and register decomposition is tracked in OPEN_ISSUES.
+
+**Supersedes:** The 2026-12-21 decision that newly created typed cities are
+active immediately.
