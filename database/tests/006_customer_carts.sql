@@ -3,10 +3,10 @@ SET NOCOUNT ON;
 IF NOT EXISTS (
     SELECT 1
     FROM dbo.SchemaMigrations
-    WHERE MigrationVersion = 5
-        AND MigrationName = N'005_customer_carts'
+    WHERE MigrationVersion = 6
+        AND MigrationName = N'006_customer_carts'
 )
-    THROW 51051, N'Expected migration 005 to be recorded.', 1;
+    THROW 51051, N'Expected migration 006 to be recorded.', 1;
 
 IF OBJECT_ID(N'dbo.CustomerCarts', N'U') IS NULL
    OR OBJECT_ID(N'dbo.CustomerCartItems', N'U') IS NULL

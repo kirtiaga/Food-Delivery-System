@@ -12,7 +12,8 @@ sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\002_trip_membership_guard.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\003_auth_role_approvals.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\004_remove_restaurant_coordinates.sql
-sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\005_customer_carts.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\005_auth_rate_limits.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\006_customer_carts.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\001_demo_data.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\002_indian_state_restaurants.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\003_indian_capitals_and_major_cities.sql
@@ -20,7 +21,7 @@ sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\004_r
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\001_schema_constraints.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\002_indian_state_restaurants.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\003_indian_capitals_and_major_cities.sql
-sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\005_customer_carts.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\006_customer_carts.sql
 ```
 
 Replace `<server-instance>` with the SQL Server instance configured on your
@@ -32,11 +33,13 @@ Migration 001 is transactional and records its version in
 `dbo.SchemaMigrations`. Migration 002 adds a trip-membership trigger; migration
 003 adds the ADMIN role and account approval status. Each records its version.
 Migration 004 removes restaurant latitude/longitude columns and their
-constraints; customer address and delivery coordinates are retained.
-Migration 005 creates one persistent, single-restaurant cart per customer and
-cart items constrained to that restaurant's menu.
+constraints; customer address and delivery coordinates are retained. Migration
+005 creates the persistent SQL Server table used to rate limit login and
+registration attempts across application instances. Migration 006 creates one
+persistent, single-restaurant cart per customer and cart items constrained to
+that restaurant's menu.
 
-Migration 005 is required by the customer APIs under `/api/customer`: address
+Migration 006 is required by the customer APIs under `/api/customer`: address
 list/create/update/deactivate, persistent cart read/add/update/remove/clear,
 and `POST /api/orders` for Express or Saver COD placement. Prices, delivery
 fees, payment state, order snapshots, and trip membership are calculated or

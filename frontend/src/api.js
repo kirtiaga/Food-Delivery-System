@@ -6,13 +6,15 @@ export class ApiError extends Error {
   }
 }
 
+let refreshRequest = null;
+
 function readCookie(name) {
   const cookie = document.cookie.split('; ').find((part) => part.startsWith(`${name}=`));
 
   return cookie ? decodeURIComponent(cookie.slice(name.length + 1)) : null;
 }
 
-async function request(path, options = {}) {
+async function request(path, options = {}, retryAfterRefresh = true) {
   const method = (options.method || 'GET').toUpperCase();
   const headers = new Headers(options.headers);
 
@@ -37,6 +39,17 @@ async function request(path, options = {}) {
   const payload = contentType.includes('application/json') ? await response.json() : null;
 
   if (!response.ok) {
+    if (response.status === 401 && retryAfterRefresh && !path.startsWith('/api/auth/')) {
+      try {
+        refreshRequest ??= request('/api/auth/refresh', { method: 'POST' }, false).finally(() => {
+          refreshRequest = null;
+        });
+        await refreshRequest;
+        return request(path, options, false);
+      } catch {
+        refreshRequest = null;
+      }
+    }
     throw new ApiError(
       payload?.error || payload?.msg || `The request failed with status ${response.status}.`,
       response.status,
@@ -64,8 +77,9 @@ export function register(details) {
   });
 }
 
-export function getApplications() {
-  return request('/api/auth/applications');
+export function getApplications({ limit = 50, offset = 0 } = {}) {
+  const query = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  return request(`/api/auth/applications?${query}`);
 }
 
 export function decideApplication(userId, decision) {

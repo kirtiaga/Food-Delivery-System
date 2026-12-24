@@ -11,10 +11,10 @@ SET XACT_ABORT ON;
 IF NOT EXISTS (
     SELECT 1
     FROM dbo.SchemaMigrations
-    WHERE MigrationVersion = 4
+    WHERE MigrationVersion = 5
 )
 BEGIN
-    THROW 51050, N'Apply migrations 001 through 004 before migration 005.', 1;
+    THROW 51050, N'Apply migrations 001 through 005 before migration 006.', 1;
 END;
 GO
 
@@ -24,10 +24,10 @@ BEGIN TRY
     IF EXISTS (
         SELECT 1
         FROM dbo.SchemaMigrations
-        WHERE MigrationVersion = 5
+        WHERE MigrationVersion = 6
     )
     BEGIN
-        PRINT N'Migration 5 has already been applied.';
+        PRINT N'Migration 6 has already been applied.';
         COMMIT TRANSACTION;
         RETURN;
     END;
@@ -81,10 +81,10 @@ BEGIN TRY
         ON dbo.CustomerCartItems (CartId, MenuItemId);
 
     INSERT INTO dbo.SchemaMigrations (MigrationVersion, MigrationName)
-    VALUES (5, N'005_customer_carts');
+    VALUES (6, N'006_customer_carts');
 
     COMMIT TRANSACTION;
-    PRINT N'Migration 5 created persistent customer carts.';
+    PRINT N'Migration 6 created persistent customer carts.';
 END TRY
 BEGIN CATCH
     IF XACT_STATE() <> 0

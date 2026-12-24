@@ -1,12 +1,10 @@
 from datetime import UTC, datetime
-from decimal import Decimal, InvalidOperation
 
 from flask import Blueprint, jsonify, request
-from flask_jwt_extended import jwt_required
 from sqlalchemy import func, true
 from sqlalchemy.exc import IntegrityError
 
-from .auth import current_user_from_token
+from .authorization import restaurant_required
 from .extensions import db
 from .models import (
     CustomerOrder,
@@ -18,17 +16,19 @@ from .models import (
     RestaurantUser,
     User,
 )
+from .operations_validation import menu_item_fields, menu_price
 
 restaurant_operations_blueprint = Blueprint("restaurant_operations", __name__)
 restaurant_orders_blueprint = Blueprint("restaurant_orders", __name__)
 ACTIVE_ORDER_STATUSES = ("PLACED", "ACCEPTED", "PREPARING")
-MAX_MENU_PRICE = Decimal("99999999.99")
-CENT = Decimal("0.01")
-
-
-def _restaurant_user() -> User | None:
-    user = current_user_from_token()
-    return user if user is not None and user.role == "RESTAURANT" else None
+ORDER_STATUS_TRANSITIONS = {
+    "PLACED": frozenset({"ACCEPTED", "CANCELLED"}),
+    "ACCEPTED": frozenset({"PREPARING"}),
+    "PREPARING": frozenset(),
+    "CANCELLED": frozenset(),
+    "DELIVERED": frozenset(),
+}
+RESTAURANT_ORDER_ACTIONS = frozenset().union(*ORDER_STATUS_TRANSITIONS.values())
 
 
 def _order_payload(order: CustomerOrder, restaurant_name: str, items: list[OrderItem]) -> dict:
@@ -56,21 +56,6 @@ def _order_payload(order: CustomerOrder, restaurant_name: str, items: list[Order
     }
 
 
-def _menu_price(value: object) -> Decimal | None:
-    if isinstance(value, bool) or value is None:
-        return None
-    try:
-        price = Decimal(str(value))
-        if not price.is_finite() or price < 0 or price > MAX_MENU_PRICE:
-            return None
-        quantized_price = price.quantize(CENT)
-    except (InvalidOperation, ValueError):
-        return None
-    if price != quantized_price:
-        return None
-    return quantized_price
-
-
 def _restaurant_menu_payload(restaurant: Restaurant, items: list[MenuItem]) -> dict:
     return {
         "id": restaurant.id,
@@ -89,11 +74,8 @@ def _restaurant_menu_payload(restaurant: Restaurant, items: list[MenuItem]) -> d
 
 
 @restaurant_operations_blueprint.get("/menu")
-@jwt_required()
-def list_restaurant_menus():
-    user = _restaurant_user()
-    if user is None:
-        return jsonify(error="Approved restaurant access is required."), 403
+@restaurant_required
+def list_restaurant_menus(user: User):
 
     restaurants = (
         db.session.execute(
@@ -130,28 +112,15 @@ def list_restaurant_menus():
 
 
 @restaurant_operations_blueprint.post("/menu")
-@jwt_required()
-def create_restaurant_menu_item():
-    user = _restaurant_user()
-    if user is None:
-        return jsonify(error="Approved restaurant access is required."), 403
+@restaurant_required
+def create_restaurant_menu_item(user: User):
     payload = request.get_json(silent=True)
     if not isinstance(payload, dict):
         return jsonify(error="A JSON object is required."), 400
-    restaurant_id = payload.get("restaurantId")
-    if isinstance(restaurant_id, bool) or not isinstance(restaurant_id, int) or restaurant_id <= 0:
-        return jsonify(error="Choose a valid restaurant."), 400
-    name = payload.get("name")
-    if not isinstance(name, str) or not 1 <= len(name.strip()) <= 150:
-        return jsonify(error="Menu item name must be between 1 and 150 characters."), 400
-    description = payload.get("description", "")
-    if description is None:
-        description = ""
-    if not isinstance(description, str) or len(description.strip()) > 500:
-        return jsonify(error="Menu item description must be 500 characters or fewer."), 400
-    price = _menu_price(payload.get("price"))
-    if price is None:
-        return jsonify(error="Enter a valid price with up to two decimal places."), 400
+    fields, error = menu_item_fields(payload, include_restaurant_id=True)
+    if fields is None:
+        return jsonify(error=error), 400
+    restaurant_id = fields["restaurant_id"]
 
     restaurant = db.session.execute(
         db.select(Restaurant)
@@ -169,7 +138,7 @@ def create_restaurant_menu_item():
     duplicate = db.session.execute(
         db.select(MenuItem.id).where(
             MenuItem.restaurant_id == restaurant.id,
-            func.lower(MenuItem.name) == name.strip().lower(),
+            func.lower(MenuItem.name) == fields["name"].lower(),
         )
     ).scalar_one_or_none()
     if duplicate is not None:
@@ -177,9 +146,9 @@ def create_restaurant_menu_item():
 
     item = MenuItem(
         restaurant_id=restaurant.id,
-        name=name.strip(),
-        description=description.strip() or None,
-        current_price=price,
+        name=fields["name"],
+        description=fields["description"],
+        current_price=fields["price"],
         is_available=True,
         is_active=True,
     )
@@ -197,15 +166,12 @@ def create_restaurant_menu_item():
 
 
 @restaurant_operations_blueprint.put("/menu-items/<int:menu_item_id>")
-@jwt_required()
-def update_restaurant_menu_item_price(menu_item_id: int):
-    user = _restaurant_user()
-    if user is None:
-        return jsonify(error="Approved restaurant access is required."), 403
+@restaurant_required
+def update_restaurant_menu_item_price(user: User, menu_item_id: int):
     payload = request.get_json(silent=True)
     if not isinstance(payload, dict):
         return jsonify(error="A JSON object is required."), 400
-    price = _menu_price(payload.get("price"))
+    price = menu_price(payload.get("price"))
     if price is None:
         return jsonify(error="Enter a valid price with up to two decimal places."), 400
 
@@ -230,11 +196,8 @@ def update_restaurant_menu_item_price(menu_item_id: int):
 
 
 @restaurant_operations_blueprint.get("/orders")
-@jwt_required()
-def list_restaurant_orders():
-    user = _restaurant_user()
-    if user is None:
-        return jsonify(error="Approved restaurant access is required."), 403
+@restaurant_required
+def list_restaurant_orders(user: User):
 
     rows = db.session.execute(
         db.select(CustomerOrder, Restaurant.name)
@@ -242,7 +205,7 @@ def list_restaurant_orders():
         .join(Restaurant, Restaurant.id == CustomerOrder.restaurant_id)
         .where(
             RestaurantUser.user_id == user.id,
-            Restaurant.is_active.is_(True),
+            Restaurant.is_active == true(),
             CustomerOrder.order_status.in_(ACTIVE_ORDER_STATUSES),
         )
         .order_by(CustomerOrder.placed_at.desc(), CustomerOrder.id.desc())
@@ -270,14 +233,11 @@ def list_restaurant_orders():
 
 
 @restaurant_orders_blueprint.patch("/<int:order_id>/status")
-@jwt_required()
-def change_restaurant_order_status(order_id: int):
-    user = _restaurant_user()
-    if user is None:
-        return jsonify(error="Approved restaurant access is required."), 403
+@restaurant_required
+def change_restaurant_order_status(user: User, order_id: int):
     payload = request.get_json(silent=True)
     target = payload.get("status") if isinstance(payload, dict) else None
-    if target not in {"ACCEPTED", "PREPARING", "CANCELLED"}:
+    if not isinstance(target, str) or target not in RESTAURANT_ORDER_ACTIONS:
         return jsonify(error="Choose a valid restaurant order action."), 400
 
     order = db.session.execute(
@@ -287,7 +247,7 @@ def change_restaurant_order_status(order_id: int):
         .where(
             CustomerOrder.id == order_id,
             RestaurantUser.user_id == user.id,
-            Restaurant.is_active.is_(True),
+            Restaurant.is_active == true(),
         )
         .with_for_update()
         .with_hint(CustomerOrder, "WITH (UPDLOCK, HOLDLOCK)", dialect_name="mssql")
@@ -295,8 +255,7 @@ def change_restaurant_order_status(order_id: int):
     if order is None:
         return jsonify(error="Order not found."), 404
 
-    allowed = {"PLACED": {"ACCEPTED", "CANCELLED"}, "ACCEPTED": {"PREPARING"}}
-    if target not in allowed.get(order.order_status, set()):
+    if target not in ORDER_STATUS_TRANSITIONS.get(order.order_status, frozenset()):
         return jsonify(error=f"An order in {order.order_status} cannot move to {target}."), 409
 
     previous_status = order.order_status

@@ -63,3 +63,13 @@ Each dated entry is stored as a separate file under `changes/YYYY-MM-DD/`.
 - [00:16 +05:30 - Add restaurant menu management](changes/2026-12-24/0016-restaurant-menu-management.md)
 - [00:48 +05:30 - Restore the local restaurant API](changes/2026-12-24/0048-restore-local-restaurant-api.md)
 - [02:35 +05:30 - Polish restaurant menu controls](changes/2026-12-24/0235-polish-restaurant-menu-controls.md)
+
+### 2026-12-24
+
+- [23:06 +05:30 - Resolve authentication PR review feedback](changes/2026-12-24/2306-resolve-authentication-pr-review-feedback.md)
+- [23:50 +05:30 - Resolve catalog PR review feedback](changes/2026-12-24/2350-resolve-catalog-pr-review-feedback.md)
+
+### 2026-12-25
+
+- [02:50 +05:30 - Resolve customer ordering PR review feedback](changes/2026-12-25/0250-resolve-ordering-pr-review-feedback.md)
+- [03:00 +05:30 - Resolve restaurant operations PR review feedback](changes/2026-12-25/0300-resolve-restaurant-operations-pr-review-feedback.md)
