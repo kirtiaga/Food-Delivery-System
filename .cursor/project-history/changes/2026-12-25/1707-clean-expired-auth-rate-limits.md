@@ -62,5 +62,4 @@ idempotent empty-table behavior.
 - Push: not performed
 - Pull request: pending; if opened, wait for the user's merge approval.
 
-**Follow-up:** Define admin page module boundaries and configure the deployed
-host to schedule authentication cleanup.
+**Follow-up:** Configure the deployed host to schedule authentication cleanup.
