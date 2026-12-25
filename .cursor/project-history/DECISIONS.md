@@ -3,6 +3,38 @@
 This file records architecture and implementation decisions, alternatives,
 trade-offs, and consequences.
 
+## 2026-12-25 - Reconcile the legacy test database with forward-only migration 008
+
+**Context:** `FoodDelivery_Test` recorded migration version 005 as
+`005_customer_carts`, while the current repository assigns version 005 to
+authentication rate limits and version 006 to customer carts. The test database
+already had both cart tables, but lacked `AuthRateLimits` and `RevokedJWTs`.
+
+**Decision:** Add migration 008 to ensure the missing authentication tables,
+record the current cart and JWT migration ledger entries when their schemas
+are already present, and record its own completion. Keep the legacy version-005
+ledger row intact. Apply the migration only to `FoodDelivery_Test`.
+
+**Reason:** Replaying migration 006 against the legacy database would attempt
+to recreate customer cart tables. A forward-only, idempotent compatibility
+migration restores the schema expected by the current app without dropping or
+rewriting customer data.
+
+**Alternatives rejected:**
+
+- Rerun migration 006 - rejected because its cart tables already exist
+- Edit the historical migration ledger row - rejected because it would alter
+  applied history and could hide the original migration-number collision
+- Recreate the test database - rejected because the task only needs the
+  missing schema reconciled and existing test data should be preserved
+
+**Consequences:** New databases still apply migrations 001 through 008 in
+order. The legacy test database applies migration 008 directly after checking
+that version 005 and both cart tables are present. The database check confirms
+the authentication tables, cart constraints, and JWT expiry index.
+
+**Supersedes:** None
+
 ---
 
 ## 2026-12-19 - Use a Python and React project stack

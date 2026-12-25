@@ -15,6 +15,7 @@ sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\005_auth_rate_limits.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\006_customer_carts.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\007_jwt_token_revocation.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\008_auth_ordering_schema_compatibility.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\001_demo_data.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\002_indian_state_restaurants.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\003_indian_capitals_and_major_cities.sql
@@ -23,6 +24,7 @@ sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\001_s
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\002_indian_state_restaurants.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\003_indian_capitals_and_major_cities.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\006_customer_carts.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\008_auth_ordering_schema_compatibility.sql
 ```
 
 Replace `<server-instance>` with the SQL Server instance configured on your
@@ -43,6 +45,18 @@ that restaurant's menu.
 Migration 007 creates the persistent JWT revocation table. Schedule
 `flask --app backend.app purge-expired-revoked-jwts` to remove revocation rows
 after their tokens expire; the expiry index supports this cleanup query.
+Migration 008 is a forward-only compatibility migration for test databases
+whose earlier cart migration used version 005. It ensures the authentication
+rate-limit and JWT-revocation tables exist, records the current cart/JWT
+migrations when their schema is already present, and records version 008. It
+does not drop or rewrite customer data. Apply it after migrations 001 through
+007, including when those scripts report that a version is already applied.
+The matching database check verifies the tables, cart constraints, and JWT
+expiry index before exercising customer ordering through the application.
+For the legacy `FoodDelivery_Test` state where version 005 is recorded as
+`005_customer_carts` and both cart tables already exist, run migration 008
+directly after confirming that ledger and schema state. Do not rerun migration
+006 on that state because it would try to create the existing cart tables.
 
 Migration 006 is required by the customer APIs under `/api/customer`: address
 list/create/update/deactivate, persistent cart read/add/update/remove/clear,
