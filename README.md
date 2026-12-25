@@ -10,7 +10,8 @@ should be reviewed and managed using SQL Server Management Studio (SSMS).
 
 This repository contains the SQL Server schema and test data, a Flask API, and
 a React application with authentication, administrator-approved rider and
-restaurant onboarding, and customer restaurant/menu browsing.
+restaurant onboarding, customer ordering, restaurant order and menu operations,
+and rider delivery workflows.
 
 ## Development tools
 
@@ -113,7 +114,31 @@ Customer restaurant discovery endpoints:
 - `GET /api/restaurants/<restaurantId>/menu` - list active menu items and their
   availability for an active restaurant (approved CUSTOMER only)
 
-The customer home screen lists restaurants and links to each menu. Unavailable
+Customer order tracking endpoints:
+
+- `GET /api/orders` - list the signed-in customer's orders
+- `GET /api/orders/<orderId>` - view status history, items, payment, and trip
+  details for an owned order
+- `POST /api/orders/<orderId>/cancel` - cancel an eligible placed order;
+  Saver cancellation is allowed only while its trip remains open
+
+Rider delivery endpoints:
+
+- `GET /api/rider/availability` and `PUT /api/rider/availability` - view or
+  change the approved rider's availability
+- `GET /api/trips/available` - list closed trips with active orders while the
+  rider is available and has no current trip
+- `POST /api/trips/<tripId>/accept` - atomically claim a closed trip
+- `GET /api/trips/current` and `GET /api/trips/<tripId>` - view the assigned
+  trip and its nearest-first drops
+- `POST /api/trips/<tripId>/pickup` - move all preparing trip orders to
+  out-for-delivery
+- `POST /api/trips/<tripId>/deliver` - deliver the next drop and mark its COD
+  payment paid
+
+The customer home screen lists restaurants and links to each menu. Customers
+can open My orders from the home page, track status and Saver batch timing, and
+cancel eligible orders. Unavailable
 items remain visible with their availability status; inactive menu items and
 restaurants are not exposed. Browsing requires an approved customer session.
 Menu prices are returned as decimal strings to preserve SQL Server precision.

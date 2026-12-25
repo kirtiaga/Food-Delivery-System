@@ -402,6 +402,7 @@ class Payment(db.Model):
     payment_status = db.Column("PaymentStatus", db.String(12), nullable=False)
     amount = db.Column("Amount", db.Numeric(12, 2), nullable=False)
     currency_code = db.Column("CurrencyCode", db.String(3), nullable=False, default="INR")
+    paid_at = db.Column("PaidAt", db.DateTime)
 
 
 class TripOrder(db.Model):

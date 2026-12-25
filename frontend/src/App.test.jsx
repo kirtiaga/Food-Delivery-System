@@ -71,6 +71,9 @@ describe('authentication screens', () => {
       }
       if (url.endsWith('/api/restaurant/orders')) return jsonResponse({ orders: [] });
       if (url.endsWith('/api/restaurant/menu')) return jsonResponse({ restaurants: [] });
+      if (url.endsWith('/api/rider/availability')) return jsonResponse({ available: false });
+      if (url.endsWith('/api/trips/available')) return jsonResponse({ trips: [] });
+      if (url.endsWith('/api/trips/current')) return jsonResponse({ trip: null });
       return jsonResponse({ error: 'Authentication required.' }, 401);
     });
 
@@ -92,8 +95,8 @@ describe('authentication screens', () => {
       ).toBeVisible();
       expect(await screen.findByRole('heading', { name: 'Menu items and prices' })).toBeVisible();
     } else {
-      expect(await screen.findByRole('heading', { name: 'Welcome, Alex User' })).toBeVisible();
-      expect(screen.getByText(role)).toBeVisible();
+      expect(await screen.findByRole('heading', { name: 'Your delivery trips' })).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Go available' })).toBeVisible();
     }
     const loginCall = globalThis.fetch.mock.calls.find(([url]) => url.endsWith('/login'));
     expect(loginCall[1].credentials).toBe('include');
@@ -101,6 +104,60 @@ describe('authentication screens', () => {
       email: 'alex@example.com',
       password: 'correct-horse-7',
     });
+  });
+
+  it('shows customer order status and allows cancelling an eligible order', async () => {
+    window.history.pushState({}, '', '/orders/7');
+    let orderStatus = 'PLACED';
+    globalThis.fetch.mockImplementation(async (url) => {
+      if (url.endsWith('/api/auth/me')) {
+        return jsonResponse({
+          user: { id: 7, fullName: 'Alex Customer', email: 'alex@example.com', role: 'CUSTOMER' },
+        });
+      }
+      if (url.endsWith('/api/orders/7/cancel')) {
+        orderStatus = 'CANCELLED';
+        return jsonResponse({ order: { id: 7, status: orderStatus } });
+      }
+      if (url.endsWith('/api/orders/7')) {
+        return jsonResponse({
+          order: {
+            id: 7,
+            orderNumber: 'FD-ORDER-7',
+            status: orderStatus,
+            restaurant: 'Curry Corner',
+            deliveryType: 'SAVER',
+            placedAt: '2026-12-24T10:00:00Z',
+            deliveryAddress: '12 Main Road',
+            deliveryCity: 'Jaipur',
+            grandTotal: '145.00',
+            paymentMethod: 'COD',
+            paymentStatus: orderStatus === 'CANCELLED' ? 'CANCELLED' : 'PENDING',
+            cancellationAllowed: orderStatus === 'PLACED',
+            items: [{ name: 'Paneer Bowl', quantity: 1, lineTotal: '125.00' }],
+            history: [
+              {
+                fromStatus: null,
+                status: orderStatus,
+                changedAt: '2026-12-24T10:00:00Z',
+                note: 'Customer order placed.',
+              },
+            ],
+            trip: { id: 4, status: 'OPEN', closesAt: '2026-12-24T10:10:00Z', orderCount: 2 },
+          },
+        });
+      }
+      return jsonResponse({}, 404);
+    });
+
+    render(<App />);
+
+    expect(await screen.findByRole('heading', { name: 'Order FD-ORDER-7' })).toBeVisible();
+    expect(screen.getByText('2 of 4')).toBeVisible();
+    expect(screen.getByText(/Paneer Bowl/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel order' }));
+    expect(await screen.findByText('CANCELLED', { selector: '.order-status' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Cancel order' })).not.toBeInTheDocument();
   });
 
   it('registers a customer account and opens the authenticated page', async () => {
@@ -341,13 +398,16 @@ describe('authentication screens', () => {
           user: { id: 2, fullName: 'Sam Rider', email: 'sam@example.com', role: 'RIDER' },
         });
       }
+      if (url.endsWith('/api/rider/availability')) return jsonResponse({ available: false });
+      if (url.endsWith('/api/trips/available')) return jsonResponse({ trips: [] });
+      if (url.endsWith('/api/trips/current')) return jsonResponse({ trip: null });
       return jsonResponse({}, 404);
     });
 
     window.history.pushState({}, '', '/');
     render(<App />);
 
-    expect(await screen.findByRole('heading', { name: 'Welcome, Sam Rider' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Your delivery trips' })).toBeVisible();
     await waitFor(() => {
       const refreshCall = globalThis.fetch.mock.calls.find(([url]) => url.endsWith('/refresh'));
       expect(refreshCall[1].method).toBe('POST');
@@ -366,12 +426,15 @@ describe('authentication screens', () => {
       if (url.endsWith('/logout')) {
         return jsonResponse({ message: 'Logged out.' });
       }
+      if (url.endsWith('/api/rider/availability')) return jsonResponse({ available: false });
+      if (url.endsWith('/api/trips/available')) return jsonResponse({ trips: [] });
+      if (url.endsWith('/api/trips/current')) return jsonResponse({ trip: null });
       return jsonResponse({}, 404);
     });
 
     window.history.pushState({}, '', '/');
     render(<App />);
-    await screen.findByRole('heading', { name: 'Welcome, Taylor User' });
+    await screen.findByRole('heading', { name: 'Your delivery trips' });
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
 
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible();
@@ -678,13 +741,16 @@ describe('authentication screens', () => {
           user: { id: 6, fullName: 'Riley Rider', email: 'riley@example.com', role: 'RIDER' },
         });
       }
+      if (url.endsWith('/api/rider/availability')) return jsonResponse({ available: false });
+      if (url.endsWith('/api/trips/available')) return jsonResponse({ trips: [] });
+      if (url.endsWith('/api/trips/current')) return jsonResponse({ trip: null });
       return jsonResponse({}, 404);
     });
 
     window.history.pushState({}, '', '/restaurants/7');
     render(<App />);
 
-    expect(await screen.findByRole('heading', { name: 'Welcome, Riley Rider' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Your delivery trips' })).toBeVisible();
     expect(globalThis.fetch.mock.calls.some(([url]) => url.includes('/api/restaurants/'))).toBe(
       false,
     );

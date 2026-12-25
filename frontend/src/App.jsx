@@ -30,6 +30,16 @@ import {
   updateRestaurantOrderStatus,
   createRestaurantMenuItem,
   updateRestaurantMenuItemPrice,
+  cancelCustomerOrder,
+  getCustomerOrder,
+  getCustomerOrders,
+  acceptRiderTrip,
+  deliverRiderOrder,
+  getAvailableTrips,
+  getCurrentRiderTrip,
+  getRiderAvailability,
+  pickupRiderTrip,
+  setRiderAvailability,
 } from './api.js';
 
 const AuthContext = createContext(null);
@@ -465,6 +475,9 @@ function HomePage() {
               <Link className="secondary-button button-link" to="/checkout">
                 Cart and checkout
               </Link>
+              <Link className="secondary-button button-link" to="/orders">
+                My orders
+              </Link>
             </>
           )}
           <button className="secondary-button" disabled={submitting} onClick={handleSignOut}>
@@ -481,6 +494,8 @@ function HomePage() {
         <RestaurantCatalog selectedCity={selectedCity} />
       ) : user.role === 'RESTAURANT' ? (
         <RestaurantOrdersWorkspace />
+      ) : user.role === 'RIDER' ? (
+        <RiderWorkspace />
       ) : (
         <section className="welcome-panel">
           <div className="welcome-icon" aria-hidden="true">
@@ -493,6 +508,187 @@ function HomePage() {
         </section>
       )}
     </main>
+  );
+}
+
+function RiderWorkspace() {
+  const [available, setAvailable] = useState(false);
+  const [trips, setTrips] = useState([]);
+  const [currentTrip, setCurrentTrip] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [updating, setUpdating] = useState(false);
+  const [error, setError] = useState('');
+
+  const loadTrips = useCallback(async () => {
+    setError('');
+    try {
+      const [availability, availableResponse, currentResponse] = await Promise.all([
+        getRiderAvailability(),
+        getAvailableTrips(),
+        getCurrentRiderTrip(),
+      ]);
+      setAvailable(availability.available);
+      setTrips(availableResponse.trips);
+      setCurrentTrip(currentResponse.trip);
+    } catch {
+      setError('We couldn’t load your delivery trips. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const initialLoad = window.setTimeout(loadTrips, 0);
+    const interval = window.setInterval(loadTrips, 10000);
+    return () => {
+      window.clearTimeout(initialLoad);
+      window.clearInterval(interval);
+    };
+  }, [loadTrips]);
+
+  async function runAction(action) {
+    setUpdating(true);
+    setError('');
+    try {
+      await action();
+      await loadTrips();
+    } catch {
+      setError('We couldn’t update this delivery. Refresh and try again.');
+    } finally {
+      setUpdating(false);
+    }
+  }
+
+  const pendingDrop = currentTrip?.orders.find((order) => order.status === 'OUT_FOR_DELIVERY');
+  const pickupReady =
+    currentTrip?.status === 'ASSIGNED' &&
+    currentTrip.orders.length > 0 &&
+    currentTrip.orders.every((order) => ['PREPARING', 'CANCELLED'].includes(order.status));
+
+  return (
+    <section aria-labelledby="rider-workspace-title" className="rider-workspace">
+      <div className="rider-workspace-heading">
+        <div>
+          <p className="eyebrow">Rider workspace</p>
+          <h1 id="rider-workspace-title">Your delivery trips</h1>
+          <p className="intro">Go available to see closed trips and deliver orders.</p>
+        </div>
+        <button
+          aria-pressed={available}
+          className={available ? 'secondary-button' : 'primary-button'}
+          disabled={loading || updating || Boolean(currentTrip)}
+          onClick={() => runAction(() => setRiderAvailability(!available))}
+          type="button"
+        >
+          {available ? 'Go offline' : 'Go available'}
+        </button>
+      </div>
+      {error && (
+        <div className="rider-feedback" role="alert">
+          <p>{error}</p>
+          <button className="secondary-button" onClick={loadTrips} type="button">
+            Try again
+          </button>
+        </div>
+      )}
+      {loading ? (
+        <LoadingState />
+      ) : currentTrip ? (
+        <article className="rider-trip-card">
+          <header className="rider-trip-header">
+            <div>
+              <p className="eyebrow">{currentTrip.deliveryType} delivery</p>
+              <h2>{currentTrip.restaurant}</h2>
+              <p className="restaurant-order-meta">Trip #{currentTrip.id}</p>
+            </div>
+            <span className={`order-status status-${currentTrip.status.toLowerCase()}`}>
+              {currentTrip.status === 'IN_PROGRESS' ? 'On the way' : 'Assigned'}
+            </span>
+          </header>
+          <ol className="rider-drop-list">
+            {currentTrip.orders.map((order, index) => (
+              <li className="rider-drop" key={order.id}>
+                <span aria-hidden="true" className="rider-drop-number">
+                  {index + 1}
+                </span>
+                <div className="rider-drop-content">
+                  <strong>Order {order.orderNumber}</strong>
+                  <span>
+                    {order.deliveryAddress}, {order.deliveryCity}
+                  </span>
+                  <small>{order.status.replaceAll('_', ' ')}</small>
+                </div>
+                <strong>₹{order.grandTotal}</strong>
+              </li>
+            ))}
+          </ol>
+          <div className="rider-trip-actions">
+            {currentTrip.status === 'ASSIGNED' && (
+              <button
+                className="primary-button"
+                disabled={!pickupReady || updating}
+                onClick={() => runAction(() => pickupRiderTrip(currentTrip.id))}
+                type="button"
+              >
+                {pickupReady ? 'Confirm pickup' : 'Waiting for restaurant to prepare all orders'}
+              </button>
+            )}
+            {currentTrip.status === 'IN_PROGRESS' && pendingDrop && (
+              <button
+                className="primary-button"
+                disabled={updating}
+                onClick={() => runAction(() => deliverRiderOrder(currentTrip.id, pendingDrop.id))}
+                type="button"
+              >
+                Deliver next order · collect ₹{pendingDrop.grandTotal}
+              </button>
+            )}
+          </div>
+        </article>
+      ) : trips.length ? (
+        <div className="rider-trip-list">
+          {trips.map((trip) => (
+            <article className="rider-trip-card" key={trip.id}>
+              <header className="rider-trip-header">
+                <div>
+                  <p className="eyebrow">
+                    {trip.deliveryType} delivery · {trip.orders.length} drops
+                  </p>
+                  <h2>{trip.restaurant}</h2>
+                </div>
+                <button
+                  className="primary-button"
+                  disabled={!available || updating}
+                  onClick={() => runAction(() => acceptRiderTrip(trip.id))}
+                  type="button"
+                >
+                  Accept trip
+                </button>
+              </header>
+              <ul className="rider-trip-preview">
+                {trip.orders.map((order) => (
+                  <li key={order.id}>
+                    <span>
+                      {order.deliveryAddress}, {order.deliveryCity}
+                    </span>
+                    <span>₹{order.grandTotal}</span>
+                  </li>
+                ))}
+              </ul>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <div className="restaurant-orders-empty">
+          <h2>{available ? 'No trips available right now' : 'You are offline'}</h2>
+          <p>
+            {available
+              ? 'Closed trips will appear here when restaurants have orders ready.'
+              : 'Go available when you are ready to accept deliveries.'}
+          </p>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -1369,6 +1565,9 @@ function CheckoutPage() {
               {order.deliveryType} · ₹{order.grandTotal} · Cash on delivery
             </p>
             <p>Status: {order.status}</p>
+            <Link className="primary-button button-link" to={`/orders/${order.id}`}>
+              Track this order
+            </Link>
             <button className="primary-button" onClick={() => navigate('/')}>
               Back to restaurants
             </button>
@@ -1529,6 +1728,251 @@ function CheckoutPage() {
               </button>
             </div>
           </>
+        )}
+      </section>
+    </main>
+  );
+}
+
+function CustomerOrdersPage() {
+  const { orderId } = useParams();
+  const { user, loading: sessionLoading } = useAuth();
+  const [orders, setOrders] = useState([]);
+  const [order, setOrder] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [now, setNow] = useState(0);
+
+  const load = useCallback(async () => {
+    setError('');
+    try {
+      if (orderId) {
+        const response = await getCustomerOrder(orderId);
+        setOrder(response.order);
+      } else {
+        const response = await getCustomerOrders();
+        setOrders(response.orders);
+      }
+    } catch {
+      setError(
+        orderId
+          ? 'We couldn’t load this order. It may not belong to your account.'
+          : 'We couldn’t load your orders right now.',
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [orderId]);
+
+  useEffect(() => {
+    const initialLoad = window.setTimeout(() => {
+      setLoading(true);
+      load();
+    }, 0);
+    const interval = window.setInterval(load, orderId ? 7000 : 15000);
+    return () => {
+      window.clearTimeout(initialLoad);
+      window.clearInterval(interval);
+    };
+  }, [load, orderId]);
+
+  useEffect(() => {
+    const initialTick = window.setTimeout(() => setNow(Date.now()), 0);
+    const interval = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => {
+      window.clearTimeout(initialTick);
+      window.clearInterval(interval);
+    };
+  }, []);
+
+  if (sessionLoading) return <LoadingState />;
+  if (!user) return <Navigate to="/login" replace />;
+  if (user.role !== 'CUSTOMER') return <Navigate to="/" replace />;
+
+  async function cancelOrder() {
+    if (!order) return;
+    setBusy(true);
+    setError('');
+    try {
+      await cancelCustomerOrder(order.id);
+      await load();
+    } catch {
+      setError('This order can no longer be cancelled. Refresh its status and try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function tripCountdown() {
+    if (!order?.trip || order.trip.status !== 'OPEN') return null;
+    const remainingSeconds = Math.max(
+      0,
+      Math.ceil((new Date(order.trip.closesAt).getTime() - now) / 1000),
+    );
+    return `${Math.floor(remainingSeconds / 60)}:${String(remainingSeconds % 60).padStart(2, '0')}`;
+  }
+
+  return (
+    <main className="dashboard-page">
+      <header className="dashboard-header">
+        <Link aria-label="Food Delivery home" className="dashboard-brand" to="/">
+          <span className="brand-mark" aria-hidden="true">
+            FD
+          </span>
+          <span>Food Delivery</span>
+        </Link>
+        <div className="header-actions">
+          <Link className="secondary-button button-link" to="/orders">
+            My orders
+          </Link>
+          <Link className="secondary-button button-link" to="/">
+            Back to restaurants
+          </Link>
+        </div>
+      </header>
+      <section className="customer-orders-panel">
+        <p className="eyebrow">Your order</p>
+        <h1>{orderId ? 'Order tracking' : 'My orders'}</h1>
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
+        {loading ? (
+          <LoadingState />
+        ) : error ? (
+          <div className="restaurant-orders-empty">
+            <h2>Orders couldn’t load</h2>
+            <button className="secondary-button" onClick={load} type="button">
+              Try again
+            </button>
+          </div>
+        ) : orderId ? (
+          order ? (
+            <article className="customer-order-card">
+              <header className="customer-order-heading">
+                <div>
+                  <p className="eyebrow">
+                    {order.restaurant} · {order.deliveryType}
+                  </p>
+                  <h2>Order {order.orderNumber}</h2>
+                  <p className="restaurant-order-meta">
+                    Placed {new Date(order.placedAt).toLocaleString()}
+                  </p>
+                </div>
+                <span className={`order-status status-${order.status.toLowerCase()}`}>
+                  {order.status.replaceAll('_', ' ')}
+                </span>
+              </header>
+              <ol aria-label="Order status history" className="customer-order-timeline">
+                {order.history.map((entry, index) => (
+                  <li key={`${entry.changedAt}-${index}`}>
+                    <span aria-hidden="true" className="timeline-marker" />
+                    <div>
+                      <strong>{entry.status.replaceAll('_', ' ')}</strong>
+                      <time dateTime={entry.changedAt}>
+                        {new Date(entry.changedAt).toLocaleString()}
+                      </time>
+                      {entry.note && <p>{entry.note}</p>}
+                    </div>
+                  </li>
+                ))}
+              </ol>
+              {order.deliveryType === 'SAVER' && order.trip && (
+                <section className="customer-trip-summary" aria-label="Saver trip status">
+                  <div>
+                    <p className="eyebrow">Saver trip</p>
+                    <strong>{order.trip.status.replaceAll('_', ' ')}</strong>
+                  </div>
+                  <div>
+                    <span>Orders in trip</span>
+                    <strong>{order.trip.orderCount} of 4</strong>
+                  </div>
+                  {tripCountdown() !== null && (
+                    <div>
+                      <span>Batch closes in</span>
+                      <strong aria-live="off">{tripCountdown()}</strong>
+                    </div>
+                  )}
+                </section>
+              )}
+              <div className="customer-order-info">
+                <div>
+                  <h3>Delivery address</h3>
+                  <p>
+                    {order.deliveryAddress}, {order.deliveryCity}
+                  </p>
+                </div>
+                <div>
+                  <h3>Payment</h3>
+                  <p>
+                    {order.paymentMethod} · {order.paymentStatus}
+                  </p>
+                </div>
+              </div>
+              <ul className="customer-order-items">
+                {order.items.map((item, index) => (
+                  <li key={`${item.name}-${index}`}>
+                    <span>
+                      {item.quantity} × {item.name}
+                    </span>
+                    <strong>₹{item.lineTotal}</strong>
+                  </li>
+                ))}
+              </ul>
+              <p className="customer-order-total">
+                Total <strong>₹{order.grandTotal}</strong>
+              </p>
+              <div className="customer-order-actions">
+                <Link className="secondary-button button-link" to="/orders">
+                  All orders
+                </Link>
+                {order.cancellationAllowed && (
+                  <button
+                    className="secondary-button reject-button"
+                    disabled={busy}
+                    onClick={cancelOrder}
+                    type="button"
+                  >
+                    {busy ? 'Cancelling...' : 'Cancel order'}
+                  </button>
+                )}
+              </div>
+            </article>
+          ) : (
+            <div className="restaurant-orders-empty">
+              <h2>Order not found</h2>
+            </div>
+          )
+        ) : orders.length ? (
+          <div className="customer-orders-list">
+            {orders.map((entry) => (
+              <Link className="customer-order-list-card" key={entry.id} to={`/orders/${entry.id}`}>
+                <span className="customer-order-list-icon" aria-hidden="true">
+                  ↗
+                </span>
+                <span className="customer-order-list-main">
+                  <strong>{entry.restaurant}</strong>
+                  <small>
+                    Order {entry.orderNumber} · {entry.deliveryType}
+                  </small>
+                </span>
+                <span className={`order-status status-${entry.status.toLowerCase()}`}>
+                  {entry.status.replaceAll('_', ' ')}
+                </span>
+                <strong>₹{entry.grandTotal}</strong>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <div className="restaurant-orders-empty">
+            <h2>No orders yet</h2>
+            <p>Your orders will appear here after checkout.</p>
+            <Link className="primary-button button-link" to="/">
+              Explore restaurants
+            </Link>
+          </div>
         )}
       </section>
     </main>
@@ -1724,6 +2168,8 @@ function AppRoutes() {
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/restaurants/:restaurantId" element={<RestaurantMenuPage />} />
       <Route path="/checkout" element={<CheckoutPage />} />
+      <Route path="/orders" element={<CustomerOrdersPage />} />
+      <Route path="/orders/:orderId" element={<CustomerOrdersPage />} />
       <Route path="/" element={<HomePage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

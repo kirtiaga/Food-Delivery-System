@@ -521,3 +521,90 @@ def test_cart_rejects_invalid_quantity_and_new_orders_require_nonempty_cart(clie
 
     assert invalid.status_code == 400
     assert empty_order.status_code == 409
+
+
+def test_customer_can_track_and_cancel_open_saver_order(client, app):
+    customer_id = _create_user(app)
+    restaurant_id, menu_item_id, _ = _create_restaurant(app)
+    address_id = _create_address(app, customer_id)
+    _login(client)
+    _add_to_cart(client, restaurant_id, menu_item_id)
+    placed = _place_order(client, address_id, "SAVER")
+    order_id = placed.json["order"]["id"]
+
+    response = client.get("/api/orders")
+    assert response.status_code == 200
+    assert len(response.json["orders"]) == 1
+    assert response.json["orders"][0]["cancellationAllowed"] is True
+
+    response = client.get(f"/api/orders/{order_id}")
+    assert response.status_code == 200
+    order_data = response.json["order"]
+    assert order_data["items"][0]["name"] == "Paneer Bowl"
+    assert order_data["history"][0]["status"] == "PLACED"
+    assert order_data["trip"]["status"] == "OPEN"
+    assert order_data["trip"]["orderCount"] == 1
+
+    response = _post(client, f"/api/orders/{order_id}/cancel", json={})
+    assert response.status_code == 200
+    assert response.json["order"]["status"] == "CANCELLED"
+    with app.app_context():
+        order = db.session.get(CustomerOrder, order_id)
+        payment = db.session.execute(
+            db.select(Payment).where(Payment.order_id == order_id)
+        ).scalar_one()
+        trip_order = db.session.execute(
+            db.select(TripOrder).where(TripOrder.order_id == order_id)
+        ).scalar_one()
+        trip = db.session.get(DeliveryTrip, trip_order.trip_id)
+        history = (
+            db.session.execute(
+                db.select(OrderStatusHistory)
+                .where(OrderStatusHistory.order_id == order_id)
+                .order_by(OrderStatusHistory.id.desc())
+            )
+            .scalars()
+            .first()
+        )
+        assert order.order_status == "CANCELLED"
+        assert payment.payment_status == "CANCELLED"
+        assert trip.trip_status == "CLOSED"
+        assert history.to_status == "CANCELLED"
+
+
+def test_customer_cannot_read_another_customers_order(client, app):
+    first_customer_id = _create_user(app, email="first@example.test")
+    restaurant_id, menu_item_id, _ = _create_restaurant(app)
+    address_id = _create_address(app, first_customer_id)
+    _login(client, email="first@example.test")
+    _add_to_cart(client, restaurant_id, menu_item_id)
+    order = _place_order(client, address_id)
+    order_id = order.json["order"]["id"]
+
+    _create_user(app, email="second@example.test")
+    _login(client, email="second@example.test")
+    response = client.get(f"/api/orders/{order_id}")
+
+    assert response.status_code == 404
+
+
+def test_saver_order_cannot_be_cancelled_after_trip_closes(client, app):
+    customer_id = _create_user(app)
+    restaurant_id, menu_item_id, _ = _create_restaurant(app)
+    address_id = _create_address(app, customer_id)
+    _login(client)
+    _add_to_cart(client, restaurant_id, menu_item_id)
+    order = _place_order(client, address_id, "SAVER")
+    order_id = order.json["order"]["id"]
+    with app.app_context():
+        trip_order = db.session.execute(
+            db.select(TripOrder).where(TripOrder.order_id == order_id)
+        ).scalar_one()
+        trip = db.session.get(DeliveryTrip, trip_order.trip_id)
+        trip.trip_status = "CLOSED"
+        db.session.commit()
+
+    response = _post(client, f"/api/orders/{order_id}/cancel", json={})
+
+    assert response.status_code == 409
+    assert "trip is open" in response.json["error"]

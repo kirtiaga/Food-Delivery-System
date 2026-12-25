@@ -136,6 +136,11 @@ unchanged.
 5. Ordered drops
 6. Completion
 
+The rider workspace allows an approved rider to go available, accept one
+closed trip, confirm pickup once every active order is preparing, and complete
+nearest-first drops. Completing a COD drop marks its order delivered and its
+payment paid. A rider must opt in again after completing a trip.
+
 Only one rider may accept a trip. Pickup is disabled until all active orders are
 preparing. Delivered appears for one nearest-first drop at a time.
 
@@ -186,6 +191,11 @@ session. The restaurant list includes active restaurants in active cities,
 supports pagination and an optional case-insensitive exact city filter, and
 returns active menu items with availability; unavailable items remain visible
 to customers.
+
+Customers can list and view only their own orders. Order detail includes the
+persisted status timeline, order item snapshots, COD payment status, and Saver
+trip status/countdown. Customers may cancel an order while it is `PLACED`; a
+Saver order can be cancelled only while its trip remains open.
 
 ## Roles and security
 

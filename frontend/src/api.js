@@ -133,6 +133,18 @@ export function placeCustomerOrder(addressId, deliveryType) {
   });
 }
 
+export function getCustomerOrders() {
+  return request('/api/orders');
+}
+
+export function getCustomerOrder(orderId) {
+  return request(`/api/orders/${encodeURIComponent(orderId)}`);
+}
+
+export function cancelCustomerOrder(orderId) {
+  return request(`/api/orders/${encodeURIComponent(orderId)}/cancel`, { method: 'POST' });
+}
+
 export function getRestaurantOrders() {
   return request('/api/restaurant/orders');
 }
@@ -159,6 +171,40 @@ export function updateRestaurantMenuItemPrice(menuItemId, price) {
   return request(`/api/restaurant/menu-items/${encodeURIComponent(menuItemId)}`, {
     method: 'PUT',
     body: JSON.stringify({ price }),
+  });
+}
+
+export function getRiderAvailability() {
+  return request('/api/rider/availability');
+}
+
+export function setRiderAvailability(available) {
+  return request('/api/rider/availability', {
+    method: 'PUT',
+    body: JSON.stringify({ available }),
+  });
+}
+
+export function getAvailableTrips() {
+  return request('/api/trips/available');
+}
+
+export function getCurrentRiderTrip() {
+  return request('/api/trips/current');
+}
+
+export function acceptRiderTrip(tripId) {
+  return request(`/api/trips/${encodeURIComponent(tripId)}/accept`, { method: 'POST' });
+}
+
+export function pickupRiderTrip(tripId) {
+  return request(`/api/trips/${encodeURIComponent(tripId)}/pickup`, { method: 'POST' });
+}
+
+export function deliverRiderOrder(tripId, orderId) {
+  return request(`/api/trips/${encodeURIComponent(tripId)}/deliver`, {
+    method: 'POST',
+    body: JSON.stringify({ orderId }),
   });
 }
 

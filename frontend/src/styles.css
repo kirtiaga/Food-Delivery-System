@@ -985,6 +985,312 @@ h2 {
   margin: 52px auto 0;
 }
 
+.rider-workspace {
+  display: grid;
+  gap: 24px;
+  margin: 72px auto 80px;
+  max-width: 1080px;
+  padding: 0 24px;
+}
+
+.rider-workspace-heading,
+.rider-trip-header {
+  align-items: center;
+  display: flex;
+  gap: 24px;
+  justify-content: space-between;
+}
+
+.rider-workspace-heading h1,
+.rider-trip-header h2 {
+  margin: 8px 0;
+}
+
+.rider-feedback,
+.rider-trip-card {
+  background: #fff;
+  border: 1px solid #d7e5e0;
+  border-radius: 18px;
+  box-shadow: 0 14px 36px rgb(20 45 39 / 5%);
+  padding: 24px;
+}
+
+.rider-feedback {
+  align-items: center;
+  color: #a62820;
+  display: flex;
+  justify-content: space-between;
+}
+
+.rider-trip-list {
+  display: grid;
+  gap: 16px;
+}
+
+.rider-trip-preview,
+.rider-drop-list {
+  list-style: none;
+  margin: 20px 0 0;
+  padding: 0;
+}
+
+.rider-trip-preview li {
+  border-top: 1px solid #e4ece9;
+  color: #4d625d;
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  padding: 14px 0;
+}
+
+.rider-trip-preview li span:last-child {
+  color: #173b32;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.rider-drop {
+  align-items: center;
+  border-top: 1px solid #e4ece9;
+  display: grid;
+  gap: 14px;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  padding: 16px 0;
+}
+
+.rider-drop-number {
+  align-items: center;
+  background: #eaf5f1;
+  border-radius: 50%;
+  color: #087e68;
+  display: inline-flex;
+  font-weight: 700;
+  height: 36px;
+  justify-content: center;
+  width: 36px;
+}
+
+.rider-drop-content {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.rider-drop-content span,
+.rider-drop-content small {
+  color: #657771;
+}
+
+.rider-drop-content span {
+  overflow-wrap: anywhere;
+}
+
+.rider-trip-actions {
+  border-top: 1px solid #e4ece9;
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 18px;
+}
+
+.customer-orders-panel {
+  margin: 52px auto 80px;
+  max-width: 920px;
+  padding: 0 24px;
+}
+
+.customer-orders-panel > h1 {
+  color: #12332f;
+  font-size: clamp(30px, 4vw, 40px);
+  margin: 8px 0 24px;
+}
+
+.customer-orders-list {
+  display: grid;
+  gap: 12px;
+}
+
+.customer-order-list-card,
+.customer-order-card {
+  background: #fff;
+  border: 1px solid #dce8e4;
+  border-radius: 16px;
+  box-shadow: 0 12px 30px rgb(18 55 49 / 5%);
+}
+
+.customer-order-list-card {
+  align-items: center;
+  color: #153731;
+  display: grid;
+  gap: 14px;
+  grid-template-columns: 40px minmax(0, 1fr) auto auto;
+  padding: 18px 20px;
+  text-decoration: none;
+  transition:
+    border-color 150ms ease,
+    transform 150ms ease;
+}
+
+.customer-order-list-card:hover {
+  border-color: #4caa94;
+  transform: translateY(-1px);
+}
+
+.customer-order-list-icon {
+  align-items: center;
+  background: #eaf5f1;
+  border-radius: 12px;
+  color: #087e68;
+  display: inline-flex;
+  font-size: 19px;
+  height: 40px;
+  justify-content: center;
+  width: 40px;
+}
+
+.customer-order-list-main {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.customer-order-list-main small,
+.customer-order-info p {
+  color: #657771;
+}
+
+.customer-order-card {
+  padding: 24px;
+}
+
+.customer-order-heading,
+.customer-order-actions {
+  align-items: center;
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+}
+
+.customer-order-heading h2 {
+  color: #12332f;
+  margin: 5px 0;
+}
+
+.customer-order-timeline {
+  list-style: none;
+  margin: 28px 0;
+  padding: 0;
+}
+
+.customer-order-timeline li {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: 18px minmax(0, 1fr);
+  min-height: 66px;
+  position: relative;
+}
+
+.customer-order-timeline li:not(:last-child)::before {
+  background: #dce8e4;
+  content: '';
+  left: 7px;
+  position: absolute;
+  top: 15px;
+  bottom: 0;
+  width: 2px;
+}
+
+.timeline-marker {
+  background: #0c8c73;
+  border: 3px solid #def2ec;
+  border-radius: 50%;
+  height: 16px;
+  position: relative;
+  width: 16px;
+  z-index: 1;
+}
+
+.customer-order-timeline li > div {
+  display: grid;
+  gap: 4px;
+  padding-bottom: 18px;
+}
+
+.customer-order-timeline time,
+.customer-order-timeline p {
+  color: #657771;
+  font-size: 14px;
+  margin: 0;
+}
+
+.customer-trip-summary {
+  align-items: center;
+  background: #f3f8f6;
+  border: 1px solid #dce8e4;
+  border-radius: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px 38px;
+  margin: 24px 0;
+  padding: 18px;
+}
+
+.customer-trip-summary > div {
+  display: grid;
+  gap: 5px;
+}
+
+.customer-trip-summary > div > span {
+  color: #657771;
+  font-size: 13px;
+}
+
+.customer-trip-summary .eyebrow {
+  margin: 0;
+}
+
+.customer-order-info {
+  border-top: 1px solid #e4ece9;
+  display: grid;
+  gap: 20px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 20px 0;
+}
+
+.customer-order-info h3 {
+  font-size: 15px;
+  margin: 0 0 5px;
+}
+
+.customer-order-info p {
+  margin: 0;
+}
+
+.customer-order-items {
+  border-top: 1px solid #e4ece9;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.customer-order-items li {
+  align-items: center;
+  border-bottom: 1px solid #edf1ef;
+  display: flex;
+  justify-content: space-between;
+  padding: 13px 0;
+}
+
+.customer-order-total {
+  display: flex;
+  justify-content: space-between;
+  margin: 18px 0 24px;
+}
+
+.customer-order-actions {
+  border-top: 1px solid #e4ece9;
+  padding-top: 18px;
+}
+
 .restaurant-orders-heading,
 .restaurant-order-header,
 .restaurant-order-footer {
@@ -1232,6 +1538,50 @@ h2 {
 }
 
 @media (max-width: 600px) {
+  .customer-order-card {
+    padding: 18px;
+  }
+
+  .customer-order-heading,
+  .customer-order-actions {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .customer-order-list-card {
+    align-items: flex-start;
+    grid-template-columns: 40px minmax(0, 1fr);
+  }
+
+  .customer-order-list-card > .order-status,
+  .customer-order-list-card > strong:last-child {
+    grid-column: 2;
+  }
+
+  .customer-order-info {
+    grid-template-columns: 1fr;
+  }
+
+  .rider-workspace-heading,
+  .rider-trip-header,
+  .rider-feedback {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .rider-trip-card {
+    padding: 18px;
+  }
+
+  .rider-drop {
+    gap: 10px;
+    grid-template-columns: 34px minmax(0, 1fr);
+  }
+
+  .rider-drop > strong {
+    grid-column: 2;
+  }
+
   .restaurant-orders-heading,
   .restaurant-order-header {
     align-items: flex-start;

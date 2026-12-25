@@ -11,6 +11,7 @@ from .extensions import db, jwt
 from .health import health_blueprint
 from .operations import restaurant_operations_blueprint, restaurant_orders_blueprint
 from .ordering import ordering_blueprint, orders_blueprint
+from .rider import rider_blueprint
 
 
 def _secure_cookie_setting() -> bool:
@@ -58,5 +59,6 @@ def create_app(test_config: Mapping[str, object] | None = None) -> Flask:
     app.register_blueprint(orders_blueprint, url_prefix="/api/orders")
     app.register_blueprint(restaurant_operations_blueprint, url_prefix="/api/restaurant")
     app.register_blueprint(restaurant_orders_blueprint, url_prefix="/api/orders")
+    app.register_blueprint(rider_blueprint, url_prefix="/api")
     app.register_blueprint(health_blueprint)
     return app

@@ -5,18 +5,18 @@ temporary limitations.
 
 ---
 
-## Implement Saver matching in the application service
+## Schedule closure of expired Saver trips
 
 - Status: open
 - Added: 2026-12-20
 - Affected area: Python backend, Saver trip creation and order placement
-- Reason: The database schema can constrain trip membership and capacity, but
-  restaurant/radius matching, the fixed 10-minute join window, and concurrent
-  first-order/last-place serialization require a transactional application
-  operation.
-- Needed next step: Implement the Saver matching service using Haversine
-  distance and a restaurant-row lock; add boundary and concurrency tests.
-- Workaround: None; the SQL seed data demonstrates valid scenarios only.
+- Reason: PR #3 implemented restaurant/radius matching, capacity checks, and
+  persisted `closes_at` handling. Expired trips are closed when a later order
+  runs matching, but an idle expired trip is not closed automatically.
+- Needed next step: Schedule a production worker to close expired Saver trips
+  at the configured interval and add deterministic expiry coverage.
+- Workaround: Later order matching closes expired trips before considering
+  them for a new order.
 
 ## Add server-side JWT session revocation
 
@@ -32,13 +32,25 @@ temporary limitations.
 - Workaround: Browser logout removes the local cookies; rotate `JWT_SECRET_KEY`
   to invalidate all outstanding tokens during an emergency.
 
+## Clean expired authentication rate-limit rows and split admin pages
+
+- Status: open
+- Added: 2026-12-24
+- Affected area: SQL Server authentication throttling and React admin UI
+- Reason: Persistent rate-limit rows still need operational cleanup, and the
+  admin application views remain in the large `App.jsx` module.
+- Needed next step: Define a supported SQL Server cleanup mechanism and extract
+  application pages into focused modules.
+- Workaround: Rate-limit keys are hashed and the admin queue is paged; neither
+  removes the need for scheduled cleanup or page decomposition.
+
 ## Implement customer addresses, cart, and order placement
 
 - Status: in progress
 - Added: 2026-12-21
 - Affected area: Customer ordering, Flask API, SQL Server persistence, React
   checkout
-- Reason: The feature and migration are implemented and PR #3 is open, but
+- Reason: PR #3 is merged into `dev` and its SQLite behavior tests pass, but
   SQL-backed order placement has not been exercised end to end.
 - Needed next step: Verify address, cart, and order placement against the
   configured `FoodDelivery_Test` SQL Server database.
