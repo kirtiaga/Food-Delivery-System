@@ -16,6 +16,7 @@ import { AdminApplicationsPage } from './pages/AdminApplicationsPage.jsx';
 import { CustomerOrderReviewForm } from './pages/CustomerOrderReviewForm.jsx';
 
 import {
+  clearCustomerCart,
   createCustomerAddress,
   getCustomerAddresses,
   getCustomerCart,
@@ -522,8 +523,10 @@ function RiderWorkspace() {
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
   const [error, setError] = useState('');
+  const loadRequestId = useRef(0);
 
   const loadTrips = useCallback(async () => {
+    const requestId = ++loadRequestId.current;
     setError('');
     try {
       const [availability, availableResponse, currentResponse] = await Promise.all([
@@ -531,13 +534,15 @@ function RiderWorkspace() {
         getAvailableTrips(),
         getCurrentRiderTrip(),
       ]);
+      if (requestId !== loadRequestId.current) return;
       setAvailable(availability.available);
       setTrips(availableResponse.trips);
       setCurrentTrip(currentResponse.trip);
     } catch {
+      if (requestId !== loadRequestId.current) return;
       setError('We couldn’t load your delivery trips. Please try again.');
     } finally {
-      setLoading(false);
+      if (requestId === loadRequestId.current) setLoading(false);
     }
   }, []);
 
@@ -701,16 +706,20 @@ function RestaurantOrdersWorkspace() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [updatingId, setUpdatingId] = useState(null);
+  const loadRequestId = useRef(0);
 
   const loadOrders = useCallback(async () => {
+    const requestId = ++loadRequestId.current;
     setError('');
     try {
       const response = await getRestaurantOrders();
+      if (requestId !== loadRequestId.current) return;
       setOrders(response.orders);
     } catch {
+      if (requestId !== loadRequestId.current) return;
       setError('We couldn’t load orders right now. Please try again.');
     } finally {
-      setLoading(false);
+      if (requestId === loadRequestId.current) setLoading(false);
     }
   }, []);
 
@@ -1143,6 +1152,20 @@ function CheckoutPage() {
     }
   }
 
+  async function clearCart() {
+    setBusy(true);
+    setError('');
+    try {
+      await clearCustomerCart();
+      setCart(null);
+      setAddressId('');
+    } catch (clearError) {
+      setError(clearError.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const fee = Number(deliveryFees[deliveryType]);
   async function changeCartItem(menuItemId, quantity) {
     if (cartUpdateRef.current) return;
@@ -1208,7 +1231,17 @@ function CheckoutPage() {
           </p>
         ) : (
           <>
-            <h2>{cart.restaurant.name}</h2>
+            <div className="restaurant-orders-heading">
+              <h2>{cart.restaurant.name}</h2>
+              <button
+                className="secondary-button"
+                disabled={busy}
+                onClick={clearCart}
+                type="button"
+              >
+                Clear cart
+              </button>
+            </div>
             <div className="checkout-cart-items">
               {cart.items.map((item) => (
                 <div className="checkout-cart-item" key={item.menuItemId}>
@@ -1357,25 +1390,32 @@ function CustomerOrdersPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [now, setNow] = useState(0);
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const loadRequestId = useRef(0);
 
   const load = useCallback(async () => {
+    const requestId = ++loadRequestId.current;
     setError('');
     try {
       if (orderId) {
         const response = await getCustomerOrder(orderId);
+        if (requestId !== loadRequestId.current) return;
         setOrder(response.order);
       } else {
         const response = await getCustomerOrders();
+        if (requestId !== loadRequestId.current) return;
         setOrders(response.orders);
       }
+      setHasLoaded(true);
     } catch {
+      if (requestId !== loadRequestId.current) return;
       setError(
         orderId
           ? 'We couldn’t load this order. It may not belong to your account.'
           : 'We couldn’t load your orders right now.',
       );
     } finally {
-      setLoading(false);
+      if (requestId === loadRequestId.current) setLoading(false);
     }
   }, [orderId]);
 
@@ -1448,6 +1488,9 @@ function CustomerOrdersPage() {
       <section className="customer-orders-panel">
         <p className="eyebrow">Your order</p>
         <h1>{orderId ? 'Order tracking' : 'My orders'}</h1>
+        <button className="secondary-button" onClick={load} type="button">
+          Refresh {orderId ? 'order' : 'orders'}
+        </button>
         {error && (
           <p className="form-error" role="alert">
             {error}
@@ -1455,7 +1498,7 @@ function CustomerOrdersPage() {
         )}
         {loading ? (
           <LoadingState />
-        ) : error ? (
+        ) : error && !hasLoaded ? (
           <div className="restaurant-orders-empty">
             <h2>Orders couldn’t load</h2>
             <button className="secondary-button" onClick={load} type="button">

@@ -62,6 +62,7 @@ export function AdminApplicationsPage({ signOut }) {
     try {
       await decideApplication(userId, decision);
       setApplications((current) => current.filter((application) => application.user.id !== userId));
+      setOffset((current) => Math.max(0, current - 1));
     } catch (reviewError) {
       setError(reviewError.message);
     } finally {

@@ -183,6 +183,8 @@ export function RestaurantMenuPage({ user, sessionLoading, selectedCity = '', ch
   const [error, setError] = useState('');
   const [cart, setCart] = useState(null);
   const [cartError, setCartError] = useState('');
+  const [cartLoading, setCartLoading] = useState(true);
+  const [cartLoadError, setCartLoadError] = useState('');
 
   useEffect(() => {
     if (!user || user.role !== 'CUSTOMER') {
@@ -190,11 +192,10 @@ export function RestaurantMenuPage({ user, sessionLoading, selectedCity = '', ch
     }
 
     let active = true;
-    Promise.all([getRestaurantMenu(restaurantId), getCustomerCart()])
-      .then(([response, cartResponse]) => {
+    getRestaurantMenu(restaurantId)
+      .then((response) => {
         if (active) {
           setMenu(response);
-          setCart(cartResponse.cart);
           setError('');
         }
       })
@@ -209,6 +210,20 @@ export function RestaurantMenuPage({ user, sessionLoading, selectedCity = '', ch
         }
       });
 
+    getCustomerCart()
+      .then((response) => {
+        if (active) {
+          setCart(response.cart);
+          setCartLoadError('');
+        }
+      })
+      .catch((loadError) => {
+        if (active) setCartLoadError(loadError.message);
+      })
+      .finally(() => {
+        if (active) setCartLoading(false);
+      });
+
     return () => {
       active = false;
     };
@@ -218,16 +233,25 @@ export function RestaurantMenuPage({ user, sessionLoading, selectedCity = '', ch
     setLoading(true);
     setError('');
     try {
-      const [response, cartResponse] = await Promise.all([
-        getRestaurantMenu(restaurantId),
-        getCustomerCart(),
-      ]);
+      const response = await getRestaurantMenu(restaurantId);
       setMenu(response);
-      setCart(cartResponse.cart);
     } catch (loadError) {
       setError(loadError.message);
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function retryCart() {
+    setCartLoading(true);
+    setCartLoadError('');
+    try {
+      const response = await getCustomerCart();
+      setCart(response.cart);
+    } catch (loadError) {
+      setCartLoadError(loadError.message);
+    } finally {
+      setCartLoading(false);
     }
   }
 
@@ -313,6 +337,8 @@ export function RestaurantMenuPage({ user, sessionLoading, selectedCity = '', ch
                           restaurantId={menu.restaurant.id}
                           item={item}
                           cart={cart}
+                          cartLoading={cartLoading}
+                          cartLoadError={cartLoadError}
                           setCart={setCart}
                           onError={setCartError}
                         />
@@ -325,6 +351,14 @@ export function RestaurantMenuPage({ user, sessionLoading, selectedCity = '', ch
           </>
         )}
       </section>
+      {cartLoadError && (
+        <div className="catalog-error" role="alert">
+          <p className="form-error">Your menu loaded, but your cart could not. {cartLoadError}</p>
+          <button className="secondary-button" onClick={retryCart} type="button">
+            Retry cart
+          </button>
+        </div>
+      )}
       {cartError && (
         <p className="form-error" role="alert">
           {cartError}
@@ -334,7 +368,15 @@ export function RestaurantMenuPage({ user, sessionLoading, selectedCity = '', ch
   );
 }
 
-function AddToCartButton({ restaurantId, item, cart, setCart, onError }) {
+function AddToCartButton({
+  restaurantId,
+  item,
+  cart,
+  cartLoading,
+  cartLoadError,
+  setCart,
+  onError,
+}) {
   const busyRef = useRef(false);
   const [busy, setBusy] = useState(false);
   const quantity =
@@ -364,16 +406,20 @@ function AddToCartButton({ restaurantId, item, cart, setCart, onError }) {
   return quantity === 0 ? (
     <button
       className="secondary-button"
-      disabled={busy}
+      disabled={busy || cartLoading || Boolean(cartLoadError)}
       onClick={() => changeQuantity(1)}
       type="button"
     >
       {busy ? 'Adding...' : 'Add to cart'}
     </button>
   ) : (
-    <div className="quantity-control" aria-label={`Menu item quantity ${quantity}`}>
+    <div
+      className="quantity-control"
+      role="group"
+      aria-label={`${item.name} quantity, ${quantity}`}
+    >
       <button
-        aria-label="Decrease item quantity"
+        aria-label={`Decrease ${item.name} quantity`}
         disabled={busy}
         onClick={() => changeQuantity(quantity - 1)}
         type="button"
@@ -382,7 +428,7 @@ function AddToCartButton({ restaurantId, item, cart, setCart, onError }) {
       </button>
       <span aria-live="polite">{quantity}</span>
       <button
-        aria-label="Increase item quantity"
+        aria-label={`Increase ${item.name} quantity`}
         disabled={busy || quantity >= (cart?.configuration?.maxItemQuantity ?? 99)}
         onClick={() => changeQuantity(quantity + 1)}
         type="button"
