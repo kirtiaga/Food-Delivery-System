@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { BrowserRouter, Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 
+import { RestaurantCatalog, RestaurantMenuPage } from './pages/RestaurantPages.jsx';
+
 import {
   decideApplication,
   getApplications,
@@ -401,7 +403,6 @@ function HomePage() {
   }
 
   const descriptions = {
-    CUSTOMER: 'Your next favorite meal is just around the corner.',
     RESTAURANT: 'Your restaurant workspace is ready for incoming orders.',
     RIDER: 'Your rider workspace is ready for delivery trips.',
   };
@@ -419,20 +420,24 @@ function HomePage() {
           {submitting ? 'Signing out...' : 'Sign out'}
         </button>
       </header>
-      <section className="welcome-panel">
-        <div className="welcome-icon" aria-hidden="true">
-          ✓
-        </div>
-        <p className="eyebrow">You are signed in</p>
-        <h1>Welcome, {user.fullName}</h1>
-        <p className="intro">{descriptions[user.role]}</p>
-        <span className="role-badge">{user.role}</span>
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
-      </section>
+      {error && (
+        <p className="form-error dashboard-error" role="alert">
+          {error}
+        </p>
+      )}
+      {user.role === 'CUSTOMER' ? (
+        <RestaurantCatalog />
+      ) : (
+        <section className="welcome-panel">
+          <div className="welcome-icon" aria-hidden="true">
+            ✓
+          </div>
+          <p className="eyebrow">You are signed in</p>
+          <h1>Welcome, {user.fullName}</h1>
+          <p className="intro">{descriptions[user.role]}</p>
+          <span className="role-badge">{user.role}</span>
+        </section>
+      )}
     </main>
   );
 }
@@ -596,10 +601,16 @@ function AdminDashboard() {
 }
 
 function AppRoutes() {
+  const { user, loading } = useAuth();
+
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
+      <Route
+        path="/restaurants/:restaurantId"
+        element={<RestaurantMenuPage user={user} sessionLoading={loading} />}
+      />
       <Route path="/" element={<HomePage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

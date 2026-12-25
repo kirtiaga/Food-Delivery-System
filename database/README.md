@@ -14,7 +14,11 @@ sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\004_remove_restaurant_coordinates.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\005_auth_rate_limits.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\001_demo_data.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\002_indian_state_restaurants.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\003_indian_capitals_and_major_cities.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\001_schema_constraints.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\002_indian_state_restaurants.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\003_indian_capitals_and_major_cities.sql
 ```
 
 Replace `<server-instance>` with the SQL Server instance configured on your
@@ -31,6 +35,17 @@ constraints; customer address and delivery coordinates are retained. Migration
 registration attempts across application instances.
 The seed is transactional and records completion in `dbo.SeedHistory`; it skips
 safely if already applied.
+Seed 002 adds one synthetic restaurant and two non-authenticating sample menu
+items in a representative city for each of India's 28 states. It is separate
+from seed 001 so existing databases can receive the new rows, and it also
+records completion in `dbo.SeedHistory`. The state sample test checks complete
+coverage and the presence of active menu items.
+Seed 003 adds one synthetic restaurant and two menu items in 114 selected
+capital and well-known city locations. It includes Chandigarh once as the
+shared capital city for Punjab and Haryana, and adds no other Union Territory
+sample locations. The matching test checks all 28 state capitals and the
+restaurant/menu-item counts. This seed can be applied to existing test
+databases without rerunning seeds 001 or 002.
 
 The trusted operator provisions the initial administrator through the Flask
 CLI (`flask create-admin`); public registration cannot create ADMIN accounts.

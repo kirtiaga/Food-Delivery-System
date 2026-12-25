@@ -155,7 +155,7 @@ SQLAlchemy models do not create or migrate database tables.
 - `POST /api/auth/logout`
 - `GET /api/auth/applications`
 - `POST /api/auth/applications/:userId/decision`
-- `GET /api/restaurants`
+- `GET /api/restaurants?limit=20&offset=0&city=:city`
 - `GET /api/restaurants/:id/menu`
 - `POST /api/batches/check`
 - `POST /api/orders`
@@ -171,6 +171,12 @@ SQLAlchemy models do not create or migrate database tables.
 The API list is a product baseline. Final routes must remain documented and
 consistent, and implementation details must not change without an approved
 architecture or API decision.
+
+Restaurant browsing and menu reads require an approved, active CUSTOMER
+session. The restaurant list includes active restaurants in active cities,
+supports pagination and an optional case-insensitive exact city filter, and
+returns active menu items with availability; unavailable items remain visible
+to customers.
 
 ## Roles and security
 

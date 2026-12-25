@@ -315,6 +315,219 @@ as Indian cities.
 dropdown behavior in "Require admin approval for rider and restaurant
 onboarding".
 
+## 2026-12-21 - Keep restaurant browsing behind customer authentication
+
+**Context:** The product flow lists login before customer home and restaurant
+menus. The current React home route also requires an authenticated session.
+
+**Decision:** Restaurant discovery and menu endpoints are available only to
+approved, active CUSTOMER accounts. Other roles and unauthenticated visitors
+cannot browse through these application screens or APIs.
+
+**Reason:** This preserves the existing login-first customer journey and
+prevents the catalog API from creating a separate, unapproved guest workflow.
+
+**Alternatives rejected:**
+
+- Public catalog browsing - deferred because it would change the documented
+  login-first product flow.
+- Allow every authenticated role - rejected because the catalog is a
+  customer-facing screen.
+
+**Consequences:** Catalog endpoints require a valid access JWT and customer
+role. Restaurant and rider dashboards remain unchanged.
+
+**Supersedes:** None
+
+## 2026-12-21 - Stack restaurant browsing on the open authentication PR
+
+**Context:** PR #1 contains authentication required by the customer catalog
+screens and is open but not merged into `dev`.
+
+**Decision:** Develop restaurant discovery and menu browsing on local branch
+`feature/restaurant-menu-browsing`, based on `feature/authentication`. Keep the
+branch local until PR #1 merges; then rebase onto the updated `dev` and create
+a separate feature PR.
+
+**Reason:** This allows implementation to begin without adding unrelated
+catalog work to the authentication PR or duplicating its authentication
+foundation.
+
+**Alternatives rejected:**
+
+- Add catalog work to PR #1 - rejected to keep the authentication PR focused.
+- Wait for PR #1 to merge before starting - rejected to avoid unnecessary
+  implementation delay.
+- Start from current `dev` - rejected because it does not yet include the
+  authentication code required by the catalog UI.
+
+**Consequences:** This feature branch depends on PR #1. It must not be pushed
+or opened against `dev` until the authentication PR has merged and the branch
+has been rebased onto the updated `dev`.
+
+**Supersedes:** None
+
+## 2026-12-21 - Seed restaurant samples across all Indian states
+
+**Context:** Customers need useful catalog data in every Indian state to try
+the new city-filtered restaurant browsing and menu screens.
+
+**Decision:** Add a repeat-safe SQL Server seed with one synthetic demo
+restaurant and two generic demo menu items in one representative city in each
+of India's 28 states. Do not add Union Territories in this request.
+
+**Reason:** One restaurant per state gives complete state coverage with a
+small, predictable, non-authenticating dataset. Two menu items make every
+sample restaurant's menu view demonstrable.
+
+**Alternatives rejected:**
+
+- Modify the already-applied initial demo seed - rejected because it would not
+  run against existing databases where that seed is recorded as applied.
+- Seed real restaurant brands or user accounts - rejected because synthetic
+  demo data avoids representing real businesses and requires no credentials.
+- Include Union Territories - deferred because the request specifically asks
+  for states.
+
+**Consequences:** Add a separate ordered seed script and SQL verification
+script. Apply the seed to `FoodDelivery_Test` only; no production data is
+modified.
+
+**Supersedes:** None
+
+## 2026-12-21 - Use a compact customer home screen
+
+**Context:** The customer dashboard still shows a full-height sign-in
+confirmation hero that was useful for initial authentication testing but
+pushes the restaurant catalog below the fold.
+
+**Decision:** Remove the welcome/sign-in hero and customer role badge from the
+customer home screen. Keep the existing restaurant and rider workspace
+messages.
+
+**Reason:** The customer home screen is now the start of the post-login
+ordering flow and should prioritize restaurant discovery.
+
+**Alternatives rejected:**
+
+- Keep the large welcome hero - rejected because it obscures the primary
+  customer task.
+- Remove role-specific workspace messaging for restaurant and rider users -
+  rejected as outside this UX request.
+
+**Consequences:** Customer login lands directly on the restaurant catalog;
+the shared header and sign-out action remain.
+
+**Supersedes:** None
+
+## 2026-12-21 - Restart the stale Flask development process
+
+**Context:** The current source registers `GET /api/restaurants`, but the
+running Flask process returns 404 for both the backend and Vite-proxied path.
+The local Flask route map confirms the endpoint exists in the current source.
+
+**Decision:** Restart the exact local Flask process using the repository
+virtual environment after applying the feature changes.
+
+**Reason:** The live process has not loaded the current catalog route
+registration. Restarting the app is the direct fix; changing frontend error
+handling would only hide the missing route.
+
+**Alternatives rejected:**
+
+- Change the API URL or suppress the 404 in React - rejected because the
+  current app route and Vite proxy paths are correct.
+- Leave the old backend running and ask the user to restart manually -
+  rejected because the exact stale local process is identifiable and this
+  request is to fix the visible flow.
+
+**Consequences:** The local Flask API must be verified healthy after restart.
+No database or production service is restarted.
+
+**Supersedes:** None
+
+## 2026-12-21 - Use SQL Server-compatible catalog boolean filters
+
+**Context:** The authenticated restaurant catalog returned HTTP 500 on SQL
+Server although the route and data existed. SQLAlchemy compiled the catalog's
+`.is_(True)` filters for `BIT` columns as `IS 1`, which SQL Server rejects.
+
+**Decision:** Compare catalog active flags with SQLAlchemy's `true()` SQL
+expression using equality, so SQL Server receives `= 1`.
+
+**Reason:** The generated equality is valid on SQL Server and preserves
+SQLAlchemy's portable boolean expression behavior for SQLite tests.
+
+**Alternatives rejected:**
+
+- Change pagination or mask the database error - rejected because runtime
+  evidence identified the invalid boolean predicate as the failure.
+- Use a SQL Server-specific text fragment - rejected because SQLAlchemy
+  already provides a portable boolean expression.
+
+**Consequences:** Keep an MSSQL-dialect compilation regression test for active
+catalog predicates.
+
+**Supersedes:** None
+
+## 2026-12-21 - Add samples for state capitals and major cities
+
+**Context:** One sample restaurant per state made the catalog testable, but
+customers also need sample listings for state capitals and other well-known
+cities.
+
+**Decision:** Add a separate, repeat-safe SQL seed with synthetic restaurants
+and menu items for 114 selected Indian capital and major-city locations.
+Include Chandigarh once as the shared capital city of Punjab and Haryana; do
+not add other Union Territory sample locations.
+
+**Reason:** A separate seed can be applied to existing test databases where
+earlier seeds are already recorded. A curated city set provides useful search
+coverage without implying a complete directory of Indian businesses.
+
+**Alternatives rejected:**
+
+- Edit the already-applied seed 002 - rejected because it would not run on
+  databases that already recorded that seed.
+- Add real restaurant names or usable accounts - rejected in favor of clearly
+  synthetic, non-authenticating demo records.
+- Duplicate Chandigarh as though it were located in both Punjab and Haryana -
+  rejected because it is a Union Territory and shared capital; represent it
+  once using its actual city jurisdiction.
+
+**Consequences:** Add seed 003 and a verification script, apply them only to
+`FoodDelivery_Test`, and keep the original 28-state seed unchanged.
+
+**Supersedes:** None
+
+## 2026-12-21 - Open the catalog work as a stacked pull request
+
+**Context:** The catalog implementation is complete on
+`feature/restaurant-menu-browsing`, while its authentication prerequisite
+remains open in PR #1.
+
+**Decision:** Push the catalog branch and open a separate PR targeting
+`feature/authentication`, not `dev`, so the pull request contains only the
+catalog work while preserving its dependency on PR #1.
+
+**Reason:** Review can begin without waiting for PR #1 to merge, and the
+catalog changes remain isolated from the authentication PR.
+
+**Alternatives rejected:**
+
+- Add the catalog work to PR #1 - rejected to keep the authentication PR
+  focused.
+- Open the catalog PR directly against `dev` - rejected because `dev` does
+  not yet contain the authentication prerequisite.
+- Keep the completed feature entirely local - rejected after the user
+  requested a separate PR.
+
+**Consequences:** After PR #1 merges, rebase or retarget this PR onto `dev`
+before merging.
+
+**Supersedes:** The local-only timing in "Stack restaurant browsing on the
+open authentication PR"; the stacked branch and dependency remain.
+
 ## 2026-12-24 - Harden authentication and pending application review
 
 **Context:** Review feedback on PR #1 identified login and registration abuse,
@@ -347,7 +560,7 @@ JWT-cookie architecture.
 **Consequences:** Add migration 005 for persistent rate-limit rows and update
 the demo seed prerequisite to require migrations 001 through 005. Rate-limit
 rows use hashed endpoint/IP keys; operational cleanup of expired rows remains a
-follow-up. Existing non-review-auth UI decomposition feedback is deferred.
+follow-up. Further App.jsx and register decomposition is tracked in OPEN_ISSUES.
 
 **Supersedes:** The 2026-12-21 decision that newly created typed cities are
 active immediately.

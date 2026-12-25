@@ -45,8 +45,14 @@ describe('authentication screens', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
-    expect(await screen.findByRole('heading', { name: 'Welcome, Alex User' })).toBeVisible();
-    expect(screen.getByText(role)).toBeVisible();
+    if (role === 'CUSTOMER') {
+      expect(await screen.findByRole('heading', { name: 'Explore restaurants' })).toBeVisible();
+      expect(screen.queryByText('You are signed in')).not.toBeInTheDocument();
+      expect(screen.queryByText('CUSTOMER')).not.toBeInTheDocument();
+    } else {
+      expect(await screen.findByRole('heading', { name: 'Welcome, Alex User' })).toBeVisible();
+      expect(screen.getByText(role)).toBeVisible();
+    }
     const loginCall = globalThis.fetch.mock.calls.find(([url]) => url.endsWith('/login'));
     expect(loginCall[1].credentials).toBe('include');
     expect(JSON.parse(loginCall[1].body)).toEqual({
@@ -84,8 +90,8 @@ describe('authentication screens', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
 
-    expect(await screen.findByRole('heading', { name: 'Welcome, Alex Customer' })).toBeVisible();
-    expect(screen.getByText('CUSTOMER')).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Explore restaurants' })).toBeVisible();
+    expect(screen.queryByText('CUSTOMER')).not.toBeInTheDocument();
   });
 
   it('creates a customer account and reports server validation errors', async () => {
@@ -330,5 +336,322 @@ describe('authentication screens', () => {
     const logoutCall = globalThis.fetch.mock.calls.find(([url]) => url.endsWith('/logout'));
     expect(logoutCall[1].credentials).toBe('include');
     expect(logoutCall[1].headers.get('X-CSRF-TOKEN')).toBe('csrf-value');
+  });
+
+  it('lets a signed-in customer browse restaurants and view menu availability', async () => {
+    globalThis.fetch.mockImplementation(async (url) => {
+      if (url.endsWith('/me')) {
+        return jsonResponse({
+          user: {
+            id: 5,
+            fullName: 'Alex Customer',
+            email: 'alex@example.com',
+            role: 'CUSTOMER',
+          },
+        });
+      }
+      if (url.includes('/api/restaurants?')) {
+        return jsonResponse({
+          restaurants: [
+            {
+              id: 7,
+              name: 'Curry Corner',
+              address: '1 Curry Corner Road',
+              city: 'Bengaluru',
+              stateProvince: 'Karnataka',
+            },
+          ],
+          pagination: { limit: 20, offset: 0, hasMore: false },
+        });
+      }
+      if (url.endsWith('/api/restaurants/7/menu')) {
+        return jsonResponse({
+          restaurant: {
+            id: 7,
+            name: 'Curry Corner',
+            address: '1 Curry Corner Road',
+            city: 'Bengaluru',
+            stateProvince: 'Karnataka',
+          },
+          items: [
+            {
+              id: 10,
+              name: 'Paneer Bowl',
+              description: 'Fresh paneer with rice',
+              price: '240.00',
+              available: false,
+            },
+          ],
+        });
+      }
+      return jsonResponse({}, 404);
+    });
+
+    window.history.pushState({}, '', '/');
+    render(<App />);
+
+    expect(await screen.findByRole('heading', { name: 'Explore restaurants' })).toBeVisible();
+    expect(screen.queryByText('You are signed in')).not.toBeInTheDocument();
+    expect(screen.queryByText('CUSTOMER')).not.toBeInTheDocument();
+    expect(await screen.findByText('Curry Corner')).toBeVisible();
+    fireEvent.click(screen.getByRole('link', { name: 'View menu' }));
+
+    expect(await screen.findByRole('heading', { name: 'Menu' })).toBeVisible();
+    expect(await screen.findByText('Paneer Bowl')).toBeVisible();
+    expect(screen.getByText('Currently unavailable')).toBeVisible();
+    expect(screen.getByText('₹240.00')).toBeVisible();
+  });
+
+  it('filters restaurants by a typed city name', async () => {
+    globalThis.fetch.mockImplementation(async (url) => {
+      if (url.endsWith('/me')) {
+        return jsonResponse({
+          user: {
+            id: 5,
+            fullName: 'Alex Customer',
+            email: 'alex@example.com',
+            role: 'CUSTOMER',
+          },
+        });
+      }
+      if (url.includes('/api/restaurants?')) {
+        const restaurants = url.includes('city=Bengaluru')
+          ? [
+              {
+                id: 9,
+                name: 'Bengaluru Bistro',
+                address: '1 Bengaluru Bistro Road',
+                city: 'Bengaluru',
+                stateProvince: 'Karnataka',
+              },
+            ]
+          : [
+              {
+                id: 7,
+                name: 'Curry Corner',
+                address: '1 Curry Corner Road',
+                city: 'Bengaluru',
+                stateProvince: 'Karnataka',
+              },
+              {
+                id: 8,
+                name: 'Coastal Kitchen',
+                address: '1 Coastal Kitchen Road',
+                city: 'Mangaluru',
+                stateProvince: 'Karnataka',
+              },
+            ];
+        return jsonResponse({
+          restaurants,
+          pagination: { limit: 20, offset: 0, hasMore: false },
+        });
+      }
+      return jsonResponse({}, 404);
+    });
+
+    window.history.pushState({}, '', '/');
+    render(<App />);
+    expect(await screen.findByText('Coastal Kitchen')).toBeVisible();
+
+    fireEvent.change(screen.getByLabelText('Filter by city'), {
+      target: { value: 'Bengaluru' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+
+    expect(await screen.findByText('Bengaluru Bistro')).toBeVisible();
+    expect(screen.getByText('Restaurants in Bengaluru')).toBeVisible();
+    expect(screen.queryByText('Coastal Kitchen')).not.toBeInTheDocument();
+    expect(globalThis.fetch.mock.calls.some(([url]) => url.includes('city=Bengaluru'))).toBe(true);
+  });
+
+  it('loads the next restaurant page without replacing the current page', async () => {
+    globalThis.fetch.mockImplementation(async (url) => {
+      if (url.endsWith('/me')) {
+        return jsonResponse({
+          user: {
+            id: 5,
+            fullName: 'Alex Customer',
+            email: 'alex@example.com',
+            role: 'CUSTOMER',
+          },
+        });
+      }
+      if (url.includes('/api/restaurants?') && url.includes('offset=1')) {
+        return jsonResponse({
+          restaurants: [
+            {
+              id: 8,
+              name: 'Green Bowl',
+              address: '1 Green Bowl Road',
+              city: 'Bengaluru',
+              stateProvince: 'Karnataka',
+            },
+          ],
+          pagination: { limit: 20, offset: 1, hasMore: false },
+        });
+      }
+      if (url.includes('/api/restaurants?')) {
+        return jsonResponse({
+          restaurants: [
+            {
+              id: 7,
+              name: 'Curry Corner',
+              address: '1 Curry Corner Road',
+              city: 'Bengaluru',
+              stateProvince: 'Karnataka',
+            },
+          ],
+          pagination: { limit: 20, offset: 0, hasMore: true },
+        });
+      }
+      return jsonResponse({}, 404);
+    });
+
+    window.history.pushState({}, '', '/');
+    render(<App />);
+    expect(await screen.findByText('Curry Corner')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Load more restaurants' }));
+
+    expect(await screen.findByText('Green Bowl')).toBeVisible();
+    expect(screen.getByText('Curry Corner')).toBeVisible();
+    expect(
+      globalThis.fetch.mock.calls.some(
+        ([url]) => url.includes('/api/restaurants?') && url.includes('offset=1'),
+      ),
+    ).toBe(true);
+  });
+
+  it('reports a catalog error and retries the failed request', async () => {
+    let catalogRequests = 0;
+    globalThis.fetch.mockImplementation(async (url) => {
+      if (url.endsWith('/me')) {
+        return jsonResponse({
+          user: {
+            id: 5,
+            fullName: 'Alex Customer',
+            email: 'alex@example.com',
+            role: 'CUSTOMER',
+          },
+        });
+      }
+      if (url.includes('/api/restaurants?')) {
+        catalogRequests += 1;
+        if (catalogRequests === 1) {
+          return jsonResponse({ error: 'Catalog is temporarily unavailable.' }, 503);
+        }
+        return jsonResponse({
+          restaurants: [
+            {
+              id: 7,
+              name: 'Curry Corner',
+              address: '1 Curry Corner Road',
+              city: 'Bengaluru',
+              stateProvince: 'Karnataka',
+            },
+          ],
+          pagination: { limit: 20, offset: 0, hasMore: false },
+        });
+      }
+      return jsonResponse({}, 404);
+    });
+
+    window.history.pushState({}, '', '/');
+    render(<App />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Catalog is temporarily unavailable.',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+
+    expect(await screen.findByText('Curry Corner')).toBeVisible();
+    expect(catalogRequests).toBe(2);
+  });
+
+  it('retries a failed restaurant menu request', async () => {
+    let menuRequests = 0;
+    globalThis.fetch.mockImplementation(async (url) => {
+      if (url.endsWith('/me')) {
+        return jsonResponse({
+          user: {
+            id: 5,
+            fullName: 'Alex Customer',
+            email: 'alex@example.com',
+            role: 'CUSTOMER',
+          },
+        });
+      }
+      if (url.endsWith('/api/restaurants/7/menu')) {
+        menuRequests += 1;
+        if (menuRequests === 1) {
+          return jsonResponse({ error: 'Restaurant not found.' }, 404);
+        }
+        return jsonResponse({
+          restaurant: {
+            id: 7,
+            name: 'Curry Corner',
+            address: '1 Curry Corner Road',
+            city: 'Bengaluru',
+            stateProvince: 'Karnataka',
+          },
+          items: [],
+        });
+      }
+      return jsonResponse({}, 404);
+    });
+
+    window.history.pushState({}, '', '/restaurants/7');
+    render(<App />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Restaurant not found.');
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+
+    expect(await screen.findByRole('heading', { name: 'Curry Corner' })).toBeVisible();
+    expect(menuRequests).toBe(2);
+  });
+
+  it('shows an empty state when no restaurants are available', async () => {
+    globalThis.fetch.mockImplementation(async (url) => {
+      if (url.endsWith('/me')) {
+        return jsonResponse({
+          user: {
+            id: 5,
+            fullName: 'Alex Customer',
+            email: 'alex@example.com',
+            role: 'CUSTOMER',
+          },
+        });
+      }
+      if (url.includes('/api/restaurants?')) {
+        return jsonResponse({
+          restaurants: [],
+          pagination: { limit: 20, offset: 0, hasMore: false },
+        });
+      }
+      return jsonResponse({}, 404);
+    });
+
+    window.history.pushState({}, '', '/');
+    render(<App />);
+
+    expect(await screen.findByText('No restaurants are currently available.')).toBeVisible();
+  });
+
+  it('keeps restaurant menu routes away from non-customer dashboards', async () => {
+    globalThis.fetch.mockImplementation(async (url) => {
+      if (url.endsWith('/me')) {
+        return jsonResponse({
+          user: { id: 6, fullName: 'Riley Rider', email: 'riley@example.com', role: 'RIDER' },
+        });
+      }
+      return jsonResponse({}, 404);
+    });
+
+    window.history.pushState({}, '', '/restaurants/7');
+    render(<App />);
+
+    expect(await screen.findByRole('heading', { name: 'Welcome, Riley Rider' })).toBeVisible();
+    expect(globalThis.fetch.mock.calls.some(([url]) => url.includes('/api/restaurants/'))).toBe(
+      false,
+    );
   });
 });

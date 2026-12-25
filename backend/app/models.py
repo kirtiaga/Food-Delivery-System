@@ -73,6 +73,29 @@ class Restaurant(db.Model):
     is_active = db.Column("IsActive", db.Boolean, nullable=False, default=True)
 
 
+class MenuItem(db.Model):
+    __tablename__ = "MenuItems"
+    __table_args__ = {"schema": "dbo"}
+
+    id = db.Column(
+        "MenuItemId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        primary_key=True,
+        autoincrement=True,
+    )
+    restaurant_id = db.Column(
+        "RestaurantId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        db.ForeignKey("dbo.Restaurants.RestaurantId"),
+        nullable=False,
+    )
+    name = db.Column("Name", db.Unicode(150), nullable=False)
+    description = db.Column("Description", db.Unicode(500))
+    current_price = db.Column("CurrentPrice", db.Numeric(10, 2), nullable=False)
+    is_available = db.Column("IsAvailable", db.Boolean, nullable=False, default=True)
+    is_active = db.Column("IsActive", db.Boolean, nullable=False, default=True)
+
+
 class RestaurantUser(db.Model):
     __tablename__ = "RestaurantUsers"
     __table_args__ = {"schema": "dbo"}

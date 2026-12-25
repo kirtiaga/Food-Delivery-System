@@ -9,8 +9,8 @@ should be reviewed and managed using SQL Server Management Studio (SSMS).
 ## Current project status
 
 This repository contains the SQL Server schema and test data, a Flask API, and
-a React authentication application with administrator-approved rider and
-restaurant onboarding.
+a React application with authentication, administrator-approved rider and
+restaurant onboarding, and customer restaurant/menu browsing.
 
 ## Development tools
 
@@ -105,6 +105,20 @@ Authentication endpoints:
 - `POST /api/auth/applications/<userId>/decision` - approve or reject an
   application (ADMIN only)
 
+Customer restaurant discovery endpoints:
+
+- `GET /api/restaurants?limit=20&offset=0&city=Bengaluru` - list active
+  restaurants in active cities, with optional case-insensitive exact city
+  filtering and pagination (approved CUSTOMER only)
+- `GET /api/restaurants/<restaurantId>/menu` - list active menu items and their
+  availability for an active restaurant (approved CUSTOMER only)
+
+The customer home screen lists restaurants and links to each menu. Unavailable
+items remain visible with their availability status; inactive menu items and
+restaurants are not exposed. Browsing requires an approved customer session.
+Menu prices are returned as decimal strings to preserve SQL Server precision.
+Ordering and cart management are not part of this module.
+
 The browser sends the CSRF cookie value in `X-CSRF-TOKEN` for refresh and
 logout. Customer registration activates immediately. Rider and restaurant
 registration creates a pending application that requires administrator
@@ -159,6 +173,6 @@ already active Flask foundation work.
 
 ## Next setup
 
-- Implement restaurant browsing, menus, and the ordering workflows
+- Implement customer address management, cart, and order placement workflows
 - Implement Saver batching and the restaurant/rider operations
 - Add end-to-end coverage across the authenticated customer journeys
