@@ -723,3 +723,26 @@ application instances.
 
 **Supersedes:** The 2026-12-21 cookie-authentication decision's initial
 consequence that server-side revocation was not included.
+
+## 2026-12-25 - Purge expired authentication rate limits through a CLI command
+
+**Context:** Login and registration throttle rows persist in SQL Server after
+their rate-limit windows expire. The table has no endpoint field because the
+endpoint and remote address are represented by a SHA-256 key.
+
+**Decision:** Add an idempotent Flask CLI cleanup command that deletes rows
+whose window start is older than the longest configured login or registration
+window. Keep cleanup out of request handling and run it through an external
+scheduler.
+
+**Reason:** Using the longest configured window is safe for both endpoint types
+without exposing or storing client addresses. The external command follows the
+existing Saver trip cleanup pattern and avoids table scans on login/register.
+
+**Alternatives rejected:** Delete rows during authentication requests was
+rejected because it adds unrelated database work to user-facing requests.
+
+**Consequences:** The command needs periodic deployment scheduling. It uses no
+schema migration; the existing `WindowStartedAt` column is sufficient.
+
+**Supersedes:** None

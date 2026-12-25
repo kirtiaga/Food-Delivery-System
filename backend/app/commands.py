@@ -1,16 +1,30 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import click
+from flask import current_app
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from werkzeug.security import generate_password_hash
 
+from .auth import AUTH_RATE_LIMITS
 from .extensions import db
-from .models import RevokedJWT, User
+from .models import AuthRateLimit, RevokedJWT, User
 from .trip_matching import close_expired_saver_trips as close_expired_saver_trips_service
 from .validation import is_valid_email
 
 
 def register_commands(app):
+    @app.cli.command("purge-expired-auth-rate-limits")
+    def purge_expired_auth_rate_limits():
+        """Remove authentication throttle rows outside their configured window."""
+        limits = current_app.config.get("AUTH_RATE_LIMITS", AUTH_RATE_LIMITS)
+        max_window_seconds = max(window_seconds for _, window_seconds in limits.values())
+        cutoff = datetime.now(UTC).replace(tzinfo=None) - timedelta(seconds=max_window_seconds)
+        result = db.session.execute(
+            db.delete(AuthRateLimit).where(AuthRateLimit.window_started_at <= cutoff)
+        )
+        db.session.commit()
+        click.echo(f"Purged {result.rowcount or 0} expired authentication rate-limit row(s).")
+
     @app.cli.command("purge-expired-revoked-jwts")
     def purge_expired_revoked_jwts():
         """Remove JWT revocation records after their tokens expire."""

@@ -147,6 +147,16 @@ Expired Saver trip scheduler:
 - The command is safe to rerun; it only closes trips that are still open and
   whose persisted `ClosesAt` time has passed.
 
+Authentication rate-limit cleanup:
+
+- Run `.venv\Scripts\python.exe -m flask --app backend.app purge-expired-auth-rate-limits`
+  from the repository root to remove expired login and registration throttle
+  rows.
+- Schedule the command periodically on the deployment host. It retains rows
+  until the longest configured authentication window has elapsed; with the
+  default settings, that window is one hour.
+- The command is safe to rerun and does not run during authentication requests.
+
 The customer home screen lists restaurants and links to each menu. Customers
 can open My orders from the home page, track status and Saver batch timing, and
 cancel eligible orders. Unavailable
