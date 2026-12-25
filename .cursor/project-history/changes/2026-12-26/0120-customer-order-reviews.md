@@ -78,9 +78,9 @@ display.
 
 **Commit/push:**
 
-- Commit: pending
-- Push: pending
-- Pull request: pending; open against `feature/refresh-token-rotation` and
+- Commit: `c3807b6` (`feat(orders): add customer order reviews`)
+- Push: `origin/feature/customer-order-reviews` at `c3807b6`
+- Pull request: [#10](https://github.com/kirtiaga/Food-Delivery-System/pull/10), open against `feature/refresh-token-rotation`;
   wait for the user's approval before merging.
 
 **Follow-up:** Public restaurant rating aggregates remain outside the defined
