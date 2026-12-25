@@ -1,13 +1,15 @@
 from datetime import datetime
 from typing import Any
 
-from flask import Blueprint, jsonify
+from flask import Blueprint, jsonify, request
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 
 from .authorization import customer_required
 from .extensions import db
 from .models import (
     CustomerOrder,
+    CustomerReview,
     DeliveryTrip,
     OrderItem,
     OrderStatusHistory,
@@ -34,9 +36,12 @@ def _order_payload(
     payment: Payment | None,
     trip: DeliveryTrip | None,
     trip_order_count: int,
+    review: CustomerReview | None,
 ) -> dict[str, Any]:
     now = utc_now()
-    trip_is_open = trip is not None and trip.trip_status == "OPEN" and trip.closes_at > now
+    trip_is_open = (
+        trip is not None and trip.trip_status == "OPEN" and trip.closes_at > now
+    )
     cancellation_allowed = order.order_status == "PLACED" and (
         order.delivery_type == "EXPRESS" or trip_is_open
     )
@@ -61,6 +66,15 @@ def _order_payload(
         "paymentMethod": payment.payment_method if payment else None,
         "paymentStatus": payment.payment_status if payment else None,
         "cancellationAllowed": cancellation_allowed,
+        "review": (
+            {
+                "rating": review.rating,
+                "comment": review.comment,
+                "createdAt": _iso_utc(review.created_at),
+            }
+            if review is not None
+            else None
+        ),
         "items": [
             {
                 "name": item.item_name_snapshot,
@@ -94,7 +108,9 @@ def _order_payload(
     }
 
 
-def _customer_order_payloads(customer_id: int, order_id: int | None = None) -> list[dict[str, Any]]:
+def _customer_order_payloads(
+    customer_id: int, order_id: int | None = None
+) -> list[dict[str, Any]]:
     query = (
         db.select(CustomerOrder, Restaurant.name)
         .join(Restaurant, Restaurant.id == CustomerOrder.restaurant_id)
@@ -110,7 +126,9 @@ def _customer_order_payloads(customer_id: int, order_id: int | None = None) -> l
     order_ids = [order.id for order, _ in order_rows]
     item_rows = (
         db.session.execute(
-            db.select(OrderItem).where(OrderItem.order_id.in_(order_ids)).order_by(OrderItem.id)
+            db.select(OrderItem)
+            .where(OrderItem.order_id.in_(order_ids))
+            .order_by(OrderItem.id)
         )
         .scalars()
         .all()
@@ -134,12 +152,20 @@ def _customer_order_payloads(customer_id: int, order_id: int | None = None) -> l
         .join(DeliveryTrip, DeliveryTrip.id == TripOrder.trip_id)
         .where(TripOrder.order_id.in_(order_ids))
     ).all()
+    review_rows = (
+        db.session.execute(
+            db.select(CustomerReview).where(CustomerReview.order_id.in_(order_ids))
+        )
+        .scalars()
+        .all()
+    )
 
     items_by_order: dict[int, list[OrderItem]] = {}
     histories_by_order: dict[int, list[OrderStatusHistory]] = {}
     payments_by_order: dict[int, Payment] = {}
     trips_by_order: dict[int, DeliveryTrip] = {}
     trip_order_counts: dict[int, int] = {}
+    reviews_by_order: dict[int, CustomerReview] = {}
     trip_ids: set[int] = set()
     for item in item_rows:
         items_by_order.setdefault(item.order_id, []).append(item)
@@ -147,6 +173,8 @@ def _customer_order_payloads(customer_id: int, order_id: int | None = None) -> l
         histories_by_order.setdefault(entry.order_id, []).append(entry)
     for payment in payment_rows:
         payments_by_order[payment.order_id] = payment
+    for review in review_rows:
+        reviews_by_order[review.order_id] = review
     for membership, trip in trip_rows:
         trips_by_order[membership.order_id] = trip
         trip_ids.add(trip.id)
@@ -171,6 +199,7 @@ def _customer_order_payloads(customer_id: int, order_id: int | None = None) -> l
                 if order.id in trips_by_order
                 else 0
             ),
+            reviews_by_order.get(order.id),
         )
         for order, restaurant_name in order_rows
     ]
@@ -191,12 +220,80 @@ def get_customer_order(customer: User, order_id: int):
     return jsonify(order=orders[0])
 
 
+def _review_payload(review: CustomerReview) -> dict[str, Any]:
+    return {
+        "rating": review.rating,
+        "comment": review.comment,
+        "createdAt": _iso_utc(review.created_at),
+    }
+
+
+@customer_orders_blueprint.post("/<int:order_id>/review")
+@customer_required
+def create_customer_order_review(customer: User, order_id: int):
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return _error("A JSON object is required.", 400)
+
+    rating = payload.get("rating")
+    if type(rating) is not int or not 1 <= rating <= 5:
+        return _error("Rating must be a whole number from 1 to 5.", 400)
+
+    comment = payload.get("comment", "")
+    if comment is not None and not isinstance(comment, str):
+        return _error("Review comment must be text.", 400)
+    comment = comment.strip() if comment is not None else ""
+    try:
+        comment_length = len(comment.encode("utf-16-le")) // 2
+    except UnicodeEncodeError:
+        return _error("Review comment must contain valid Unicode text.", 400)
+    if comment_length > 1000:
+        return _error("Review comment must be 1000 characters or fewer.", 400)
+
+    order = db.session.execute(
+        db.select(CustomerOrder)
+        .where(
+            CustomerOrder.id == order_id, CustomerOrder.customer_user_id == customer.id
+        )
+        .with_for_update()
+        .with_hint(CustomerOrder, "WITH (UPDLOCK, HOLDLOCK)", dialect_name="mssql")
+    ).scalar_one_or_none()
+    if order is None:
+        return _error("Order not found.", 404)
+    if order.order_status != "DELIVERED":
+        return _error("Only delivered orders can be reviewed.", 409)
+
+    existing = db.session.execute(
+        db.select(CustomerReview).where(CustomerReview.order_id == order.id)
+    ).scalar_one_or_none()
+    if existing is not None:
+        return _error("This order has already been reviewed.", 409)
+
+    review = CustomerReview(
+        order_id=order.id,
+        customer_user_id=customer.id,
+        restaurant_id=order.restaurant_id,
+        rating=rating,
+        comment=comment or None,
+        created_at=utc_now(),
+    )
+    db.session.add(review)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return _error("This order has already been reviewed.", 409)
+    return jsonify(review=_review_payload(review)), 201
+
+
 @customer_orders_blueprint.post("/<int:order_id>/cancel")
 @customer_required
 def cancel_customer_order(customer: User, order_id: int):
     order = db.session.execute(
         db.select(CustomerOrder)
-        .where(CustomerOrder.id == order_id, CustomerOrder.customer_user_id == customer.id)
+        .where(
+            CustomerOrder.id == order_id, CustomerOrder.customer_user_id == customer.id
+        )
         .with_for_update()
         .with_hint(CustomerOrder, "WITH (UPDLOCK, HOLDLOCK)", dialect_name="mssql")
     ).scalar_one_or_none()
@@ -222,7 +319,9 @@ def cancel_customer_order(customer: User, order_id: int):
     if order.delivery_type == "SAVER" and (
         trip is None or trip.trip_status != "OPEN" or trip.closes_at <= now
     ):
-        return _error("Saver orders can only be cancelled while their trip is open.", 409)
+        return _error(
+            "Saver orders can only be cancelled while their trip is open.", 409
+        )
 
     payment = db.session.execute(
         db.select(Payment).where(Payment.order_id == order.id).with_for_update()

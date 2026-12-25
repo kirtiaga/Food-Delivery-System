@@ -160,6 +160,75 @@ describe('authentication screens', () => {
     expect(screen.queryByRole('button', { name: 'Cancel order' })).not.toBeInTheDocument();
   });
 
+  it('lets a customer retry and review a delivered order', async () => {
+    window.history.pushState({}, '', '/orders/7');
+    let review = null;
+    let reviewAttempts = 0;
+    globalThis.fetch.mockImplementation(async (url, options = {}) => {
+      if (url.endsWith('/api/auth/me')) {
+        return jsonResponse({
+          user: { id: 7, fullName: 'Alex Customer', email: 'alex@example.com', role: 'CUSTOMER' },
+        });
+      }
+      if (url.endsWith('/api/orders/7/review') && options.method === 'POST') {
+        reviewAttempts += 1;
+        if (reviewAttempts === 1) {
+          return jsonResponse({ error: 'Review could not be saved.' }, 503);
+        }
+        const submitted = JSON.parse(options.body);
+        review = {
+          rating: submitted.rating,
+          comment: submitted.comment,
+          createdAt: '2026-12-26T10:00:00Z',
+        };
+        return jsonResponse({ review });
+      }
+      if (url.endsWith('/api/orders/7')) {
+        return jsonResponse({
+          order: {
+            id: 7,
+            orderNumber: 'FD-ORDER-7',
+            status: 'DELIVERED',
+            restaurant: 'Curry Corner',
+            deliveryType: 'EXPRESS',
+            placedAt: '2026-12-24T10:00:00Z',
+            deliveryAddress: '12 Main Road',
+            deliveryCity: 'Jaipur',
+            grandTotal: '165.00',
+            paymentMethod: 'COD',
+            paymentStatus: 'PAID',
+            cancellationAllowed: false,
+            items: [],
+            history: [],
+            trip: null,
+            review,
+          },
+        });
+      }
+      return jsonResponse({}, 404);
+    });
+
+    render(<App />);
+
+    expect(await screen.findByRole('heading', { name: 'How was your order?' })).toBeVisible();
+    fireEvent.click(screen.getByRole('radio', { name: /5 stars/ }));
+    fireEvent.change(screen.getByLabelText('Comment (optional)'), {
+      target: { value: 'Tasty meal.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit review' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Review could not be saved.');
+    fireEvent.click(screen.getByRole('button', { name: 'Submit review' }));
+
+    expect(await screen.findByRole('region', { name: 'Your review' })).toBeVisible();
+    expect(screen.getByText('Tasty meal.')).toBeVisible();
+    expect(reviewAttempts).toBe(2);
+    const submitCall = globalThis.fetch.mock.calls.find(([url]) =>
+      url.endsWith('/api/orders/7/review'),
+    );
+    expect(JSON.parse(submitCall[1].body)).toEqual({ rating: 5, comment: 'Tasty meal.' });
+  });
+
   it('registers a customer account and opens the authenticated page', async () => {
     window.history.pushState({}, '', '/register');
     render(<App />);

@@ -788,6 +788,39 @@ cleared session cookies.
 refresh-token rotation was not selected. Rotation is now complementary to
 server-side logout revocation.
 
+## 2026-12-26 - Allow one customer review after delivery
+
+**Context:** The SQL Server schema already defines `CustomerReviews` with a
+unique order key, a composite foreign key to the order owner and restaurant,
+and a rating check from 1 through 5. The API and UI did not expose the table,
+and the ERD requires review eligibility to be enforced by the service layer.
+
+**Decision:** Allow the owning customer to submit one rating from 1 to 5 and
+an optional comment up to 1000 characters after the order status is
+`DELIVERED`. Show that review in the customer's order list and detail response,
+and in the delivered-order detail screen. Do not add review editing or public
+restaurant aggregates in this feature.
+
+**Reason:** The delivered status provides a persisted eligibility condition,
+the database already fixes the rating range and one-review-per-order rule, and
+the order detail is the existing customer feedback surface.
+
+**Alternatives rejected:**
+
+- Permit reviews before delivery - rejected because the customer has not yet
+  received the order
+- Allow multiple reviews or edits - rejected because the existing unique
+  order constraint defines one review per order
+- Add public restaurant rating aggregates - deferred because the current
+  catalog contract does not define ratings or aggregate semantics
+
+**Consequences:** No schema migration is needed. The API locks the owned order
+while checking delivery and creating the review; the database unique key
+protects against duplicate submissions. Public restaurant ratings remain
+outside this feature's API contract.
+
+**Supersedes:** None
+
 ## 2026-12-25 - Purge expired authentication rate limits through a CLI command
 
 **Context:** Login and registration throttle rows persist in SQL Server after

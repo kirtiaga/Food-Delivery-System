@@ -155,6 +155,13 @@ export function getCustomerOrder(orderId) {
   return request(`/api/orders/${encodeURIComponent(orderId)}`);
 }
 
+export function createCustomerOrderReview(orderId, review) {
+  return request(`/api/orders/${encodeURIComponent(orderId)}/review`, {
+    method: 'POST',
+    body: JSON.stringify(review),
+  });
+}
+
 export function cancelCustomerOrder(orderId) {
   return request(`/api/orders/${encodeURIComponent(orderId)}/cancel`, { method: 'POST' });
 }

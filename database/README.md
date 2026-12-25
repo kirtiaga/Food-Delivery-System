@@ -98,6 +98,11 @@ The domain tables are:
 - `Orders`, `OrderItems`, `Payments`, `OrderStatusHistory`, `CustomerReviews`
 - `DeliveryTrips`, `TripOrders`
 
+`CustomerReviews` stores one rating and optional comment per order. The schema
+enforces order/customer/restaurant ownership and the 1–5 rating range; the
+application permits review creation only after the customer's order is
+delivered.
+
 The migrations add primary/foreign keys, unique constraints, status and
 delivery-coordinate checks, indexes, computed totals, order-time address/item
 snapshots, and a trip-membership guard. `TripOrders` constraints ensure each

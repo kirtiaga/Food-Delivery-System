@@ -11,7 +11,7 @@ should be reviewed and managed using SQL Server Management Studio (SSMS).
 This repository contains the SQL Server schema and test data, a Flask API, and
 a React application with authentication, administrator-approved rider and
 restaurant onboarding, customer ordering, restaurant order and menu operations,
-and rider delivery workflows.
+customer reviews, and rider delivery workflows.
 
 ## Development tools
 
@@ -100,7 +100,8 @@ Authentication endpoints:
 - `POST /api/auth/login` - sign in an approved CUSTOMER, RESTAURANT, RIDER, or
   ADMIN account
 - `GET /api/auth/me` - restore the current access-token session
-- `POST /api/auth/refresh` - renew the access cookie using the refresh cookie
+- `POST /api/auth/refresh` - renew access and rotate the refresh cookie; the
+  previous refresh token cannot be reused
 - `POST /api/auth/logout` - clear the JWT cookies
 - `GET /api/auth/applications` - list pending applications (ADMIN only)
 - `POST /api/auth/applications/<userId>/decision` - approve or reject an
@@ -119,6 +120,8 @@ Customer order tracking endpoints:
 - `GET /api/orders` - list the signed-in customer's orders
 - `GET /api/orders/<orderId>` - view status history, items, payment, and trip
   details for an owned order
+- `POST /api/orders/<orderId>/review` - leave a one-time 1–5 rating and optional
+  comment after an owned order is delivered
 - `POST /api/orders/<orderId>/cancel` - cancel an eligible placed order;
   Saver cancellation is allowed only while its trip remains open
 
