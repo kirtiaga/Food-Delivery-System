@@ -626,8 +626,7 @@ records, and admin pagination gaps.
 so throttling is shared by all application workers. Keep newly typed cities
 inactive until an associated restaurant application is approved. Allow rejected
 rider and restaurant applicants to submit a new application using the same
-account. Refresh once and retry protected API requests after an access-token
-401. Permit logout with valid double-submit CSRF when the access token is
+account. Refresh once and retry protected API requests after an access-token 401. Permit logout with valid double-submit CSRF when the access token is
 expired, while requiring an access or refresh session cookie. Serialize admin
 decisions on the applicant row and only decide pending applications. Page admin
 applications in batches of 50.
@@ -670,3 +669,32 @@ each part of ordering a focused module without colliding with the auth schema.
 
 **Consequences:** Apply migrations 001 through 006 in order. The customer-cart
 migration and database verification script are both named 006.
+
+## 2026-12-25 - Run expired Saver trip closure through an external scheduler
+
+**Context:** `close_expired_saver_trips` already closes expired open Saver trips
+when ordering or rider availability requests run. There is no deployment or
+scheduler configuration in the repository, and idle trips still need to close
+every 30 seconds in production.
+
+**Decision:** Expose the existing cleanup as a Flask CLI command and have the
+deployment's external scheduler invoke it every 30 seconds. Keep the command
+safe to rerun and let the existing SQL Server locking protect concurrent runs.
+
+**Reason:** Running the job outside Flask web workers avoids duplicate
+in-process schedulers during development reloads or multi-worker production.
+The repository does not identify a production host, so scheduler-specific
+configuration cannot yet be committed.
+
+**Alternatives rejected:**
+
+- APScheduler inside Flask - rejected because each app worker or reload could
+  start another scheduler and the approach adds a dependency.
+- Request-triggered cleanup only - rejected because idle expired trips can
+  stay open indefinitely.
+
+**Consequences:** Add a CLI command and document the external 30-second
+invocation. Production deployment still needs a host-specific scheduler
+configuration after the host is selected.
+
+**Supersedes:** None

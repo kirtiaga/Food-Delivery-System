@@ -1,9 +1,10 @@
 import click
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from werkzeug.security import generate_password_hash
 
 from .extensions import db
 from .models import User
+from .trip_matching import close_expired_saver_trips as close_expired_saver_trips_service
 from .validation import is_valid_email
 
 
@@ -46,3 +47,15 @@ def register_commands(app):
             ) from error
 
         click.echo(f"Administrator {email} was provisioned.")
+
+    @app.cli.command("close-expired-saver-trips")
+    def close_expired_saver_trips_command():
+        """Close expired open Saver trips; invoke from an external scheduler."""
+        try:
+            closed_count = close_expired_saver_trips_service()
+            db.session.commit()
+        except SQLAlchemyError as error:
+            db.session.rollback()
+            raise click.ClickException("Expired Saver trips could not be closed.") from error
+
+        click.echo(f"Closed {closed_count} expired Saver trip(s).")
