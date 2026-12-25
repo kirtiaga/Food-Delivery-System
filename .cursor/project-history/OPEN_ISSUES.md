@@ -17,16 +17,6 @@ temporary limitations.
 - Workaround: Order placement and rider availability requests still close
   expired trips when they run.
 
-## Split admin application pages
-
-- Status: open
-- Added: 2026-12-24
-- Affected area: React administrator application queue
-- Reason: Admin application pages remain in the large `App.jsx` module.
-- Needed next step: Agree on page/module boundaries and extract the application
-  queue into a focused module.
-- Workaround: The paginated queue remains usable in `App.jsx`.
-
 ## Schedule expired JWT revocation cleanup
 
 - Status: open
