@@ -59,8 +59,8 @@ check were run. No broad test suite was run.
 
 - Commit: `0d80e64` (`fix(database): reconcile SQL ordering test schema`)
 - Push: pushed to `origin/feature/sqlserver-ordering-verification`
-- Pull request: not created because this environment has no GitHub PR tool or
-  GitHub CLI. The pushed branch is ready for a PR; do not merge before the
-  user's approval.
+- Pull request: [#7](https://github.com/kirtiaga/Food-Delivery-System/pull/7),
+  open against `feature/admin-application-pages` and awaiting review. Do not
+  merge before the user's approval.
 
 **Follow-up:** None for customer ordering verification.
