@@ -66,6 +66,18 @@ temporary limitations.
   detail and history responses include the saved review.
 - Validation: Ordering API tests and frontend review-flow tests passed.
 
+## Expose restaurant rating summaries in discovery
+
+- Status: complete
+- Added: 2026-12-26
+- Completed: 2026-12-26
+- Affected area: Customer catalog API and restaurant discovery cards
+- Resolution: Restaurant list results include current average rating and
+  review count. Discovery cards show a one-decimal rating or "No reviews yet".
+  Review comments remain private.
+- Validation: Catalog API and frontend tests passed; SQL-backed read-only
+  catalog request passed against `FoodDelivery_Test`.
+
 ## Implement customer addresses, cart, and order placement
 
 - Status: complete

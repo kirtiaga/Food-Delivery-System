@@ -195,7 +195,10 @@ Restaurant browsing and menu reads require an approved, active CUSTOMER
 session. The restaurant list includes active restaurants in active cities,
 supports pagination and an optional case-insensitive exact city filter, and
 returns active menu items with availability; unavailable items remain visible
-to customers.
+to customers. Restaurant list results include a two-decimal average review
+rating and review count. Restaurants without reviews have a null average and
+zero count. Discovery cards show the average to one decimal place or "No
+reviews yet". Review comments are not included in the public catalog.
 
 Customers can list and view only their own orders. Order detail includes the
 persisted status timeline, order item snapshots, COD payment status, and Saver

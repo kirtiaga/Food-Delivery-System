@@ -111,7 +111,9 @@ Customer restaurant discovery endpoints:
 
 - `GET /api/restaurants?limit=20&offset=0&city=Bengaluru` - list active
   restaurants in active cities, with optional case-insensitive exact city
-  filtering and pagination (approved CUSTOMER only)
+  filtering and pagination (approved CUSTOMER only); includes the average
+  review rating and review count, with a null average and zero count for
+  restaurants without reviews
 - `GET /api/restaurants/<restaurantId>/menu` - list active menu items and their
   availability for an active restaurant (approved CUSTOMER only)
 

@@ -143,6 +143,16 @@ export function RestaurantCatalog({ selectedCity = '' }) {
                   {restaurant.city}, {restaurant.stateProvince}
                 </p>
                 <h3>{restaurant.name}</h3>
+                {restaurant.reviewCount > 0 ? (
+                  <p className="restaurant-rating">
+                    <span aria-hidden="true">★</span>{' '}
+                    <strong>{Number(restaurant.averageRating).toFixed(1)}</strong>
+                    {' · '}
+                    {restaurant.reviewCount} {restaurant.reviewCount === 1 ? 'review' : 'reviews'}
+                  </p>
+                ) : (
+                  <p className="restaurant-rating restaurant-rating-empty">No reviews yet</p>
+                )}
                 <p className="restaurant-address">{restaurant.address}</p>
                 <Link className="menu-link" to={`/restaurants/${restaurant.id}`}>
                   View menu
