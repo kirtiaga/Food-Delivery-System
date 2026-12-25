@@ -65,6 +65,7 @@ JWTs remain usable until expiry.
 - Commit: `37e9abf` - `feat(auth): revoke logged-out JWT sessions`
 - Push: `origin/feature/jwt-session-revocation`
 - Pull request: [#6 - Revoke JWT sessions on logout](https://github.com/kirtiaga/Food-Delivery-System/pull/6)
+- Merged into `dev` with merge commit `1b64e31`.
 
 **Follow-up:** Apply migration 007 and schedule the revocation cleanup command
 in each deployed environment.
