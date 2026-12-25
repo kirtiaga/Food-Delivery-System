@@ -17,6 +17,7 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from .city_services import get_or_create_city
 from .extensions import db
 from .models import AuthRateLimit, City, Restaurant, RestaurantUser, RiderProfile, User
 from .validation import is_valid_email
@@ -189,7 +190,6 @@ def register():
         return jsonify(error="Choose a supported rider vehicle type."), 400
 
     city = None
-    city_is_new = False
     restaurant_name = payload.get("restaurantName")
     address_text = payload.get("addressText")
     city_name = payload.get("city")
@@ -207,21 +207,6 @@ def register():
         state_province = _text_field(payload, "stateProvince", STATE_PROVINCE_MAX_LENGTH)
         if state_province is None:
             return jsonify(error="State or province must be between 1 and 100 characters."), 400
-        city = db.session.execute(
-            db.select(City).where(
-                func.lower(City.name) == city_name.lower(),
-                func.lower(City.state_province) == state_province.lower(),
-                City.country_code == "IN",
-            )
-        ).scalar_one_or_none()
-        if city is None:
-            city = City(
-                name=city_name,
-                state_province=state_province,
-                country_code="IN",
-                is_active=False,
-            )
-            city_is_new = True
 
     normalized_email = email.strip().lower()
     existing_user = db.session.execute(
@@ -260,8 +245,13 @@ def register():
         user.is_active = False
         user.approval_status = "PENDING"
     try:
-        if city_is_new:
-            db.session.add(city)
+        if role == "RESTAURANT":
+            city = get_or_create_city(
+                city_name,
+                state_province,
+                new_city_is_active=False,
+                allow_inactive=True,
+            )
         if not reapplication:
             db.session.add(user)
         db.session.flush()

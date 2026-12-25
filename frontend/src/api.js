@@ -101,6 +101,52 @@ export function getRestaurantMenu(restaurantId) {
   return request(`/api/restaurants/${encodeURIComponent(restaurantId)}/menu`);
 }
 
+export function getCustomerCart() {
+  return request('/api/customer/cart');
+}
+
+export function addCartItem(restaurantId, menuItemId, quantity = 1) {
+  return request('/api/customer/cart/items', {
+    method: 'POST',
+    body: JSON.stringify({ restaurantId, menuItemId, quantity }),
+  });
+}
+
+export function updateCartItem(menuItemId, quantity) {
+  return request(`/api/customer/cart/items/${encodeURIComponent(menuItemId)}`, {
+    method: 'PUT',
+    body: JSON.stringify({ quantity }),
+  });
+}
+
+export function removeCartItem(menuItemId) {
+  return request(`/api/customer/cart/items/${encodeURIComponent(menuItemId)}`, {
+    method: 'DELETE',
+  });
+}
+
+export function clearCustomerCart() {
+  return request('/api/customer/cart', { method: 'DELETE' });
+}
+
+export function getCustomerAddresses() {
+  return request('/api/customer/addresses');
+}
+
+export function createCustomerAddress(address) {
+  return request('/api/customer/addresses', {
+    method: 'POST',
+    body: JSON.stringify(address),
+  });
+}
+
+export function placeCustomerOrder(addressId, deliveryType) {
+  return request('/api/orders', {
+    method: 'POST',
+    body: JSON.stringify({ addressId, deliveryType, paymentMethod: 'COD' }),
+  });
+}
+
 export async function getCurrentUser() {
   try {
     const response = await request('/api/auth/me');

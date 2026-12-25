@@ -8,8 +8,8 @@ SET NUMERIC_ROUNDABORT OFF;
 SET NOCOUNT ON;
 SET XACT_ABORT OFF;
 
-IF (SELECT COUNT(*) FROM dbo.SchemaMigrations WHERE MigrationVersion IN (1, 2, 3, 4, 5)) <> 5
-    THROW 51200, N'Expected all four schema migrations to be applied.', 1;
+IF (SELECT COUNT(*) FROM dbo.SchemaMigrations WHERE MigrationVersion IN (1, 2, 3, 4, 5, 6)) <> 6
+    THROW 51200, N'Expected all six schema migrations to be applied.', 1;
 
 IF COL_LENGTH(N'dbo.Restaurants', N'Latitude') IS NOT NULL
    OR COL_LENGTH(N'dbo.Restaurants', N'Longitude') IS NOT NULL

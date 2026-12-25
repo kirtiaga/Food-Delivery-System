@@ -34,16 +34,16 @@ temporary limitations.
 
 ## Implement customer addresses, cart, and order placement
 
-- Status: open
+- Status: in progress
 - Added: 2026-12-21
 - Affected area: Customer ordering, Flask API, SQL Server persistence, React
   checkout
-- Reason: Customers can now discover active restaurants and view their menus,
-  but they cannot save delivery addresses, create a cart, or place orders.
-- Needed next step: Implement customer-owned address management, server-side
-  menu and address validation, authoritative totals, Express/Saver selection,
-  and persisted order/payment creation.
-- Workaround: None; ordering is not available yet.
+- Reason: The feature and migration are implemented and PR #3 is open, but
+  SQL-backed order placement has not been exercised end to end.
+- Needed next step: Verify address, cart, and order placement against the
+  configured `FoodDelivery_Test` SQL Server database.
+- Workaround: Backend behavior tests use SQLite and migration/schema checks
+  pass against `FoodDelivery_Test`.
 
 ## Clean expired authentication rate-limit rows and split admin pages
 

@@ -1,12 +1,19 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 
-import { getRestaurantMenu, getRestaurants } from '../api.js';
+import {
+  addCartItem,
+  getCustomerCart,
+  getRestaurantMenu,
+  getRestaurants,
+  removeCartItem,
+  updateCartItem,
+} from '../api.js';
 
-export function RestaurantCatalog() {
+export function RestaurantCatalog({ selectedCity = '' }) {
   const [restaurants, setRestaurants] = useState([]);
-  const [cityFilter, setCityFilter] = useState('');
-  const [appliedCity, setAppliedCity] = useState('');
+  const [cityFilter, setCityFilter] = useState(selectedCity);
+  const [appliedCity, setAppliedCity] = useState(selectedCity);
   const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -61,8 +68,8 @@ export function RestaurantCatalog() {
   );
 
   useEffect(() => {
-    Promise.resolve().then(() => requestRestaurants());
-  }, [requestRestaurants]);
+    Promise.resolve().then(() => requestRestaurants(0, selectedCity));
+  }, [requestRestaurants, selectedCity]);
 
   return (
     <section aria-labelledby="restaurant-catalog-heading" className="catalog-section">
@@ -159,11 +166,13 @@ export function RestaurantCatalog() {
   );
 }
 
-export function RestaurantMenuPage({ user, sessionLoading }) {
+export function RestaurantMenuPage({ user, sessionLoading, selectedCity = '', chooseCity }) {
   const { restaurantId } = useParams();
   const [menu, setMenu] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [cart, setCart] = useState(null);
+  const [cartError, setCartError] = useState('');
 
   useEffect(() => {
     if (!user || user.role !== 'CUSTOMER') {
@@ -171,10 +180,11 @@ export function RestaurantMenuPage({ user, sessionLoading }) {
     }
 
     let active = true;
-    getRestaurantMenu(restaurantId)
-      .then((response) => {
+    Promise.all([getRestaurantMenu(restaurantId), getCustomerCart()])
+      .then(([response, cartResponse]) => {
         if (active) {
           setMenu(response);
+          setCart(cartResponse.cart);
           setError('');
         }
       })
@@ -198,7 +208,12 @@ export function RestaurantMenuPage({ user, sessionLoading }) {
     setLoading(true);
     setError('');
     try {
-      setMenu(await getRestaurantMenu(restaurantId));
+      const [response, cartResponse] = await Promise.all([
+        getRestaurantMenu(restaurantId),
+        getCustomerCart(),
+      ]);
+      setMenu(response);
+      setCart(cartResponse.cart);
     } catch (loadError) {
       setError(loadError.message);
     } finally {
@@ -229,9 +244,17 @@ export function RestaurantMenuPage({ user, sessionLoading }) {
           </span>
           <span>Food Delivery</span>
         </Link>
-        <Link className="secondary-button button-link" to="/">
-          All restaurants
-        </Link>
+        <div className="header-actions">
+          <button className="secondary-button" onClick={() => chooseCity?.('')} type="button">
+            City: {selectedCity || 'Any'} · Change
+          </button>
+          <Link className="secondary-button button-link" to="/checkout">
+            Cart and checkout
+          </Link>
+          <Link className="secondary-button button-link" to="/">
+            All restaurants
+          </Link>
+        </div>
       </header>
       <section aria-labelledby="restaurant-menu-heading" className="menu-panel">
         {loading ? (
@@ -275,6 +298,15 @@ export function RestaurantMenuPage({ user, sessionLoading }) {
                       <span className={item.available ? 'availability available' : 'availability'}>
                         {item.available ? 'Available' : 'Currently unavailable'}
                       </span>
+                      {item.available && (
+                        <AddToCartButton
+                          restaurantId={menu.restaurant.id}
+                          item={item}
+                          cart={cart}
+                          setCart={setCart}
+                          onError={setCartError}
+                        />
+                      )}
                     </div>
                   </article>
                 ))}
@@ -283,6 +315,70 @@ export function RestaurantMenuPage({ user, sessionLoading }) {
           </>
         )}
       </section>
+      {cartError && (
+        <p className="form-error" role="alert">
+          {cartError}
+        </p>
+      )}
     </main>
+  );
+}
+
+function AddToCartButton({ restaurantId, item, cart, setCart, onError }) {
+  const busyRef = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const quantity =
+    cart?.restaurant.id === restaurantId
+      ? cart.items.find((entry) => entry.menuItemId === item.id)?.quantity || 0
+      : 0;
+  async function changeQuantity(nextQuantity) {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    onError('');
+    try {
+      const response =
+        nextQuantity === 0
+          ? await removeCartItem(item.id)
+          : quantity === 0
+            ? await addCartItem(restaurantId, item.id)
+            : await updateCartItem(item.id, nextQuantity);
+      setCart(response.cart);
+    } catch (error) {
+      onError(error.message);
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  }
+  return quantity === 0 ? (
+    <button
+      className="secondary-button"
+      disabled={busy}
+      onClick={() => changeQuantity(1)}
+      type="button"
+    >
+      {busy ? 'Adding...' : 'Add to cart'}
+    </button>
+  ) : (
+    <div className="quantity-control" aria-label={`Menu item quantity ${quantity}`}>
+      <button
+        aria-label="Decrease item quantity"
+        disabled={busy}
+        onClick={() => changeQuantity(quantity - 1)}
+        type="button"
+      >
+        −
+      </button>
+      <span aria-live="polite">{quantity}</span>
+      <button
+        aria-label="Increase item quantity"
+        disabled={busy || quantity >= (cart?.configuration?.maxItemQuantity ?? 99)}
+        onClick={() => changeQuantity(quantity + 1)}
+        type="button"
+      >
+        +
+      </button>
+    </div>
   );
 }
