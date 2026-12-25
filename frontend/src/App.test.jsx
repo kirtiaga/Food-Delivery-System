@@ -533,6 +533,8 @@ describe('authentication screens', () => {
               address: '1 Curry Corner Road',
               city: 'Bengaluru',
               stateProvince: 'Karnataka',
+              averageRating: '4.50',
+              reviewCount: 2,
             },
           ],
           pagination: { limit: 20, offset: 0, hasMore: false },
@@ -569,6 +571,9 @@ describe('authentication screens', () => {
     expect(screen.queryByText('You are signed in')).not.toBeInTheDocument();
     expect(screen.queryByText('CUSTOMER')).not.toBeInTheDocument();
     expect(await screen.findByText('Curry Corner')).toBeVisible();
+    expect(
+      screen.getByText((_, element) => element?.className === 'restaurant-rating'),
+    ).toHaveTextContent('4.5 · 2 reviews');
     fireEvent.click(screen.getByRole('link', { name: 'View menu' }));
 
     expect(await screen.findByRole('heading', { name: 'Menu' })).toBeVisible();
@@ -620,6 +625,7 @@ describe('authentication screens', () => {
     window.history.pushState({}, '', '/');
     render(<App />);
     expect(await screen.findByText('Bengaluru Bistro')).toBeVisible();
+    expect(screen.getByText('No reviews yet')).toBeVisible();
 
     fireEvent.change(screen.getByLabelText('Filter by city'), {
       target: { value: 'Mangaluru' },

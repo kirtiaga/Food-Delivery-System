@@ -821,6 +821,41 @@ outside this feature's API contract.
 
 **Supersedes:** None
 
+## 2026-12-26 - Publish restaurant rating aggregates in discovery
+
+**Context:** Customers can submit one review after an order is delivered. The
+restaurant discovery response did not expose any summary of those reviews.
+The review comments are customer-provided text and are not needed to compare
+restaurants.
+
+**Decision:** Include each restaurant's average rating and review count in the
+customer restaurant-list API and show both in discovery cards. Return a
+two-decimal average as a string and `null` when there are no reviews. Display
+the average to one decimal place. Keep review comments private. Calculate the
+summary from existing review rows in one grouped query; do not store duplicate
+aggregate columns.
+
+**Reason:** Showing the count helps customers interpret averages, the existing
+review table is the source of truth, and a grouped query keeps values current
+without additional writes or migrations.
+
+**Alternatives rejected:**
+
+- Publish comments in the restaurant catalog - rejected because public text
+  reviews expand privacy and moderation requirements beyond this feature.
+- Show an average without a review count - rejected because a small sample
+  would be difficult to interpret.
+- Persist aggregate columns - rejected because they create a synchronization
+  risk for each new review.
+
+**Consequences:** The restaurant-list API gains `averageRating` and
+`reviewCount`. Restaurants without reviews show "No reviews yet". The catalog
+query aggregates only reviews, not review comments. No schema migration is
+needed.
+
+**Supersedes:** None; implements the public-rating follow-up deferred by
+"Allow one customer review after delivery".
+
 ## 2026-12-25 - Purge expired authentication rate limits through a CLI command
 
 **Context:** Login and registration throttle rows persist in SQL Server after

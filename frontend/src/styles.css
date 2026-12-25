@@ -579,6 +579,20 @@ h2 {
   line-height: 1.5;
 }
 
+.restaurant-rating {
+  margin: 0 0 8px;
+  color: #66500c;
+  font-size: 14px;
+}
+
+.restaurant-rating > span {
+  color: #a56b00;
+}
+
+.restaurant-rating-empty {
+  color: #6b7976;
+}
+
 .menu-link {
   margin-top: auto;
   padding-top: 12px;

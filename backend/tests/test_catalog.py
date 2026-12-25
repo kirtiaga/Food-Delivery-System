@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from decimal import Decimal
 
 import pytest
@@ -7,7 +8,14 @@ from sqlalchemy.dialects import mssql
 from werkzeug.security import generate_password_hash
 
 from backend.app.extensions import db
-from backend.app.models import City, MenuItem, Restaurant, User
+from backend.app.models import (
+    City,
+    CustomerOrder,
+    CustomerReview,
+    MenuItem,
+    Restaurant,
+    User,
+)
 
 
 def _create_user(app, *, role="CUSTOMER", approval_status="APPROVED", is_active=True):
@@ -28,7 +36,10 @@ def _create_user(app, *, role="CUSTOMER", approval_status="APPROVED", is_active=
 def _login(client, *, role="CUSTOMER"):
     response = client.post(
         "/api/auth/login",
-        json={"email": f"{role.lower()}-approved@example.com", "password": "correct-horse-7"},
+        json={
+            "email": f"{role.lower()}-approved@example.com",
+            "password": "correct-horse-7",
+        },
     )
     assert response.status_code == 200
 
@@ -52,6 +63,37 @@ def _create_restaurant(app, name, *, city_active=True, restaurant_active=True):
         db.session.add(restaurant)
         db.session.commit()
         return restaurant.id
+
+
+def _add_restaurant_review(app, customer_id, restaurant_id, rating, suffix):
+    with app.app_context():
+        order = CustomerOrder(
+            order_number=f"RATING-TEST-{suffix}",
+            customer_user_id=customer_id,
+            restaurant_id=restaurant_id,
+            delivery_type="EXPRESS",
+            order_status="DELIVERED",
+            subtotal_amount=Decimal("100.00"),
+            delivery_fee=Decimal("40.00"),
+            tax_amount=Decimal("0.00"),
+            discount_amount=Decimal("0.00"),
+            delivery_address_snapshot="1 Test Road",
+            delivery_city_snapshot="Test City",
+            delivery_latitude=Decimal("12.000000"),
+            delivery_longitude=Decimal("77.000000"),
+            placed_at=datetime.now(UTC).replace(tzinfo=None),
+        )
+        db.session.add(order)
+        db.session.flush()
+        db.session.add(
+            CustomerReview(
+                order_id=order.id,
+                customer_user_id=customer_id,
+                restaurant_id=restaurant_id,
+                rating=rating,
+            )
+        )
+        db.session.commit()
 
 
 def test_customer_can_page_through_active_restaurants(client, app):
@@ -80,8 +122,36 @@ def test_customer_can_page_through_active_restaurants(client, app):
         query_string={"city": "curry corner city", "limit": 1},
     )
 
-    assert [restaurant["name"] for restaurant in city_page.json["restaurants"]] == ["Curry Corner"]
+    assert [restaurant["name"] for restaurant in city_page.json["restaurants"]] == [
+        "Curry Corner"
+    ]
     assert city_page.json["pagination"]["hasMore"] is False
+
+
+def test_restaurant_list_includes_current_rating_averages_and_review_counts(
+    client, app
+):
+    customer_id = _create_user(app)
+    _login(client)
+    curry_corner_id = _create_restaurant(app, "Curry Corner")
+    green_bowl_id = _create_restaurant(app, "Green Bowl")
+    new_cafe_id = _create_restaurant(app, "New Cafe")
+    _add_restaurant_review(app, customer_id, curry_corner_id, 5, "curry-1")
+    _add_restaurant_review(app, customer_id, curry_corner_id, 4, "curry-2")
+    _add_restaurant_review(app, customer_id, green_bowl_id, 3, "green-1")
+
+    response = client.get("/api/restaurants")
+
+    assert response.status_code == 200
+    summaries = {
+        restaurant["id"]: restaurant for restaurant in response.json["restaurants"]
+    }
+    assert summaries[curry_corner_id]["averageRating"] == "4.50"
+    assert summaries[curry_corner_id]["reviewCount"] == 2
+    assert summaries[green_bowl_id]["averageRating"] == "3.00"
+    assert summaries[green_bowl_id]["reviewCount"] == 1
+    assert summaries[new_cafe_id]["averageRating"] is None
+    assert summaries[new_cafe_id]["reviewCount"] == 0
 
 
 def test_catalog_active_filters_compile_for_sql_server_bit_columns():
@@ -208,8 +278,13 @@ def test_menu_is_not_exposed_for_missing_or_inactive_restaurants(client, app):
     )
 
     assert client.get("/api/restaurants/999/menu").status_code == 404
-    assert client.get(f"/api/restaurants/{inactive_restaurant_id}/menu").status_code == 404
-    assert client.get(f"/api/restaurants/{inactive_city_restaurant_id}/menu").status_code == 404
+    assert (
+        client.get(f"/api/restaurants/{inactive_restaurant_id}/menu").status_code == 404
+    )
+    assert (
+        client.get(f"/api/restaurants/{inactive_city_restaurant_id}/menu").status_code
+        == 404
+    )
 
 
 def test_menu_requires_customer_authentication(client, app):
