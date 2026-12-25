@@ -57,9 +57,10 @@ check were run. No broad test suite was run.
 
 **Commit/push:**
 
-- Commit: not performed
-- Push: not performed
-- Pull request: not created; wait for the user's review workflow and approval
-  before merging any PR.
+- Commit: `0d80e64` (`fix(database): reconcile SQL ordering test schema`)
+- Push: pushed to `origin/feature/sqlserver-ordering-verification`
+- Pull request: not created because this environment has no GitHub PR tool or
+  GitHub CLI. The pushed branch is ready for a PR; do not merge before the
+  user's approval.
 
 **Follow-up:** None for customer ordering verification.
