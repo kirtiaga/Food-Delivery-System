@@ -75,3 +75,4 @@ Each dated entry is stored as a separate file under `changes/YYYY-MM-DD/`.
 - [12:58 +05:30 - Merge reviewed feature PRs into dev](changes/2026-12-25/1258-merge-prs-1-4-into-dev.md)
 - [13:17 +05:30 - Publish rider operations and order tracking](changes/2026-12-25/1317-publish-rider-and-order-tracking.md)
 - [15:01 +05:30 - Schedule expired Saver trip closure](changes/2026-12-25/1501-schedule-expired-saver-trip-closure.md)
+- [15:41 +05:30 - Add JWT session revocation](changes/2026-12-25/1541-jwt-session-revocation.md)

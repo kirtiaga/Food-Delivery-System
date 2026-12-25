@@ -17,20 +17,6 @@ temporary limitations.
 - Workaround: Order placement and rider availability requests still close
   expired trips when they run.
 
-## Add server-side JWT session revocation
-
-- Status: open
-- Added: 2026-12-21
-- Affected area: Flask authentication, logout, and refresh-token security
-- Reason: Logout clears the browser cookies but does not revoke a copied JWT.
-  An access token can remain usable for up to 15 minutes and a refresh token
-  for up to 7 days if either is stolen.
-- Needed next step: Select and implement persistent token revocation or refresh
-  token rotation using a reviewed SQL Server migration; cover logout and token
-  replay behavior in tests.
-- Workaround: Browser logout removes the local cookies; rotate `JWT_SECRET_KEY`
-  to invalidate all outstanding tokens during an emergency.
-
 ## Clean expired authentication rate-limit rows and split admin pages
 
 - Status: open
@@ -42,6 +28,18 @@ temporary limitations.
   application pages into focused modules.
 - Workaround: Rate-limit keys are hashed and the admin queue is paged; neither
   removes the need for scheduled cleanup or page decomposition.
+
+## Schedule expired JWT revocation cleanup
+
+- Status: open
+- Added: 2026-12-25
+- Affected area: SQL Server authentication operations
+- Reason: Revoked JWT rows remain useful until each token expires, then need
+  periodic cleanup to keep the blocklist table bounded.
+- Needed next step: Schedule
+  `flask --app backend.app purge-expired-revoked-jwts` on the deployment host.
+- Workaround: Expired rows do not authorize tokens, but remain stored until
+  the cleanup command runs.
 
 ## Implement customer addresses, cart, and order placement
 

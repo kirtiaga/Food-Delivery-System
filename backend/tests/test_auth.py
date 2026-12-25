@@ -1,7 +1,16 @@
+from datetime import datetime
+
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from backend.app.extensions import db
-from backend.app.models import City, Restaurant, RestaurantUser, RiderProfile, User
+from backend.app.models import (
+    City,
+    Restaurant,
+    RestaurantUser,
+    RevokedJWT,
+    RiderProfile,
+    User,
+)
 
 
 def _register(client, **overrides):
@@ -471,6 +480,10 @@ def test_logout_requires_csrf_and_clears_session(client):
     blocked_logout = client.post("/api/auth/logout")
     assert blocked_logout.status_code == 401
 
+    access_cookie = client.get_cookie("access_token_cookie")
+    refresh_cookie = client.get_cookie("refresh_token_cookie", path="/api/auth")
+    access_csrf = client.get_cookie("csrf_access_token")
+    refresh_csrf = client.get_cookie("csrf_refresh_token")
     response = client.post(
         "/api/auth/logout",
         headers=_csrf_header(client),
@@ -479,16 +492,60 @@ def test_logout_requires_csrf_and_clears_session(client):
     assert response.json == {"message": "Logged out."}
     assert client.get("/api/auth/me").status_code == 401
 
+    # Restore the stolen session cookies to confirm server-side revocation.
+    client.set_cookie("access_token_cookie", access_cookie.value)
+    client.set_cookie("refresh_token_cookie", refresh_cookie.value, path="/api/auth")
+    client.set_cookie("csrf_access_token", access_csrf.value)
+    client.set_cookie("csrf_refresh_token", refresh_csrf.value)
+    assert client.get("/api/auth/me").status_code == 401
+    assert (
+        client.post(
+            "/api/auth/refresh",
+            headers={"X-CSRF-TOKEN": refresh_csrf.value},
+        ).status_code
+        == 401
+    )
+
 
 def test_expired_access_cookie_can_logout_with_valid_csrf(client):
     assert _register(client).status_code == 201
     csrf = _csrf_header(client)
+    refresh_cookie = client.get_cookie("refresh_token_cookie", path="/api/auth")
+    refresh_csrf = client.get_cookie("csrf_refresh_token")
     client.set_cookie("access_token_cookie", "expired-access-token")
 
     response = client.post("/api/auth/logout", headers=csrf)
 
     assert response.status_code == 200
     assert response.json == {"message": "Logged out."}
+    client.set_cookie("refresh_token_cookie", refresh_cookie.value, path="/api/auth")
+    client.set_cookie("csrf_refresh_token", refresh_csrf.value)
+    assert (
+        client.post(
+            "/api/auth/refresh",
+            headers={"X-CSRF-TOKEN": refresh_csrf.value},
+        ).status_code
+        == 401
+    )
+
+
+def test_expired_revoked_jwts_can_be_purged(app):
+    with app.app_context():
+        db.session.add_all(
+            [
+                RevokedJWT(jti="expired-jti", expires_at=datetime(2020, 1, 1)),
+                RevokedJWT(jti="active-jti", expires_at=datetime(2099, 1, 1)),
+            ]
+        )
+        db.session.commit()
+
+    result = app.test_cli_runner().invoke(args=["purge-expired-revoked-jwts"])
+
+    assert result.exit_code == 0
+    assert "Purged 1 expired JWT revocation records." in result.output
+    with app.app_context():
+        assert db.session.get(RevokedJWT, "expired-jti") is None
+        assert db.session.get(RevokedJWT, "active-jti") is not None
 
 
 def test_login_is_rate_limited_with_retry_after(client):

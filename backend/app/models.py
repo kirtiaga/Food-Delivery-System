@@ -521,3 +521,11 @@ class AuthRateLimit(db.Model):
     key = db.Column("RateLimitKey", db.String(64), primary_key=True)
     window_started_at = db.Column("WindowStartedAt", db.DateTime, nullable=False)
     request_count = db.Column("RequestCount", db.Integer, nullable=False)
+
+
+class RevokedJWT(db.Model):
+    __tablename__ = "RevokedJWTs"
+    __table_args__ = {"schema": "dbo"}
+
+    jti = db.Column("Jti", db.String(36), primary_key=True)
+    expires_at = db.Column("ExpiresAt", db.DateTime, nullable=False, index=True)
