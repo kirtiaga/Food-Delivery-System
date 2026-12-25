@@ -1,4 +1,5 @@
 from datetime import UTC, datetime
+from enum import StrEnum
 
 from flask import Blueprint, jsonify, request
 from sqlalchemy import func, true
@@ -21,12 +22,22 @@ from .operations_validation import menu_item_fields, menu_price
 restaurant_operations_blueprint = Blueprint("restaurant_operations", __name__)
 restaurant_orders_blueprint = Blueprint("restaurant_orders", __name__)
 ACTIVE_ORDER_STATUSES = ("PLACED", "ACCEPTED", "PREPARING")
+
+
+class OrderStatus(StrEnum):
+    PLACED = "PLACED"
+    ACCEPTED = "ACCEPTED"
+    PREPARING = "PREPARING"
+    CANCELLED = "CANCELLED"
+    DELIVERED = "DELIVERED"
+
+
 ORDER_STATUS_TRANSITIONS = {
-    "PLACED": frozenset({"ACCEPTED", "CANCELLED"}),
-    "ACCEPTED": frozenset({"PREPARING"}),
-    "PREPARING": frozenset(),
-    "CANCELLED": frozenset(),
-    "DELIVERED": frozenset(),
+    OrderStatus.PLACED: frozenset({OrderStatus.ACCEPTED, OrderStatus.CANCELLED}),
+    OrderStatus.ACCEPTED: frozenset({OrderStatus.PREPARING}),
+    OrderStatus.PREPARING: frozenset(),
+    OrderStatus.CANCELLED: frozenset(),
+    OrderStatus.DELIVERED: frozenset(),
 }
 RESTAURANT_ORDER_ACTIONS = frozenset().union(*ORDER_STATUS_TRANSITIONS.values())
 
@@ -239,6 +250,7 @@ def change_restaurant_order_status(user: User, order_id: int):
     target = payload.get("status") if isinstance(payload, dict) else None
     if not isinstance(target, str) or target not in RESTAURANT_ORDER_ACTIONS:
         return jsonify(error="Choose a valid restaurant order action."), 400
+    target_status = OrderStatus(target)
 
     order = db.session.execute(
         db.select(CustomerOrder)
@@ -255,23 +267,24 @@ def change_restaurant_order_status(user: User, order_id: int):
     if order is None:
         return jsonify(error="Order not found."), 404
 
-    if target not in ORDER_STATUS_TRANSITIONS.get(order.order_status, frozenset()):
+    current_status = OrderStatus(order.order_status)
+    if target_status not in ORDER_STATUS_TRANSITIONS[current_status]:
         return jsonify(error=f"An order in {order.order_status} cannot move to {target}."), 409
 
     previous_status = order.order_status
     now = datetime.now(UTC).replace(tzinfo=None)
-    order.order_status = target
+    order.order_status = target_status.value
     db.session.add(
         OrderStatusHistory(
             order_id=order.id,
             changed_by_user_id=user.id,
             from_status=previous_status,
-            to_status=target,
+            to_status=target_status.value,
             changed_at=now,
             note="Restaurant rejected the order." if target == "CANCELLED" else None,
         )
     )
-    if target == "CANCELLED":
+    if target_status is OrderStatus.CANCELLED:
         payment = db.session.execute(
             db.select(Payment).where(Payment.order_id == order.id).with_for_update()
         ).scalar_one_or_none()
