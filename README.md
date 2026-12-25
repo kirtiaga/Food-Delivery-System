@@ -136,6 +136,17 @@ Rider delivery endpoints:
 - `POST /api/trips/<tripId>/deliver` - deliver the next drop and mark its COD
   payment paid
 
+Expired Saver trip scheduler:
+
+- Run `.venv\Scripts\python.exe -m flask --app backend.app close-expired-saver-trips`
+  from the repository root to close all expired, open Saver trips.
+- Configure the production host's external scheduler to invoke the command
+  every 30 seconds. Use the deployed virtual environment and the same database
+  environment variables as the Flask application. A demo may use a different
+  interval.
+- The command is safe to rerun; it only closes trips that are still open and
+  whose persisted `ClosesAt` time has passed.
+
 The customer home screen lists restaurants and links to each menu. Customers
 can open My orders from the home page, track status and Saver batch timing, and
 cancel eligible orders. Unavailable

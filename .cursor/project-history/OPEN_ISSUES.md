@@ -5,18 +5,17 @@ temporary limitations.
 
 ---
 
-## Schedule closure of expired Saver trips
+## Configure the production scheduler for expired Saver trip closure
 
 - Status: open
 - Added: 2026-12-20
 - Affected area: Python backend, Saver trip creation and order placement
-- Reason: PR #3 implemented restaurant/radius matching, capacity checks, and
-  persisted `closes_at` handling. Expired trips are closed when a later order
-  runs matching, but an idle expired trip is not closed automatically.
-- Needed next step: Schedule a production worker to close expired Saver trips
-  at the configured interval and add deterministic expiry coverage.
-- Workaround: Later order matching closes expired trips before considering
-  them for a new order.
+- Reason: The backend command and tests are implemented. The repository does
+  not identify the production host or its scheduler service.
+- Needed next step: Configure the selected production scheduler to invoke
+  `flask --app backend.app close-expired-saver-trips` every 30 seconds.
+- Workaround: Order placement and rider availability requests still close
+  expired trips when they run.
 
 ## Clean expired authentication rate-limit rows and split admin pages
 
