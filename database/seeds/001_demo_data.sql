@@ -25,10 +25,10 @@ BEGIN TRY
     IF NOT EXISTS (
         SELECT 1
         FROM dbo.SchemaMigrations
-        WHERE MigrationVersion = 2
+        WHERE MigrationVersion = 6
     )
     BEGIN
-        THROW 51100, N'Apply schema migrations 001 and 002 before the demo seed.', 1;
+        THROW 51100, N'Apply schema migrations 001 through 006 before the demo seed.', 1;
     END;
 
     DECLARE @Now datetime2(3) = SYSUTCDATETIME();

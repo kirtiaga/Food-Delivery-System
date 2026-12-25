@@ -56,3 +56,17 @@ temporary limitations.
   configured `FoodDelivery_Test` SQL Server database.
 - Workaround: Backend behavior tests use SQLite and migration/schema checks
   pass against `FoodDelivery_Test`.
+
+## Clean expired authentication rate-limit rows and split admin pages
+
+- Status: open
+- Added: 2026-12-24
+- Affected area: SQL Server authentication throttling and React admin UI
+- Reason: PR #1 feedback also identified long-term cleanup of persistent rate
+  limit records and the large `App.jsx` module. The review fix adds rate limits
+  and removes duplicate/paged application requests but does not add scheduled
+  cleanup or move pages into separate modules.
+- Needed next step: Define a supported SQL Server cleanup mechanism and extract
+  application pages after agreeing on the frontend module boundaries.
+- Workaround: Rate-limit rows are keyed by a SHA-256 digest and remain small at
+  current project scale; admins can use the paged queue.

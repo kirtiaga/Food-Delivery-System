@@ -16,7 +16,7 @@ progress or follow their Saver trip after checkout.
 
 **Files modified:**
 
-- `backend/app/ordering.py` - add customer-owned order list/detail/cancellation
+- `backend/app/customer_orders.py` - provide customer-owned order list, detail, and cancellation routes
 - `backend/tests/test_ordering.py` - customer ownership, tracking, and cancel coverage
 - `frontend/src/api.js` - customer order tracking requests
 - `frontend/src/App.jsx` - my orders and order detail screens

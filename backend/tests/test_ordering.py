@@ -466,6 +466,60 @@ def test_saver_batch_closes_at_four_orders_and_fifth_starts_another(client, app)
         assert counts == [4, 1]
 
 
+def test_cancelled_saver_member_does_not_use_batch_capacity(client, app):
+    customer_id = _create_user(app)
+    restaurant_id, menu_item_id, _ = _create_restaurant(app)
+    address_ids = [
+        _create_address(
+            app,
+            customer_id,
+            label=f"Saver address {index}",
+            latitude=Decimal("26.912400") + Decimal(index) * Decimal("0.000100"),
+            is_default=index == 0,
+        )
+        for index in range(5)
+    ]
+    _login(client)
+    placed = []
+    for address_id in address_ids[:3]:
+        _add_to_cart(client, restaurant_id, menu_item_id)
+        placed.append(_place_order(client, address_id, "SAVER").json["order"]["id"])
+
+    with app.app_context():
+        cancelled_order = db.session.get(CustomerOrder, placed[0])
+        cancelled_order.order_status = "CANCELLED"
+        db.session.commit()
+
+    for address_id in address_ids[3:]:
+        _add_to_cart(client, restaurant_id, menu_item_id)
+        assert _place_order(client, address_id, "SAVER").status_code == 201
+
+    with app.app_context():
+        trips = db.session.execute(db.select(DeliveryTrip)).scalars().all()
+        assert len(trips) == 1
+        assert trips[0].trip_status == "CLOSED"
+        memberships = (
+            db.session.execute(
+                db.select(TripOrder)
+                .where(TripOrder.trip_id == trips[0].id)
+                .order_by(TripOrder.drop_sequence)
+            )
+            .scalars()
+            .all()
+        )
+        assert [membership.drop_sequence for membership in memberships] == [1, 2, 3, 4, 5]
+        active_count = db.session.execute(
+            db.select(db.func.count())
+            .select_from(TripOrder)
+            .join(CustomerOrder, CustomerOrder.id == TripOrder.order_id)
+            .where(
+                TripOrder.trip_id == trips[0].id,
+                CustomerOrder.order_status != "CANCELLED",
+            )
+        ).scalar_one()
+        assert active_count == 4
+
+
 def test_order_requires_customer_owned_address_and_available_cart(client, app):
     customer_id = _create_user(app, email="owner@example.test")
     _create_user(app, email="other@example.test")

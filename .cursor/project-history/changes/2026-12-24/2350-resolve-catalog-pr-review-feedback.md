@@ -1,6 +1,6 @@
 ## 2026-12-24 23:50 +05:30 - Resolve catalog PR review feedback
 
-**Status:** complete
+**Status:** in progress
 
 **Requested by:** User
 
@@ -58,11 +58,11 @@ and page ownership in the main React module.
 
 **Validation:**
 
-- `pytest -p no:cacheprovider backend/tests/test_auth.py backend/tests/test_catalog.py` - passed, 37 tests.
+- `C:\Users\kirti.agarwal\Food_Delivery_System\.venv\Scripts\python.exe -m pytest -p no:cacheprovider backend/tests/test_catalog.py` - passed (13 tests).
 - `npm run lint` - passed.
-- `npm run build` - passed.
-- `npm test -- --run` - did not load the suite at the time due to worker startup timeout; the issue later resolved and the 20-test App suite passed during PR #4 validation.
-- Result: passed after the later frontend behavior suite run.
+- `npx prettier --check frontend/src/App.jsx frontend/src/pages/RestaurantPages.jsx` - passed.
+- `npm test -- --run` - Vitest started but did not load or finish the suite; stopped after the existing worker startup timeout.
+- Result: implementation complete; frontend behavior validation remains blocked by Vitest startup.
 
 **Tests:**
 
@@ -71,9 +71,9 @@ and page ownership in the main React module.
 
 **Commit/push:**
 
-- Commit: `e0f2e47` on `feature/restaurant-menu-browsing`.
-- Push: `origin/feature/restaurant-menu-browsing`; merged into `dev` as `ba50056c69b228834e49bc728625f65fed44381a`.
+- Commit: included in merge commit `eaad4f8`.
+- Push: pending to `origin/feature/restaurant-menu-browsing`.
 
 **Follow-up:**
 
-- None for the PR #2 review comments.
+- Rerun the frontend behavior suite after the known Vitest worker startup issue is fixed.

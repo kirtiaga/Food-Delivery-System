@@ -7,10 +7,12 @@ from flask import Flask
 from .auth import auth_blueprint
 from .catalog import catalog_blueprint
 from .commands import register_commands
+from .customer_checkout import orders_blueprint
+from .customer_orders import customer_orders_blueprint
 from .extensions import db, jwt
 from .health import health_blueprint
 from .operations import restaurant_operations_blueprint, restaurant_orders_blueprint
-from .ordering import ordering_blueprint, orders_blueprint
+from .ordering import ordering_blueprint
 from .rider import rider_blueprint
 
 
@@ -49,6 +51,13 @@ def create_app(test_config: Mapping[str, object] | None = None) -> Flask:
         raise RuntimeError("Set DATABASE_URL before creating the Flask application.")
     if not app.config.get("JWT_SECRET_KEY"):
         raise RuntimeError("Set JWT_SECRET_KEY before creating the Flask application.")
+    jwt_secret = app.config["JWT_SECRET_KEY"]
+    if (
+        not isinstance(jwt_secret, str)
+        or len(jwt_secret) < 32
+        or jwt_secret == "replace-with-a-unique-random-secret"
+    ):
+        raise RuntimeError("JWT_SECRET_KEY must be a unique secret of at least 32 characters.")
 
     db.init_app(app)
     jwt.init_app(app)
@@ -57,6 +66,7 @@ def create_app(test_config: Mapping[str, object] | None = None) -> Flask:
     app.register_blueprint(catalog_blueprint, url_prefix="/api/restaurants")
     app.register_blueprint(ordering_blueprint, url_prefix="/api/customer")
     app.register_blueprint(orders_blueprint, url_prefix="/api/orders")
+    app.register_blueprint(customer_orders_blueprint, url_prefix="/api/orders")
     app.register_blueprint(restaurant_operations_blueprint, url_prefix="/api/restaurant")
     app.register_blueprint(restaurant_orders_blueprint, url_prefix="/api/orders")
     app.register_blueprint(rider_blueprint, url_prefix="/api")

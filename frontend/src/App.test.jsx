@@ -338,7 +338,7 @@ describe('authentication screens', () => {
           user: { id: 1, fullName: 'Admin User', email: 'admin@example.com', role: 'ADMIN' },
         });
       }
-      if (url.endsWith('/applications')) {
+      if (url.includes('/applications?')) {
         return jsonResponse({
           applications: [
             {
@@ -489,6 +489,7 @@ describe('authentication screens', () => {
           ],
         });
       }
+      if (url.endsWith('/api/customer/cart')) return jsonResponse({ cart: null });
       return jsonResponse({}, 404);
     });
 
@@ -694,6 +695,7 @@ describe('authentication screens', () => {
           items: [],
         });
       }
+      if (url.endsWith('/api/customer/cart')) return jsonResponse({ cart: null });
       return jsonResponse({}, 404);
     });
 

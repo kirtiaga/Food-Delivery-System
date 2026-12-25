@@ -95,8 +95,8 @@ concurrent decisions, and reapplication.
 
 **Commit/push:**
 
-- Commit: `a3e0b77` on `feature/authentication`.
-- Push: `origin/feature/authentication`; merged into `dev` as `cc3bd47ab139e3d5b46dfdd151fd70529ce39d24`.
+- Commit: pending
+- Push: pending
 
 **Follow-up:**
 

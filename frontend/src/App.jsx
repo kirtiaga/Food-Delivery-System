@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
   BrowserRouter,
   Link,
@@ -8,17 +8,18 @@ import {
   useNavigate,
   useParams,
 } from 'react-router-dom';
+import {
+  RestaurantCatalog as CatalogPage,
+  RestaurantMenuPage as MenuPage,
+} from './pages/RestaurantPages.jsx';
 
 import {
   decideApplication,
-  addCartItem,
   createCustomerAddress,
   getCustomerAddresses,
   getApplications,
   getCustomerCart,
   getCurrentUser,
-  getRestaurantMenu,
-  getRestaurants,
   getRestaurantOrders,
   getRestaurantMenus,
   login,
@@ -491,9 +492,12 @@ function HomePage() {
         </p>
       )}
       {user.role === 'CUSTOMER' ? (
-        <RestaurantCatalog selectedCity={selectedCity} />
+        <CatalogPage selectedCity={selectedCity} />
       ) : user.role === 'RESTAURANT' ? (
-        <RestaurantOrdersWorkspace />
+        <>
+          <RestaurantOrdersWorkspace />
+          <RestaurantMenuWorkspace />
+        </>
       ) : user.role === 'RIDER' ? (
         <RiderWorkspace />
       ) : (
@@ -746,9 +750,14 @@ function RestaurantOrdersWorkspace() {
           Refresh orders
         </button>
       </div>
+      {error && orders.length > 0 && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
       {loading ? (
         <LoadingState />
-      ) : error ? (
+      ) : error && orders.length === 0 ? (
         <div className="restaurant-orders-empty" role="alert">
           <h2>Orders couldn’t load</h2>
           <p>{error}</p>
@@ -828,7 +837,6 @@ function RestaurantOrdersWorkspace() {
           ))}
         </div>
       )}
-      <RestaurantMenuWorkspace />
     </section>
   );
 }
@@ -1024,405 +1032,6 @@ function RestaurantMenuWorkspace() {
   );
 }
 
-function RestaurantCatalog({ selectedCity }) {
-  const [restaurants, setRestaurants] = useState([]);
-  const [cityFilter, setCityFilter] = useState(selectedCity);
-  const [appliedCity, setAppliedCity] = useState(selectedCity);
-  const [offset, setOffset] = useState(0);
-  const [hasMore, setHasMore] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [error, setError] = useState('');
-
-  const applyRestaurantPage = useCallback((response, nextOffset) => {
-    setRestaurants((current) =>
-      nextOffset > 0 ? [...current, ...response.restaurants] : response.restaurants,
-    );
-    setOffset(nextOffset + response.restaurants.length);
-    setHasMore(response.pagination.hasMore);
-  }, []);
-
-  const loadRestaurants = useCallback(
-    async (nextOffset = 0, city = '') => {
-      const append = nextOffset > 0;
-      setLoading(!append);
-      setLoadingMore(append);
-      setError('');
-      try {
-        const response = await getRestaurants({ limit: 20, offset: nextOffset, city });
-        applyRestaurantPage(response, nextOffset);
-      } catch (loadError) {
-        setError(loadError.message);
-      } finally {
-        setLoading(false);
-        setLoadingMore(false);
-      }
-    },
-    [applyRestaurantPage],
-  );
-
-  useEffect(() => {
-    let active = true;
-    getRestaurants({ limit: 20, offset: 0, city: selectedCity })
-      .then((response) => {
-        if (active) {
-          applyRestaurantPage(response, 0);
-        }
-      })
-      .catch((loadError) => {
-        if (active) {
-          setError(loadError.message);
-        }
-      })
-      .finally(() => {
-        if (active) {
-          setLoading(false);
-        }
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [applyRestaurantPage, selectedCity]);
-
-  return (
-    <section aria-labelledby="restaurant-catalog-heading" className="catalog-section">
-      <div className="catalog-heading">
-        <div>
-          <p className="eyebrow">Discover</p>
-          <h2 id="restaurant-catalog-heading">Explore restaurants</h2>
-        </div>
-      </div>
-      {error && (
-        <div className="catalog-error">
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-          <button
-            className="secondary-button"
-            disabled={loading || loadingMore}
-            onClick={() => loadRestaurants(offset, appliedCity)}
-            type="button"
-          >
-            Retry
-          </button>
-        </div>
-      )}
-      <form
-        className="catalog-filter"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const city = cityFilter.trim();
-          setAppliedCity(city);
-          setRestaurants([]);
-          setOffset(0);
-          setHasMore(false);
-          loadRestaurants(0, city);
-        }}
-      >
-        <label htmlFor="restaurant-city-filter">Filter by city</label>
-        <input
-          autoComplete="address-level2"
-          id="restaurant-city-filter"
-          maxLength="100"
-          onChange={(event) => setCityFilter(event.target.value)}
-          placeholder="Type a city name"
-          value={cityFilter}
-        />
-        <button className="secondary-button" disabled={loading || loadingMore} type="submit">
-          Search
-        </button>
-        {(cityFilter || appliedCity) && (
-          <button
-            className="secondary-button"
-            disabled={loading || loadingMore}
-            onClick={() => {
-              setCityFilter('');
-              setAppliedCity('');
-              setRestaurants([]);
-              setOffset(0);
-              setHasMore(false);
-              loadRestaurants(0, '');
-            }}
-            type="button"
-          >
-            Clear
-          </button>
-        )}
-      </form>
-      {appliedCity && <p className="catalog-result-context">Restaurants in {appliedCity}</p>}
-      {loading ? (
-        <p className="catalog-status" role="status">
-          Loading restaurants...
-        </p>
-      ) : restaurants.length === 0 && !error ? (
-        <p className="empty-state">No restaurants are currently available.</p>
-      ) : (
-        <>
-          <div className="restaurant-grid">
-            {restaurants.map((restaurant) => (
-              <article className="restaurant-card" key={restaurant.id}>
-                <p className="restaurant-location">
-                  {restaurant.city}, {restaurant.stateProvince}
-                </p>
-                <h3>{restaurant.name}</h3>
-                <p className="restaurant-address">{restaurant.address}</p>
-                <Link className="menu-link" to={`/restaurants/${restaurant.id}`}>
-                  View menu
-                </Link>
-              </article>
-            ))}
-          </div>
-          {hasMore && (
-            <button
-              className="secondary-button load-more-button"
-              disabled={loadingMore}
-              onClick={() => loadRestaurants(offset, appliedCity)}
-              type="button"
-            >
-              {loadingMore ? 'Loading...' : 'Load more restaurants'}
-            </button>
-          )}
-        </>
-      )}
-    </section>
-  );
-}
-
-function RestaurantMenuPage() {
-  const { user, loading: sessionLoading } = useAuth();
-  const { selectedCity, chooseCity } = useCity();
-  const { restaurantId } = useParams();
-  const [menu, setMenu] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    if (!user || user.role !== 'CUSTOMER') {
-      return undefined;
-    }
-
-    let active = true;
-    getRestaurantMenu(restaurantId)
-      .then((response) => {
-        if (active) {
-          setMenu(response);
-          setError('');
-        }
-      })
-      .catch((loadError) => {
-        if (active) {
-          setError(loadError.message);
-        }
-      })
-      .finally(() => {
-        if (active) {
-          setLoading(false);
-        }
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [restaurantId, user]);
-
-  async function retryMenu() {
-    setLoading(true);
-    setError('');
-    try {
-      setMenu(await getRestaurantMenu(restaurantId));
-    } catch (loadError) {
-      setError(loadError.message);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  if (sessionLoading) {
-    return <LoadingState />;
-  }
-  if (!user) {
-    return <Navigate to="/login" replace />;
-  }
-  if (user.role !== 'CUSTOMER') {
-    return <Navigate to="/" replace />;
-  }
-
-  return (
-    <main className="dashboard-page">
-      <header className="dashboard-header">
-        <Link aria-label="Food Delivery home" className="dashboard-brand" to="/">
-          <span className="brand-mark" aria-hidden="true">
-            FD
-          </span>
-          <span>Food Delivery</span>
-        </Link>
-        <div className="header-actions">
-          <button className="secondary-button" onClick={() => chooseCity('')} type="button">
-            City: {selectedCity} · Change
-          </button>
-          <Link className="secondary-button button-link" to="/checkout">
-            Cart and checkout
-          </Link>
-          <Link className="secondary-button button-link" to="/">
-            All restaurants
-          </Link>
-        </div>
-      </header>
-      <section aria-labelledby="restaurant-menu-heading" className="menu-panel">
-        {loading ? (
-          <p className="catalog-status" role="status">
-            Loading menu...
-          </p>
-        ) : error ? (
-          <div className="catalog-error">
-            <p className="form-error" role="alert">
-              {error}
-            </p>
-            <button className="secondary-button" onClick={retryMenu} type="button">
-              Retry
-            </button>
-          </div>
-        ) : (
-          <>
-            <p className="eyebrow">
-              {menu.restaurant.city}, {menu.restaurant.stateProvince}
-            </p>
-            <h1 id="restaurant-menu-heading">{menu.restaurant.name}</h1>
-            <p className="restaurant-address">{menu.restaurant.address}</p>
-            <h2>Menu</h2>
-            {menu.items.length === 0 ? (
-              <p className="empty-state">This restaurant has no menu items available yet.</p>
-            ) : (
-              <div className="menu-list">
-                {menu.items.map((item) => (
-                  <article className="menu-item-card" key={item.id}>
-                    <div>
-                      <h3>{item.name}</h3>
-                      {item.description && <p>{item.description}</p>}
-                    </div>
-                    <div className="menu-item-details">
-                      <strong>
-                        {new Intl.NumberFormat('en-IN', {
-                          style: 'currency',
-                          currency: 'INR',
-                        }).format(Number(item.price))}
-                      </strong>
-                      <span className={item.available ? 'availability available' : 'availability'}>
-                        {item.available ? 'Available' : 'Currently unavailable'}
-                      </span>
-                      {item.available && (
-                        <AddToCartButton restaurantId={menu.restaurant.id} menuItemId={item.id} />
-                      )}
-                    </div>
-                  </article>
-                ))}
-              </div>
-            )}
-          </>
-        )}
-      </section>
-    </main>
-  );
-}
-
-function AddToCartButton({ restaurantId, menuItemId }) {
-  const [busy, setBusy] = useState(false);
-  const [quantity, setQuantity] = useState(0);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    let active = true;
-    getCustomerCart()
-      .then(({ cart }) => {
-        if (active) {
-          setQuantity(
-            cart?.restaurant.id === restaurantId
-              ? cart.items.find((item) => item.menuItemId === menuItemId)?.quantity || 0
-              : 0,
-          );
-        }
-      })
-      .catch((loadError) => {
-        if (active) setError(loadError.message);
-      });
-    return () => {
-      active = false;
-    };
-  }, [menuItemId, restaurantId]);
-
-  async function addItem() {
-    setBusy(true);
-    setError('');
-    try {
-      const response = await addCartItem(restaurantId, menuItemId);
-      setQuantity(
-        response.cart.items.find((item) => item.menuItemId === menuItemId)?.quantity || 0,
-      );
-    } catch (addError) {
-      setError(addError.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function decreaseItem() {
-    if (quantity <= 0) return;
-    setBusy(true);
-    setError('');
-    try {
-      if (quantity === 1) {
-        await removeCartItem(menuItemId);
-        setQuantity(0);
-      } else {
-        const response = await updateCartItem(menuItemId, quantity - 1);
-        setQuantity(
-          response.cart.items.find((item) => item.menuItemId === menuItemId)?.quantity || 0,
-        );
-      }
-    } catch (updateError) {
-      setError(updateError.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="cart-add-control">
-      {quantity === 0 ? (
-        <button className="secondary-button" disabled={busy} onClick={addItem} type="button">
-          {busy ? 'Adding...' : 'Add to cart'}
-        </button>
-      ) : (
-        <div className="quantity-control" aria-label={`Menu item quantity ${quantity}`}>
-          <button
-            aria-label="Decrease item quantity"
-            disabled={busy || quantity <= 0}
-            onClick={decreaseItem}
-            type="button"
-          >
-            −
-          </button>
-          <span aria-live="polite">{quantity}</span>
-          <button
-            aria-label="Increase item quantity"
-            disabled={busy || quantity >= 99}
-            onClick={addItem}
-            type="button"
-          >
-            +
-          </button>
-        </div>
-      )}
-      {error && (
-        <span className="cart-error" role="alert">
-          {error}
-        </span>
-      )}
-    </div>
-  );
-}
-
 function CheckoutPage() {
   const { user, loading: sessionLoading } = useAuth();
   const { selectedCity } = useCity();
@@ -1438,6 +1047,9 @@ function CheckoutPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [order, setOrder] = useState(null);
+  const cartUpdateRef = useRef(false);
+  const maxItemQuantity = cart?.configuration?.maxItemQuantity ?? 99;
+  const deliveryFees = cart?.configuration?.deliveryFees ?? { EXPRESS: '40.00', SAVER: '20.00' };
 
   useEffect(() => {
     if (user?.role !== 'CUSTOMER') return undefined;
@@ -1531,7 +1143,25 @@ function CheckoutPage() {
     }
   }
 
-  const fee = deliveryType === 'EXPRESS' ? 40 : 20;
+  const fee = Number(deliveryFees[deliveryType]);
+  async function changeCartItem(menuItemId, quantity) {
+    if (cartUpdateRef.current) return;
+    cartUpdateRef.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      const response =
+        quantity === 0
+          ? await removeCartItem(menuItemId)
+          : await updateCartItem(menuItemId, quantity);
+      setCart(response.cart);
+    } catch (updateError) {
+      setError(updateError.message);
+    } finally {
+      cartUpdateRef.current = false;
+      setBusy(false);
+    }
+  }
   return (
     <main className="dashboard-page">
       <header className="dashboard-header">
@@ -1590,17 +1220,7 @@ function CheckoutPage() {
                     <button
                       aria-label={`Decrease ${item.name} quantity`}
                       disabled={busy}
-                      onClick={async () => {
-                        try {
-                          const response =
-                            item.quantity === 1
-                              ? await removeCartItem(item.menuItemId)
-                              : await updateCartItem(item.menuItemId, item.quantity - 1);
-                          setCart(response.cart);
-                        } catch (updateError) {
-                          setError(updateError.message);
-                        }
-                      }}
+                      onClick={() => changeCartItem(item.menuItemId, item.quantity - 1)}
                       type="button"
                     >
                       −
@@ -1608,14 +1228,8 @@ function CheckoutPage() {
                     <span aria-live="polite">{item.quantity}</span>
                     <button
                       aria-label={`Increase ${item.name} quantity`}
-                      disabled={busy || item.quantity >= 99}
-                      onClick={async () => {
-                        try {
-                          setCart((await updateCartItem(item.menuItemId, item.quantity + 1)).cart);
-                        } catch (updateError) {
-                          setError(updateError.message);
-                        }
-                      }}
+                      disabled={busy || item.quantity >= maxItemQuantity}
+                      onClick={() => changeCartItem(item.menuItemId, item.quantity + 1)}
                       type="button"
                     >
                       +
@@ -1633,7 +1247,7 @@ function CheckoutPage() {
                   type="radio"
                   value="EXPRESS"
                 />{' '}
-                Express · ₹40
+                Express · ₹{Number(deliveryFees.EXPRESS).toFixed(2)}
               </label>
               <label>
                 <input
@@ -1642,7 +1256,7 @@ function CheckoutPage() {
                   type="radio"
                   value="SAVER"
                 />{' '}
-                Saver · ₹20
+                Saver · ₹{Number(deliveryFees.SAVER).toFixed(2)}
               </label>
             </fieldset>
             <h2>Delivery address</h2>
@@ -1986,12 +1600,18 @@ function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [reviewingId, setReviewingId] = useState(null);
+  const [offset, setOffset] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
 
-  const loadApplications = useCallback(async () => {
+  const loadApplications = useCallback(async (nextOffset = 0) => {
     setLoading(true);
     try {
-      const response = await getApplications();
-      setApplications(response.applications);
+      const response = await getApplications({ offset: nextOffset });
+      setApplications((current) =>
+        nextOffset === 0 ? response.applications : [...current, ...response.applications],
+      );
+      setOffset(nextOffset + response.applications.length);
+      setHasMore(response.hasMore);
       setError('');
     } catch (loadError) {
       setError(loadError.message);
@@ -2006,6 +1626,8 @@ function AdminDashboard() {
       .then((response) => {
         if (active) {
           setApplications(response.applications);
+          setOffset(response.applications.length);
+          setHasMore(response.hasMore);
           setError('');
         }
       })
@@ -2113,7 +1735,15 @@ function AdminDashboard() {
             ))}
           </div>
         )}
-        <button className="secondary-button refresh-button" onClick={loadApplications}>
+        {hasMore && !loading && (
+          <button
+            className="secondary-button refresh-button"
+            onClick={() => loadApplications(offset)}
+          >
+            Load more applications
+          </button>
+        )}
+        <button className="secondary-button refresh-button" onClick={() => loadApplications()}>
           Refresh applications
         </button>
       </section>
@@ -2122,7 +1752,8 @@ function AdminDashboard() {
 }
 
 function AppRoutes() {
-  const { user, loading: sessionLoading } = useAuth();
+  const { user, loading } = useAuth();
+  const sessionLoading = loading;
   const { selectedCity, chooseCity } = useCity();
   const [cityInput, setCityInput] = useState('');
 
@@ -2166,7 +1797,17 @@ function AppRoutes() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
-      <Route path="/restaurants/:restaurantId" element={<RestaurantMenuPage />} />
+      <Route
+        path="/restaurants/:restaurantId"
+        element={
+          <MenuPage
+            user={user}
+            sessionLoading={loading}
+            selectedCity={selectedCity}
+            chooseCity={chooseCity}
+          />
+        }
+      />
       <Route path="/checkout" element={<CheckoutPage />} />
       <Route path="/orders" element={<CustomerOrdersPage />} />
       <Route path="/orders/:orderId" element={<CustomerOrdersPage />} />
