@@ -45,10 +45,11 @@ suite was run.
 
 **Commit/push:**
 
-- Commit: pending
-- Push: pending
-- Pull request: pending; open against `feature/sqlserver-ordering-verification`
-  and wait for the user's approval before merging.
+- Commit: `d937a90` (`feat(auth): rotate refresh tokens on use`)
+- Push: `origin/feature/refresh-token-rotation`
+- Pull request: [#9](https://github.com/kirtiaga/Food-Delivery-System/pull/9),
+  open against `feature/sqlserver-ordering-verification` and awaiting review.
+  Do not merge before the user's approval.
 
 **Follow-up:** Deployment scheduling for expired JWT and auth-rate-limit
 cleanup remains in `OPEN_ISSUES.md`.
