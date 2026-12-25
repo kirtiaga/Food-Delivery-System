@@ -11,6 +11,7 @@ from .customer_checkout import orders_blueprint
 from .customer_orders import customer_orders_blueprint
 from .extensions import db, jwt
 from .health import health_blueprint
+from .models import RevokedJWT
 from .operations import restaurant_operations_blueprint, restaurant_orders_blueprint
 from .ordering import ordering_blueprint
 from .rider import rider_blueprint
@@ -61,6 +62,11 @@ def create_app(test_config: Mapping[str, object] | None = None) -> Flask:
 
     db.init_app(app)
     jwt.init_app(app)
+
+    @jwt.token_in_blocklist_loader
+    def is_revoked(_jwt_header, jwt_payload):
+        return db.session.get(RevokedJWT, jwt_payload["jti"]) is not None
+
     register_commands(app)
     app.register_blueprint(auth_blueprint, url_prefix="/api/auth")
     app.register_blueprint(catalog_blueprint, url_prefix="/api/restaurants")

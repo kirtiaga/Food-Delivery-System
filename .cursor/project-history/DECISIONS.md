@@ -670,3 +670,28 @@ each part of ordering a focused module without colliding with the auth schema.
 
 **Consequences:** Apply migrations 001 through 006 in order. The customer-cart
 migration and database verification script are both named 006.
+
+## 2026-12-25 - Revoke logged-out JWT sessions server-side
+
+**Context:** Cookie-based logout previously cleared only the browser's cookies,
+leaving copied access and refresh JWTs valid until their expiry.
+
+**Decision:** Persist revoked JWT identifiers and expiration timestamps in
+SQL Server. Check the persistent table through Flask-JWT-Extended's token
+blocklist callback, and revoke the valid access and refresh cookies when a
+user logs out. Add a CLI command to delete revocation rows after expiry.
+
+**Reason:** A persistent per-token blocklist makes logout immediately effective
+for both copied access and refresh JWTs while preserving the existing JWT
+cookie and CSRF architecture.
+
+**Alternatives rejected:** Refresh-token rotation was not selected because it
+would not immediately invalidate a copied access token.
+
+**Consequences:** Apply migration 007 before deploying the application and
+schedule `flask --app backend.app purge-expired-revoked-jwts`. Every protected
+JWT request performs an indexed SQL Server lookup. This state is shared across
+application instances.
+
+**Supersedes:** The 2026-12-21 cookie-authentication decision's initial
+consequence that server-side revocation was not included.
