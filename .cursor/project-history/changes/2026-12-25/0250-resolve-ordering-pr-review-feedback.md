@@ -5,6 +5,7 @@
 ## Changes
 
 - Split customer addresses, cart routes, checkout, trip matching, and shared ordering helpers into focused backend modules.
+- Split checkout address/cart loading, pricing, record creation, and response assembly into helpers.
 - Applied shared customer and restaurant role decorators, city creation, and UTC timestamp helpers.
 - Load a customer's cart once with the menu, prevent overlapping quantity writes, and use API-provided quantity and delivery-fee configuration.
 - Close expired Saver batches before matching new orders and exclude cancelled orders from batch capacity.
