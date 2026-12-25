@@ -1,13 +1,23 @@
+from datetime import UTC, datetime
+
 import click
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import generate_password_hash
 
 from .extensions import db
-from .models import User
+from .models import RevokedJWT, User
 from .validation import is_valid_email
 
 
 def register_commands(app):
+    @app.cli.command("purge-expired-revoked-jwts")
+    def purge_expired_revoked_jwts():
+        """Remove JWT revocation records after their tokens expire."""
+        now = datetime.now(UTC).replace(tzinfo=None)
+        result = db.session.execute(db.delete(RevokedJWT).where(RevokedJWT.expires_at <= now))
+        db.session.commit()
+        click.echo(f"Purged {result.rowcount or 0} expired JWT revocation records.")
+
     @app.cli.command("create-admin")
     def create_admin():
         """Provision an administrator; this command is not exposed over HTTP."""

@@ -7,18 +7,21 @@ from flask import Blueprint, current_app, jsonify, request
 from flask_jwt_extended import (
     create_access_token,
     create_refresh_token,
+    decode_token,
     get_jwt_identity,
     jwt_required,
     set_access_cookies,
     set_refresh_cookies,
     unset_jwt_cookies,
 )
+from flask_jwt_extended.exceptions import JWTDecodeError
+from jwt.exceptions import InvalidTokenError
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from .city_services import get_or_create_city
 from .extensions import db
-from .models import AuthRateLimit, City, Restaurant, RestaurantUser, RiderProfile, User
+from .models import AuthRateLimit, City, Restaurant, RestaurantUser, RevokedJWT, RiderProfile, User
 from .validation import is_valid_email
 
 auth_blueprint = Blueprint("auth", __name__)
@@ -142,6 +145,23 @@ def current_user_from_token() -> User | None:
     user = db.session.get(User, user_id)
     return (
         user if user is not None and user.is_active and user.approval_status == "APPROVED" else None
+    )
+
+
+def _revoked_jwt_from_cookie(raw_token: str | None) -> RevokedJWT | None:
+    if not raw_token:
+        return None
+    try:
+        claims = decode_token(raw_token, allow_expired=True)
+    except (InvalidTokenError, JWTDecodeError):
+        return None
+    jti = claims.get("jti")
+    expires_at = claims.get("exp")
+    if not isinstance(jti, str) or not isinstance(expires_at, (int, float)):
+        return None
+    return RevokedJWT(
+        jti=jti,
+        expires_at=datetime.fromtimestamp(expires_at, UTC).replace(tzinfo=None),
     )
 
 
@@ -497,6 +517,15 @@ def logout():
     )
     if not has_session_cookie or not has_valid_csrf:
         return jsonify(error="A valid CSRF token is required to log out."), 401
+    revoked_tokens = [
+        revoked
+        for cookie_name in ("access_token_cookie", "refresh_token_cookie")
+        if (revoked := _revoked_jwt_from_cookie(request.cookies.get(cookie_name))) is not None
+    ]
+    for revoked in revoked_tokens:
+        if db.session.get(RevokedJWT, revoked.jti) is None:
+            db.session.add(revoked)
+    db.session.commit()
     response = jsonify(message="Logged out.")
     unset_jwt_cookies(response)
     return response
