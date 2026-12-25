@@ -54,10 +54,11 @@ part of the frontend suite.
 
 **Commit/push:**
 
-- Commit: not performed
-- Push: not performed
+- Commit: `a9e20bc` - `refactor(frontend): extract admin applications page`
+- Push: `origin/feature/admin-application-pages`
 - Pull request: not created because GitHub write tools and the `gh` CLI were
-  unavailable in this session.
+  unavailable in this session. The pushed branch is ready for a PR targeting
+  `feature/auth-rate-limit-cleanup`.
 
 **Follow-up:** Configure production schedulers for Saver expiry, JWT cleanup,
 and auth rate-limit cleanup.
