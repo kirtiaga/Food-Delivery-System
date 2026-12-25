@@ -201,6 +201,153 @@ keeping development isolated from the shared integration branch until review.
 - This standing authorization does not apply to the already active
   `feature/flask-backend-foundation` work; the user said "from next time".
 
+## 2026-12-21 - Implement cookie-based authentication with Flask-JWT-Extended
+
+**Context:** The first full-stack feature is authentication for a Flask API and
+a Vite/React application. The existing SQL Server `dbo.Users` table stores
+customer, restaurant, and rider accounts; only customers may self-register.
+
+**Decision:** Implement authentication on `feature/authentication` using
+Flask-JWT-Extended access and refresh JWT cookies. Use a 15-minute access
+token and a 7-day refresh token. Keep token cookies HttpOnly, SameSite=Lax,
+and Secure in production; enable the library's double-submit CSRF protection
+for unsafe cookie-authenticated requests. Use the existing Werkzeug password
+hashing functions. The React app will use a Vite same-origin `/api` proxy to
+Flask and React Router for login, customer registration, and authenticated
+session restoration/logout.
+
+**Reason:** The user approved cookie-based JWTs with CSRF protection and
+selected Flask-JWT-Extended after reviewing the library and session-lifetime
+choice. Its cookie and CSRF helpers avoid bespoke security-sensitive token
+handling. Same-origin development avoids unnecessary CORS configuration.
+
+**Alternatives rejected:**
+
+- Hand-rolled JWT and CSRF handling with PyJWT - rejected to avoid duplicating
+  security-sensitive cookie and CSRF logic.
+- Access-only tokens - rejected because they would end the session whenever
+  the short-lived access token expired.
+
+**Consequences:** Restaurant and rider accounts can log in but cannot be
+created through public registration. The secret key and production cookie
+security setting must be supplied through environment configuration. Logout
+clears the browser's JWT cookies; server-side token revocation is not included
+in this initial feature.
+
+**Supersedes:** None
+
+## 2026-12-21 - Require admin approval for rider and restaurant onboarding
+
+**Context:** The authentication feature allows customers to self-register,
+while rider and restaurant accounts are currently provisioned outside the app.
+The user wants role-aware signup and an admin approval workflow.
+
+**Decision:** Support four roles: CUSTOMER, RIDER, RESTAURANT, and ADMIN.
+Customer registration activates immediately. Rider and restaurant applicants
+are stored as pending and cannot log in or use protected APIs until an admin
+approves them. Restaurant applications create an inactive restaurant profile
+and OWNER association; rider applications create an unavailable rider profile.
+ADMIN accounts cannot self-register; the first admin is provisioned by a
+trusted operator using a secure local Flask CLI command. Admins review and
+approve or reject pending applications in the application.
+
+**Reason:** The user approved immediate customer signup and admin approval for
+rider and restaurant applicants, and confirmed manual provisioning for initial
+admin access. Server-side approval state prevents a client from granting itself
+an operational role.
+
+**Alternatives rejected:**
+
+- Let all role applicants become active immediately - rejected because anyone
+  could claim restaurant or rider access without review.
+- Add role choices only to login - rejected because a login selector cannot
+  create accounts or safely determine authorization.
+- Approve accounts manually in SSMS only - rejected because the user selected
+  an in-app approval workflow.
+
+**Consequences:** Add an ADMIN role and explicit approval status to the SQL
+Server schema with a versioned migration. Restaurant applications need a
+registered city and validated restaurant details; rider applications need a
+vehicle type. The existing public demo seed remains non-authenticating.
+
+**Supersedes:** The account-creation policy in "Implement cookie-based
+authentication with Flask-JWT-Extended" that limited public registration to
+customers; login and JWT security decisions remain unchanged.
+
 **Supersedes:** The per-action commit, feature-branch push, and PR-creation
 confirmation requirement for future completed feature PRs in the repository
 workflow.
+
+## 2026-12-21 - Use typed Indian cities and remove restaurant coordinates
+
+**Context:** The restaurant application used a city dropdown and required
+latitude/longitude fields. The user requested a typeable city, automatic
+creation of new cities, and removal of restaurant latitude/longitude from the
+API and database schema.
+
+**Decision:** Restaurant applicants enter a city and state/province as text.
+Use an existing matching Indian city when present; otherwise create an active
+`Cities` record with country code `IN`. Remove restaurant latitude/longitude
+from the application contract, UI, model, SQL Server `Restaurants` table, seed,
+and ERD. Retain customer-address, order-drop, and trip-anchor coordinates used
+by delivery and batching behavior.
+
+**Reason:** The user confirmed automatic city creation, state/province entry,
+India as the country, and removal of restaurant coordinates through the
+database schema.
+
+**Alternatives rejected:**
+
+- Keep a city dropdown - rejected because the user requested typed city entry.
+- Keep restaurant coordinates in the API or schema - rejected because the user
+  explicitly requested their removal from everywhere.
+- Remove all customer and delivery coordinates - rejected as outside the
+  requested restaurant onboarding change and would break delivery location and
+  batching behavior.
+
+**Consequences:** Add a versioned SQL Server migration that drops the
+restaurant coordinate constraints and columns. Apply it only to
+`FoodDelivery_Test`; existing restaurant coordinate data in that database is
+removed. New city and state/province names are stored in the shared city table
+as Indian cities.
+
+**Supersedes:** The restaurant-coordinate requirement and registered-city
+dropdown behavior in "Require admin approval for rider and restaurant
+onboarding".
+
+## 2026-12-24 - Harden authentication and pending application review
+
+**Context:** Review feedback on PR #1 identified login and registration abuse,
+JWT expiration handling, concurrent approval decisions, abandoned application
+records, and admin pagination gaps.
+
+**Decision:** Persist fixed-window login and registration counters in SQL Server
+so throttling is shared by all application workers. Keep newly typed cities
+inactive until an associated restaurant application is approved. Allow rejected
+rider and restaurant applicants to submit a new application using the same
+account. Refresh once and retry protected API requests after an access-token
+401. Permit logout with valid double-submit CSRF when the access token is
+expired, while requiring an access or refresh session cookie. Serialize admin
+decisions on the applicant row and only decide pending applications. Page admin
+applications in batches of 50.
+
+**Reason:** These changes address abuse, stale session, race, and discoverability
+issues raised directly in PR review while using the existing SQL Server and
+JWT-cookie architecture.
+
+**Alternatives considered:**
+
+- Process-local rate limits - rejected because separate workers would each
+  receive an independent allowance.
+- Leave rejected applications permanently blocked - rejected because reviewers
+  explicitly identified the inability to correct and reapply.
+- Keep inactive new cities active immediately - rejected because a city should
+  become available to customers only after an associated restaurant is approved.
+
+**Consequences:** Add migration 005 for persistent rate-limit rows and update
+the demo seed prerequisite to require migrations 001 through 005. Rate-limit
+rows use hashed endpoint/IP keys; operational cleanup of expired rows remains a
+follow-up. Existing non-review-auth UI decomposition feedback is deferred.
+
+**Supersedes:** The 2026-12-21 decision that newly created typed cities are
+active immediately.

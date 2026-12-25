@@ -1,10 +1,20 @@
 import os
 from collections.abc import Mapping
+from datetime import timedelta
 
 from flask import Flask
 
-from .extensions import db
+from .auth import auth_blueprint
+from .commands import register_commands
+from .extensions import db, jwt
 from .health import health_blueprint
+
+
+def _secure_cookie_setting() -> bool:
+    value = os.environ.get("JWT_COOKIE_SECURE", "true").strip().lower()
+    if value not in {"1", "true", "yes", "0", "false", "no"}:
+        raise RuntimeError("JWT_COOKIE_SECURE must be a boolean value.")
+    return value in {"1", "true", "yes"}
 
 
 def create_app(test_config: Mapping[str, object] | None = None) -> Flask:
@@ -12,6 +22,20 @@ def create_app(test_config: Mapping[str, object] | None = None) -> Flask:
     app.config.from_mapping(
         SQLALCHEMY_DATABASE_URI=os.environ.get("DATABASE_URL"),
         SQLALCHEMY_TRACK_MODIFICATIONS=False,
+        JWT_SECRET_KEY=os.environ.get("JWT_SECRET_KEY"),
+        JWT_TOKEN_LOCATION=["cookies"],
+        JWT_ACCESS_TOKEN_EXPIRES=timedelta(minutes=15),
+        JWT_REFRESH_TOKEN_EXPIRES=timedelta(days=7),
+        JWT_COOKIE_SECURE=_secure_cookie_setting(),
+        JWT_COOKIE_HTTPONLY=True,
+        JWT_COOKIE_SAMESITE="Lax",
+        JWT_COOKIE_CSRF_PROTECT=True,
+        JWT_CSRF_METHODS=["POST", "PUT", "PATCH", "DELETE"],
+        JWT_ACCESS_COOKIE_PATH="/",
+        JWT_REFRESH_COOKIE_PATH="/api/auth",
+        JWT_ACCESS_CSRF_COOKIE_PATH="/",
+        JWT_REFRESH_CSRF_COOKIE_PATH="/",
+        MAX_CONTENT_LENGTH=16 * 1024,
     )
 
     if test_config is not None:
@@ -19,7 +43,19 @@ def create_app(test_config: Mapping[str, object] | None = None) -> Flask:
 
     if not app.config.get("SQLALCHEMY_DATABASE_URI"):
         raise RuntimeError("Set DATABASE_URL before creating the Flask application.")
+    if not app.config.get("JWT_SECRET_KEY"):
+        raise RuntimeError("Set JWT_SECRET_KEY before creating the Flask application.")
+    jwt_secret = app.config["JWT_SECRET_KEY"]
+    if (
+        not isinstance(jwt_secret, str)
+        or len(jwt_secret) < 32
+        or jwt_secret == "replace-with-a-unique-random-secret"
+    ):
+        raise RuntimeError("JWT_SECRET_KEY must be a unique secret of at least 32 characters.")
 
     db.init_app(app)
+    jwt.init_app(app)
+    register_commands(app)
+    app.register_blueprint(auth_blueprint, url_prefix="/api/auth")
     app.register_blueprint(health_blueprint)
     return app

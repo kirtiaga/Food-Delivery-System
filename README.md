@@ -8,9 +8,9 @@ should be reviewed and managed using SQL Server Management Studio (SSMS).
 
 ## Current project status
 
-This repository contains the initial development setup, project governance,
-versioned SQL Server schema with test data, and the initial Flask backend
-foundation. The React application has not yet been implemented.
+This repository contains the SQL Server schema and test data, a Flask API, and
+a React authentication application with administrator-approved rider and
+restaurant onboarding.
 
 ## Development tools
 
@@ -27,7 +27,7 @@ foundation. The React application has not yet been implemented.
 
 - Python 3.12.10
 - Project virtual environment: `.venv`
-- Flask with Flask-SQLAlchemy, SQLAlchemy, and `pyodbc`
+- Flask with Flask-SQLAlchemy, SQLAlchemy, Flask-JWT-Extended, and `pyodbc`
 - Black 26.12.0
 - Ruff 0.17.8
 
@@ -58,12 +58,15 @@ npm install
 ```powershell
 py -3.12 -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+Copy-Item .env.example .env
 ```
 
-The Flask backend uses SQLAlchemy ORM with `pyodbc`. Set `DATABASE_URL` to a
-SQLAlchemy `mssql+pyodbc` URL for the `FoodDelivery_Test` database before
-starting the application. Do not point development or tests at
-`FoodDelivery_Prod`.
+The Flask backend uses SQLAlchemy ORM with `pyodbc`. In `.env`, set a unique
+`JWT_SECRET_KEY` and set `DATABASE_URL` to a SQLAlchemy
+`mssql+pyodbc` URL for the `FoodDelivery_Test` database. Do not point
+development or tests at `FoodDelivery_Prod`. Keep `JWT_COOKIE_SECURE=false`
+only for local HTTP development; use HTTPS and `JWT_COOKIE_SECURE=true` in
+deployed environments.
 
 For Windows authentication, URL-encode the ODBC connection string:
 
@@ -71,11 +74,47 @@ For Windows authentication, URL-encode the ODBC connection string:
 $odbcConnection = 'DRIVER={ODBC Driver 17 for SQL Server};SERVER=<server>\<instance>;DATABASE=FoodDelivery_Test;Trusted_Connection=yes;'
 $encodedOdbcConnection = [System.Uri]::EscapeDataString($odbcConnection)
 $env:DATABASE_URL = "mssql+pyodbc:///?odbc_connect=$encodedOdbcConnection"
+$env:JWT_SECRET_KEY = '<long random secret stored outside source control>'
+$env:JWT_COOKIE_SECURE = 'false'
 .venv\Scripts\python.exe -m flask --app backend.app:create_app run --debug
 ```
 
 The database health endpoint is `GET /health`. It checks database connectivity
 with `SELECT 1` and returns `503` if the database is unavailable.
+
+Start the React application in a second terminal:
+
+```powershell
+npm run dev
+```
+
+Vite serves the frontend on its local development port and proxies `/api`
+requests to Flask on `127.0.0.1:5000`, keeping authentication cookies
+same-origin during development.
+
+Authentication endpoints:
+
+- `POST /api/auth/register` - create a CUSTOMER account or submit a pending
+  RIDER/RESTAURANT application
+- `POST /api/auth/login` - sign in an approved CUSTOMER, RESTAURANT, RIDER, or
+  ADMIN account
+- `GET /api/auth/me` - restore the current access-token session
+- `POST /api/auth/refresh` - renew the access cookie using the refresh cookie
+- `POST /api/auth/logout` - clear the JWT cookies
+- `GET /api/auth/applications` - list pending applications (ADMIN only)
+- `POST /api/auth/applications/<userId>/decision` - approve or reject an
+  application (ADMIN only)
+
+The browser sends the CSRF cookie value in `X-CSRF-TOKEN` for refresh and
+logout. Customer registration activates immediately. Rider and restaurant
+registration creates a pending application that requires administrator
+approval; restaurant applicants type a city and state/province, and new Indian
+cities are added automatically. Restaurant coordinates are not collected or
+stored. Rider applicants must choose a vehicle type. Admin accounts are
+provisioned by a trusted operator with the Flask `create-admin` command and are
+not publicly registered. Logout clears browser cookies, but copied tokens are
+not revoked server-side and remain valid until expiry; token revocation or
+refresh-token rotation is a tracked follow-up.
 
 Run backend tests with:
 
@@ -86,9 +125,12 @@ Run backend tests with:
 ## Available npm commands
 
 ```powershell
+npm run dev
+npm run build
+npm test
+npm run lint
 npm run format
 npm run format:check
-npm run lint
 npm run lint:fix
 npm run python:format
 npm run python:format:check
@@ -117,7 +159,6 @@ already active Flask foundation work.
 
 ## Next setup
 
-- Install React and its test dependencies
-- Define the React application structure
-- Implement authentication, restaurant and order APIs, and Saver batching
-- Add initial frontend tests
+- Implement restaurant browsing, menus, and the ordering workflows
+- Implement Saver batching and the restaurant/rider operations
+- Add end-to-end coverage across the authenticated customer journeys

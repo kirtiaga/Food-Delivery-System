@@ -17,6 +17,29 @@ technical or product decision. If it conflicts with a later approved decision,
 update this context through `project-change-log` and `DECISIONS.md`; do not
 silently choose one version.
 
+## Starting the project
+
+When the user says **"start the project"** or asks to run the application:
+
+1. Inspect the current project scripts and configured environment; do not
+   assume a service is already running.
+2. Start every required local application service that is configured for this
+   workspace, including the Flask API and React/Vite frontend. Start them as
+   long-lived processes so they remain available after the response.
+3. Ensure the configured SQL Server database is reachable. If its local
+   Windows service is stopped, start only the configured SQL Server instance
+   when permitted; never substitute production or an in-memory database for
+   normal application use.
+4. Use the repository virtual environment, npm scripts, and local `.env`
+   configuration. Never print, expose, or commit secrets. If required
+   configuration is missing, ask for the missing value rather than inventing
+   credentials or claiming the application is running.
+5. Verify the frontend HTTP response and the backend health endpoint, which
+   checks its configured database connection. Report the local URLs and any
+   service that could not start or connect.
+6. Leave the app services running for the user. Stop them only when asked or
+   when they were temporary test helpers for a completed validation.
+
 ## Approved sources and conflict handling
 
 Use the current approved materials according to their scope:

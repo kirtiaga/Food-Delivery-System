@@ -10,6 +10,9 @@ Run the scripts in order against `FoodDelivery_Test` only:
 ```powershell
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\001_initial_schema.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\002_trip_membership_guard.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\003_auth_role_approvals.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\004_remove_restaurant_coordinates.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\005_auth_rate_limits.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\001_demo_data.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\001_schema_constraints.sql
 ```
@@ -20,9 +23,19 @@ failure code for SQL errors. Review the target database name before running a
 script. **Do not run the seed against `FoodDelivery_Prod`.**
 
 Migration 001 is transactional and records its version in
-`dbo.SchemaMigrations`. Migration 002 adds a trip-membership trigger and
-records its version. The seed is transactional and records completion in
-`dbo.SeedHistory`; it skips safely if already applied.
+`dbo.SchemaMigrations`. Migration 002 adds a trip-membership trigger; migration
+003 adds the ADMIN role and account approval status. Each records its version.
+Migration 004 removes restaurant latitude/longitude columns and their
+constraints; customer address and delivery coordinates are retained. Migration
+005 creates the persistent SQL Server table used to rate limit login and
+registration attempts across application instances.
+The seed is transactional and records completion in `dbo.SeedHistory`; it skips
+safely if already applied.
+
+The trusted operator provisions the initial administrator through the Flask
+CLI (`flask create-admin`); public registration cannot create ADMIN accounts.
+Customer accounts activate immediately. Rider and restaurant applications
+remain pending and cannot sign in until approved by an administrator.
 
 ## Schema overview
 
@@ -34,11 +47,11 @@ The domain tables are:
 - `DeliveryTrips`, `TripOrders`
 
 The migrations add primary/foreign keys, unique constraints, status and
-coordinate checks, indexes, computed totals, order-time address/item snapshots,
-and a trip-membership guard. `TripOrders` constraints ensure each order belongs
-to at most one trip and that a trip cannot mix restaurants or delivery types.
-The trigger rejects more than four Saver orders or more than one Express order
-per trip, and rejects adding to expired or closed trips.
+delivery-coordinate checks, indexes, computed totals, order-time address/item
+snapshots, and a trip-membership guard. `TripOrders` constraints ensure each
+order belongs to at most one trip and that a trip cannot mix restaurants or
+delivery types. The trigger rejects more than four Saver orders or more than
+one Express order per trip, and rejects adding to expired or closed trips.
 
 Saver matching by restaurant, Haversine distance, and the fixed 10-minute
 window, plus serializing batch creation/joining with a restaurant-row lock,

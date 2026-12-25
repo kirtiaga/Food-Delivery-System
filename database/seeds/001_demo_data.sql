@@ -25,10 +25,10 @@ BEGIN TRY
     IF NOT EXISTS (
         SELECT 1
         FROM dbo.SchemaMigrations
-        WHERE MigrationVersion = 2
+        WHERE MigrationVersion = 5
     )
     BEGIN
-        THROW 51100, N'Apply schema migrations 001 and 002 before the demo seed.', 1;
+        THROW 51100, N'Apply schema migrations 001 through 005 before the demo seed.', 1;
     END;
 
     DECLARE @Now datetime2(3) = SYSUTCDATETIME();
@@ -113,14 +113,14 @@ BEGIN TRY
     );
 
     INSERT INTO dbo.Restaurants
-        (CityId, Name, AddressText, Latitude, Longitude)
+        (CityId, Name, AddressText)
     OUTPUT INSERTED.RestaurantId, INSERTED.Name
         INTO @Restaurants (RestaurantId, Name)
     VALUES
-        (@BengaluruCityId, N'Curry Corner', N'12 Sample Road, Bengaluru', 12.971600, 77.594600),
-        (@BengaluruCityId, N'Green Bowl', N'25 Garden Street, Bengaluru', 12.935200, 77.624500),
-        (@BengaluruCityId, N'Coastal Kitchen', N'8 Lake View Road, Bengaluru', 12.985000, 77.605000),
-        (@BengaluruCityId, N'Dosa House', N'41 Market Lane, Bengaluru', 12.950000, 77.580000);
+        (@BengaluruCityId, N'Curry Corner', N'12 Sample Road, Bengaluru'),
+        (@BengaluruCityId, N'Green Bowl', N'25 Garden Street, Bengaluru'),
+        (@BengaluruCityId, N'Coastal Kitchen', N'8 Lake View Road, Bengaluru'),
+        (@BengaluruCityId, N'Dosa House', N'41 Market Lane, Bengaluru');
 
     DECLARE @CurryCornerId bigint;
     DECLARE @GreenBowlId bigint;

@@ -40,3 +40,11 @@ Each dated entry is stored as a separate file under `changes/YYYY-MM-DD/`.
 ### 2026-12-21
 
 - [08:41 +05:30 - Review backend foundation and define feature PR workflow](changes/2026-12-21/0841-review-backend-and-automate-feature-prs.md)
+- [12:07 +05:30 - Implement full-stack authentication](changes/2026-12-21/1207-implement-authentication.md)
+- [14:49 +05:30 - Document project startup workflow](changes/2026-12-21/1449-start-project-workflow.md)
+- [15:52 +05:30 - Add admin-approved rider and restaurant onboarding](changes/2026-12-21/1552-add-role-approval-onboarding.md)
+- [18:41 +05:30 - Use typed restaurant cities and remove restaurant coordinates](changes/2026-12-21/1841-typed-cities-remove-restaurant-coordinates.md)
+
+### 2026-12-24
+
+- [23:06 +05:30 - Resolve authentication PR review feedback](changes/2026-12-24/2306-resolve-authentication-pr-review-feedback.md)

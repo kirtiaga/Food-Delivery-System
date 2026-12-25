@@ -17,3 +17,31 @@ temporary limitations.
 - Needed next step: Implement the Saver matching service using Haversine
   distance and a restaurant-row lock; add boundary and concurrency tests.
 - Workaround: None; the SQL seed data demonstrates valid scenarios only.
+
+## Add server-side JWT session revocation
+
+- Status: open
+- Added: 2026-12-21
+- Affected area: Flask authentication, logout, and refresh-token security
+- Reason: Logout clears the browser cookies but does not revoke a copied JWT.
+  An access token can remain usable for up to 15 minutes and a refresh token
+  for up to 7 days if either is stolen.
+- Needed next step: Select and implement persistent token revocation or refresh
+  token rotation using a reviewed SQL Server migration; cover logout and token
+  replay behavior in tests.
+- Workaround: Browser logout removes the local cookies; rotate `JWT_SECRET_KEY`
+  to invalidate all outstanding tokens during an emergency.
+
+## Clean expired authentication rate-limit rows and split admin pages
+
+- Status: open
+- Added: 2026-12-24
+- Affected area: SQL Server authentication throttling and React admin UI
+- Reason: PR #1 feedback also identified long-term cleanup of persistent rate
+  limit records and the large `App.jsx` module. The current change fixes auth
+  rate limiting and duplicate/paged application requests but does not add a
+  scheduled cleanup process or move pages into separate modules.
+- Needed next step: Define a supported SQL Server cleanup mechanism and extract
+  application pages after agreeing on the frontend module boundaries.
+- Workaround: Rate-limit rows are keyed by a SHA-256 digest and remain small at
+  current project scale; admins can use the paged queue.

@@ -1,0 +1,48 @@
+import click
+from sqlalchemy.exc import IntegrityError
+from werkzeug.security import generate_password_hash
+
+from .extensions import db
+from .models import User
+from .validation import is_valid_email
+
+
+def register_commands(app):
+    @app.cli.command("create-admin")
+    def create_admin():
+        """Provision an administrator; this command is not exposed over HTTP."""
+        full_name = click.prompt("Administrator full name").strip()
+        email = click.prompt("Administrator email").strip().lower()
+        password = click.prompt(
+            "Administrator password",
+            hide_input=True,
+            confirmation_prompt=True,
+        )
+
+        if not 1 <= len(full_name) <= 120:
+            raise click.ClickException("Full name must be between 1 and 120 characters.")
+        if not is_valid_email(email):
+            raise click.ClickException("Enter a valid email address.")
+        if not 12 <= len(password) <= 128:
+            raise click.ClickException("Password must be between 12 and 128 characters.")
+        if db.session.execute(db.select(User).where(User.email == email)).scalar_one_or_none():
+            raise click.ClickException("An account with that email already exists.")
+
+        admin = User(
+            full_name=full_name,
+            email=email,
+            password_hash=generate_password_hash(password),
+            role="ADMIN",
+            is_active=True,
+            approval_status="APPROVED",
+        )
+        db.session.add(admin)
+        try:
+            db.session.commit()
+        except IntegrityError as error:
+            db.session.rollback()
+            raise click.ClickException(
+                "The administrator could not be created; verify the email and database constraints."
+            ) from error
+
+        click.echo(f"Administrator {email} was provisioned.")
