@@ -78,6 +78,21 @@ temporary limitations.
 - Validation: Catalog API and frontend tests passed; SQL-backed read-only
   catalog request passed against `FoodDelivery_Test`.
 
+## Resolve customer experience QA findings
+
+- Status: complete
+- Added: 2026-12-26
+- Completed: 2026-12-26
+- Affected area: Customer tracking, restaurant menu and cart, rider polling,
+  administrator application review
+- Resolution: Refresh responses are sequenced to ignore stale results, loaded
+  order details remain visible through transient refresh failures, menus load
+  independently from cart requests, and customers can clear a cart before
+  switching restaurants. Admin application pagination stays aligned after
+  decisions, and menu quantity controls have item-specific accessible names.
+- Validation: Frontend tests, production build, lint, and formatting checks
+  passed.
+
 ## Implement customer addresses, cart, and order placement
 
 - Status: complete
