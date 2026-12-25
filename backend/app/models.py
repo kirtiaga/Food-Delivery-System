@@ -35,7 +35,9 @@ class User(db.Model):
     password_hash = db.Column("PasswordHash", db.Unicode(255), nullable=False)
     role = db.Column("UserRole", db.String(12), nullable=False)
     is_active = db.Column("IsActive", db.Boolean, nullable=False, default=True)
-    approval_status = db.Column("ApprovalStatus", db.String(10), nullable=False, default="APPROVED")
+    approval_status = db.Column(
+        "ApprovalStatus", db.String(10), nullable=False, default="APPROVED"
+    )
     created_at = db.Column(
         "CreatedAt",
         db.DateTime,
@@ -149,7 +151,9 @@ class CustomerAddress(db.Model):
 class CustomerCart(db.Model):
     __tablename__ = "CustomerCarts"
     __table_args__ = (
-        db.UniqueConstraint("CartId", "RestaurantId", name="UQ_CustomerCarts_Id_Restaurant"),
+        db.UniqueConstraint(
+            "CartId", "RestaurantId", name="UQ_CustomerCarts_Id_Restaurant"
+        ),
         {"schema": "dbo"},
     )
 
@@ -205,7 +209,9 @@ class CustomerCartItem(db.Model):
             "MenuItemId",
             name="UQ_CustomerCartItems_Cart_MenuItem",
         ),
-        db.CheckConstraint("Quantity BETWEEN 1 AND 99", name="CK_CustomerCartItems_Quantity"),
+        db.CheckConstraint(
+            "Quantity BETWEEN 1 AND 99", name="CK_CustomerCartItems_Quantity"
+        ),
         {"schema": "dbo"},
     )
 
@@ -293,6 +299,12 @@ class CustomerOrder(db.Model):
             "DeliveryType",
             name="UQ_Orders_Id_Restaurant_Type",
         ),
+        db.UniqueConstraint(
+            "OrderId",
+            "CustomerUserId",
+            "RestaurantId",
+            name="UQ_Orders_Id_Customer_Restaurant",
+        ),
         db.ForeignKeyConstraint(
             ["CustomerAddressId", "CustomerUserId"],
             ["dbo.CustomerAddresses.AddressId", "dbo.CustomerAddresses.CustomerUserId"],
@@ -329,20 +341,28 @@ class CustomerOrder(db.Model):
     subtotal_amount = db.Column("SubtotalAmount", db.Numeric(12, 2), nullable=False)
     delivery_fee = db.Column("DeliveryFee", db.Numeric(12, 2), nullable=False)
     tax_amount = db.Column("TaxAmount", db.Numeric(12, 2), nullable=False, default=0)
-    discount_amount = db.Column("DiscountAmount", db.Numeric(12, 2), nullable=False, default=0)
+    discount_amount = db.Column(
+        "DiscountAmount", db.Numeric(12, 2), nullable=False, default=0
+    )
     grand_total = db.Column(
         "GrandTotal",
         db.Numeric(12, 2),
-        db.Computed("SubtotalAmount + DeliveryFee + TaxAmount - DiscountAmount", persisted=True),
+        db.Computed(
+            "SubtotalAmount + DeliveryFee + TaxAmount - DiscountAmount", persisted=True
+        ),
     )
     delivery_address_snapshot = db.Column(
         "DeliveryAddressSnapshot",
         db.Unicode(500),
         nullable=False,
     )
-    delivery_city_snapshot = db.Column("DeliveryCitySnapshot", db.Unicode(100), nullable=False)
+    delivery_city_snapshot = db.Column(
+        "DeliveryCitySnapshot", db.Unicode(100), nullable=False
+    )
     delivery_latitude = db.Column("DeliveryLatitude", db.Numeric(9, 6), nullable=False)
-    delivery_longitude = db.Column("DeliveryLongitude", db.Numeric(9, 6), nullable=False)
+    delivery_longitude = db.Column(
+        "DeliveryLongitude", db.Numeric(9, 6), nullable=False
+    )
     placed_at = db.Column(
         "PlacedAt",
         db.DateTime,
@@ -373,12 +393,62 @@ class OrderItem(db.Model):
         db.ForeignKey("dbo.MenuItems.MenuItemId"),
     )
     item_name_snapshot = db.Column("ItemNameSnapshot", db.Unicode(150), nullable=False)
-    unit_price_snapshot = db.Column("UnitPriceSnapshot", db.Numeric(10, 2), nullable=False)
+    unit_price_snapshot = db.Column(
+        "UnitPriceSnapshot", db.Numeric(10, 2), nullable=False
+    )
     quantity = db.Column("Quantity", db.Integer, nullable=False)
     line_total = db.Column(
         "LineTotal",
         db.Numeric(12, 2),
         db.Computed("UnitPriceSnapshot * Quantity", persisted=True),
+    )
+
+
+class CustomerReview(db.Model):
+    __tablename__ = "CustomerReviews"
+    __table_args__ = (
+        db.UniqueConstraint("OrderId", name="UQ_CustomerReviews_Order"),
+        db.ForeignKeyConstraint(
+            ["OrderId", "CustomerUserId", "RestaurantId"],
+            [
+                "dbo.Orders.OrderId",
+                "dbo.Orders.CustomerUserId",
+                "dbo.Orders.RestaurantId",
+            ],
+            name="FK_CustomerReviews_OrderOwnerRestaurant",
+        ),
+        db.CheckConstraint("Rating BETWEEN 1 AND 5", name="CK_CustomerReviews_Rating"),
+        {"schema": "dbo"},
+    )
+
+    id = db.Column(
+        "ReviewId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        primary_key=True,
+        autoincrement=True,
+    )
+    order_id = db.Column(
+        "OrderId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        nullable=False,
+    )
+    customer_user_id = db.Column(
+        "CustomerUserId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        nullable=False,
+    )
+    restaurant_id = db.Column(
+        "RestaurantId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        nullable=False,
+    )
+    rating = db.Column("Rating", db.SmallInteger, nullable=False)
+    comment = db.Column("Comment", db.Unicode(1000))
+    created_at = db.Column(
+        "CreatedAt",
+        db.DateTime,
+        nullable=False,
+        default=lambda: datetime.now(UTC).replace(tzinfo=None),
     )
 
 
@@ -401,7 +471,9 @@ class Payment(db.Model):
     payment_method = db.Column("PaymentMethod", db.String(10), nullable=False)
     payment_status = db.Column("PaymentStatus", db.String(12), nullable=False)
     amount = db.Column("Amount", db.Numeric(12, 2), nullable=False)
-    currency_code = db.Column("CurrencyCode", db.String(3), nullable=False, default="INR")
+    currency_code = db.Column(
+        "CurrencyCode", db.String(3), nullable=False, default="INR"
+    )
     paid_at = db.Column("PaidAt", db.DateTime)
 
 
@@ -409,7 +481,9 @@ class TripOrder(db.Model):
     __tablename__ = "TripOrders"
     __table_args__ = (
         db.UniqueConstraint("OrderId", name="UQ_TripOrders_Order"),
-        db.UniqueConstraint("TripId", "DropSequence", name="UQ_TripOrders_DropSequence"),
+        db.UniqueConstraint(
+            "TripId", "DropSequence", name="UQ_TripOrders_DropSequence"
+        ),
         db.ForeignKeyConstraint(
             ["TripId", "RestaurantId", "DeliveryType"],
             [
@@ -421,7 +495,11 @@ class TripOrder(db.Model):
         ),
         db.ForeignKeyConstraint(
             ["OrderId", "RestaurantId", "DeliveryType"],
-            ["dbo.Orders.OrderId", "dbo.Orders.RestaurantId", "dbo.Orders.DeliveryType"],
+            [
+                "dbo.Orders.OrderId",
+                "dbo.Orders.RestaurantId",
+                "dbo.Orders.DeliveryType",
+            ],
             name="FK_TripOrders_OrderRestaurantType",
         ),
         {"schema": "dbo"},

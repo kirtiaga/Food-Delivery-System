@@ -83,3 +83,4 @@ Each dated entry is stored as a separate file under `changes/YYYY-MM-DD/`.
 ### 2026-12-26
 
 - [00:14 +05:30 - Rotate refresh tokens and reject replay](changes/2026-12-26/0014-refresh-token-rotation.md)
+- [01:20 +05:30 - Add delivered customer order reviews](changes/2026-12-26/0109-customer-order-reviews.md)

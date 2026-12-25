@@ -13,6 +13,7 @@ import {
   RestaurantMenuPage as MenuPage,
 } from './pages/RestaurantPages.jsx';
 import { AdminApplicationsPage } from './pages/AdminApplicationsPage.jsx';
+import { CustomerOrderReviewForm } from './pages/CustomerOrderReviewForm.jsx';
 
 import {
   createCustomerAddress,
@@ -1537,6 +1538,13 @@ function CustomerOrdersPage() {
               <p className="customer-order-total">
                 Total <strong>₹{order.grandTotal}</strong>
               </p>
+              {order.status === 'DELIVERED' && (
+                <CustomerOrderReviewForm
+                  onSubmitted={load}
+                  orderId={order.id}
+                  review={order.review}
+                />
+              )}
               <div className="customer-order-actions">
                 <Link className="secondary-button button-link" to="/orders">
                   All orders

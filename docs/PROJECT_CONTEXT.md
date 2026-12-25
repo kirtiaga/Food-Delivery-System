@@ -103,9 +103,12 @@ The trip/batch status applies to Express and Saver:
 4. Checkout
 5. Order tracking
 6. My orders
+7. Review a delivered order
 
 Tracking updates order status and, for Saver, batch countdown and order count.
-The cancel action appears only while cancellation is allowed.
+The cancel action appears only while cancellation is allowed. Customers can
+leave one 1–5 rating and optional comment after an order is delivered, and can
+see their review in that order's details.
 
 ## Restaurant screens
 
@@ -154,6 +157,7 @@ preparing. Delivered appears for one nearest-first drop at a time.
 - `orders`
 - `order_items`
 - `payments`
+- `customer_reviews`
 
 Use SQL Server migrations or ordered versioned SQL scripts. Apply constraints,
 indexes, transactions, and foreign keys that preserve business rules.
@@ -175,6 +179,7 @@ SQLAlchemy models do not create or migrate database tables.
 - `POST /api/orders`
 - `GET /api/orders`
 - `GET /api/orders/:id`
+- `POST /api/orders/:id/review`
 - `PATCH /api/orders/:id/status`
 - `GET /api/trips/available`
 - `POST /api/trips/:id/accept`
@@ -195,7 +200,9 @@ to customers.
 Customers can list and view only their own orders. Order detail includes the
 persisted status timeline, order item snapshots, COD payment status, and Saver
 trip status/countdown. Customers may cancel an order while it is `PLACED`; a
-Saver order can be cancelled only while its trip remains open.
+Saver order can be cancelled only while its trip remains open. A customer may
+create one review for an owned order after its persisted status becomes
+`DELIVERED`; the review includes a rating from 1 to 5 and an optional comment.
 
 ## Roles and security
 

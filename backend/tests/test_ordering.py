@@ -11,6 +11,7 @@ from backend.app.models import (
     CustomerCart,
     CustomerCartItem,
     CustomerOrder,
+    CustomerReview,
     DeliveryTrip,
     MenuItem,
     OrderItem,
@@ -114,7 +115,9 @@ def _create_address(
     is_default=True,
 ):
     with app.app_context():
-        city = db.session.execute(db.select(City).where(City.name == city_name)).scalar_one()
+        city = db.session.execute(
+            db.select(City).where(City.name == city_name)
+        ).scalar_one()
         address = CustomerAddress(
             customer_user_id=customer_id,
             city_id=city.id,
@@ -177,7 +180,9 @@ def test_customer_saves_address_without_exposing_coordinates(client, app):
     assert addresses.json["addresses"][0]["isDefault"] is True
     with app.app_context():
         address = db.session.execute(
-            db.select(CustomerAddress).where(CustomerAddress.customer_user_id == customer_id)
+            db.select(CustomerAddress).where(
+                CustomerAddress.customer_user_id == customer_id
+            )
         ).scalar_one()
         assert address.latitude == Decimal("26.912400")
 
@@ -186,7 +191,9 @@ def test_customer_saves_address_without_exposing_coordinates(client, app):
     ("latitude", "longitude"),
     [(None, 75.0), (91, 75.0), (26.0, -181), ("not-a-coordinate", 75.0), (True, 75.0)],
 )
-def test_customer_address_requires_valid_delivery_location(client, app, latitude, longitude):
+def test_customer_address_requires_valid_delivery_location(
+    client, app, latitude, longitude
+):
     _create_user(app)
     _login(client)
     response = _post(
@@ -349,10 +356,14 @@ def test_express_order_uses_server_prices_and_persists_order_payment_and_trip(
     assert client.get("/api/customer/cart").json["cart"] is None
     with app.app_context():
         order = db.session.execute(
-            db.select(CustomerOrder).where(CustomerOrder.order_number == order_data["orderNumber"])
+            db.select(CustomerOrder).where(
+                CustomerOrder.order_number == order_data["orderNumber"]
+            )
         ).scalar_one()
         items = (
-            db.session.execute(db.select(OrderItem).where(OrderItem.order_id == order.id))
+            db.session.execute(
+                db.select(OrderItem).where(OrderItem.order_id == order.id)
+            )
             .scalars()
             .all()
         )
@@ -405,7 +416,9 @@ def test_saver_orders_join_same_restaurant_batch_within_300_meters(client, app):
     assert second.status_code == 201
     with app.app_context():
         trips = (
-            db.session.execute(db.select(DeliveryTrip).where(DeliveryTrip.delivery_type == "SAVER"))
+            db.session.execute(
+                db.select(DeliveryTrip).where(DeliveryTrip.delivery_type == "SAVER")
+            )
             .scalars()
             .all()
         )
@@ -413,7 +426,9 @@ def test_saver_orders_join_same_restaurant_batch_within_300_meters(client, app):
         assert trips[0].trip_status == "OPEN"
         assert trips[0].closes_at - trips[0].opened_at == timedelta(minutes=10)
         members = (
-            db.session.execute(db.select(TripOrder).where(TripOrder.trip_id == trips[0].id))
+            db.session.execute(
+                db.select(TripOrder).where(TripOrder.trip_id == trips[0].id)
+            )
             .scalars()
             .all()
         )
@@ -507,7 +522,13 @@ def test_cancelled_saver_member_does_not_use_batch_capacity(client, app):
             .scalars()
             .all()
         )
-        assert [membership.drop_sequence for membership in memberships] == [1, 2, 3, 4, 5]
+        assert [membership.drop_sequence for membership in memberships] == [
+            1,
+            2,
+            3,
+            4,
+            5,
+        ]
         active_count = db.session.execute(
             db.select(db.func.count())
             .select_from(TripOrder)
@@ -540,11 +561,140 @@ def test_order_requires_customer_owned_address_and_available_cart(client, app):
     unavailable = _place_order(client, owner_address_id)
 
     assert unavailable.status_code == 409
-    assert client.get("/api/customer/cart").json["cart"]["items"][0]["available"] is False
+    assert (
+        client.get("/api/customer/cart").json["cart"]["items"][0]["available"] is False
+    )
     with app.app_context():
         assert db.session.execute(db.select(CustomerOrder)).scalars().all() == []
         assert db.session.execute(db.select(CustomerCart)).scalars().first() is not None
-        assert db.session.execute(db.select(CustomerCartItem)).scalars().first() is not None
+        assert (
+            db.session.execute(db.select(CustomerCartItem)).scalars().first()
+            is not None
+        )
+
+
+def test_customer_can_review_a_delivered_order_once(client, app):
+    customer_id = _create_user(app)
+    restaurant_id, menu_item_id, _ = _create_restaurant(app)
+    address_id = _create_address(app, customer_id)
+    _login(client)
+    _add_to_cart(client, restaurant_id, menu_item_id)
+    placed = _place_order(client, address_id)
+    order_id = placed.json["order"]["id"]
+    with app.app_context():
+        order = db.session.get(CustomerOrder, order_id)
+        order.order_status = "DELIVERED"
+        db.session.commit()
+
+    created = _post(
+        client,
+        f"/api/orders/{order_id}/review",
+        json={"rating": 5, "comment": "  Great meal and delivery.  "},
+    )
+    duplicate = _post(
+        client,
+        f"/api/orders/{order_id}/review",
+        json={"rating": 4, "comment": "A second review."},
+    )
+    detail = client.get(f"/api/orders/{order_id}")
+    order_list = client.get("/api/orders")
+
+    assert created.status_code == 201
+    assert created.json["review"]["rating"] == 5
+    assert created.json["review"]["comment"] == "Great meal and delivery."
+    assert duplicate.status_code == 409
+    assert detail.json["order"]["review"] == created.json["review"]
+    assert order_list.json["orders"][0]["review"] == created.json["review"]
+    with app.app_context():
+        reviews = (
+            db.session.execute(
+                db.select(CustomerReview).where(CustomerReview.order_id == order_id)
+            )
+            .scalars()
+            .all()
+        )
+        assert len(reviews) == 1
+
+
+def test_customer_cannot_review_an_undelivered_or_another_customers_order(client, app):
+    customer_id = _create_user(app, email="owner@example.test")
+    _create_user(app, email="other@example.test")
+    restaurant_id, menu_item_id, _ = _create_restaurant(app)
+    address_id = _create_address(app, customer_id)
+    _login(client, email="owner@example.test")
+    _add_to_cart(client, restaurant_id, menu_item_id)
+    order_id = _place_order(client, address_id).json["order"]["id"]
+
+    undelivered = _post(
+        client,
+        f"/api/orders/{order_id}/review",
+        json={"rating": 5},
+    )
+    with app.app_context():
+        order = db.session.get(CustomerOrder, order_id)
+        order.order_status = "DELIVERED"
+        db.session.commit()
+    _login(client, email="other@example.test")
+    not_owned = _post(
+        client,
+        f"/api/orders/{order_id}/review",
+        json={"rating": 5},
+    )
+
+    assert undelivered.status_code == 409
+    assert not_owned.status_code == 404
+
+
+@pytest.mark.parametrize("rating", [0, 6, 1.5, "5", True, None])
+def test_customer_review_requires_an_integer_rating_from_one_to_five(
+    client, app, rating
+):
+    _create_user(app)
+    _login(client)
+
+    response = _post(client, "/api/orders/1/review", json={"rating": rating})
+
+    assert response.status_code == 400
+
+
+def test_customer_review_validates_optional_comment(client, app):
+    _create_user(app)
+    _login(client)
+
+    too_long = _post(
+        client,
+        "/api/orders/1/review",
+        json={"rating": 5, "comment": "x" * 1001},
+    )
+    invalid_type = _post(
+        client,
+        "/api/orders/1/review",
+        json={"rating": 5, "comment": 5},
+    )
+    valid_unicode_boundary = _post(
+        client,
+        "/api/orders/1/review",
+        json={"rating": 5, "comment": "😀" * 500},
+    )
+    invalid_unicode_length = _post(
+        client,
+        "/api/orders/1/review",
+        json={"rating": 5, "comment": "😀" * 501},
+    )
+
+    assert too_long.status_code == 400
+    assert invalid_type.status_code == 400
+    assert valid_unicode_boundary.status_code == 404
+    assert invalid_unicode_length.status_code == 400
+
+
+def test_non_customer_cannot_submit_customer_order_review(client, app):
+    _create_user(app, role="RESTAURANT", email="restaurant@example.test")
+    _login(client, role="RESTAURANT", email="restaurant@example.test")
+
+    response = _post(client, "/api/orders/1/review", json={"rating": 5})
+
+    assert response.status_code == 403
 
 
 @pytest.mark.parametrize(
@@ -564,7 +714,9 @@ def test_order_rejects_unsupported_checkout_options(client, app, payload, status
     assert response.status_code == status
 
 
-def test_cart_rejects_invalid_quantity_and_new_orders_require_nonempty_cart(client, app):
+def test_cart_rejects_invalid_quantity_and_new_orders_require_nonempty_cart(
+    client, app
+):
     customer_id = _create_user(app)
     restaurant_id, menu_item_id, _ = _create_restaurant(app)
     address_id = _create_address(app, customer_id)

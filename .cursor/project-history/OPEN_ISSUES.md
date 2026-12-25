@@ -54,6 +54,18 @@ temporary limitations.
 - Validation: `backend/tests/test_auth.py` passed, including the focused
   refresh-token replay test.
 
+## Implement customer order reviews
+
+- Status: complete
+- Added: 2026-12-26
+- Completed: 2026-12-26
+- Affected area: Customer order details, Flask API, SQLAlchemy model, SQL Server
+- Resolution: Customers can submit one 1–5 rating with an optional comment
+  after an owned order reaches `DELIVERED`. The existing `CustomerReviews`
+  table enforces uniqueness and order/customer/restaurant ownership; order
+  detail and history responses include the saved review.
+- Validation: Ordering API tests and frontend review-flow tests passed.
+
 ## Implement customer addresses, cart, and order placement
 
 - Status: complete

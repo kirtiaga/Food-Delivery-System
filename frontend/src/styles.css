@@ -1286,6 +1286,93 @@ h2 {
   margin: 18px 0 24px;
 }
 
+.customer-review-panel,
+.customer-review-summary {
+  display: grid;
+  gap: 14px;
+  margin: 22px 0;
+  padding: 18px;
+  border: 1px solid #dce8e4;
+  border-radius: 12px;
+  background: #f8fbfa;
+}
+
+.customer-review-panel h3,
+.customer-review-summary h3,
+.customer-review-summary p {
+  margin: 0;
+}
+
+.customer-review-panel form {
+  display: grid;
+  gap: 16px;
+}
+
+.customer-review-rating {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.customer-review-rating legend {
+  margin-bottom: 8px;
+  font-weight: 700;
+}
+
+.customer-review-rating-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.customer-review-rating-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 10px;
+  border: 1px solid #cbdad5;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.customer-review-rating-options input {
+  accent-color: #087e68;
+}
+
+.customer-review-comment {
+  display: grid;
+  gap: 7px;
+  font-weight: 600;
+}
+
+.customer-review-comment textarea {
+  min-height: 92px;
+  padding: 10px 12px;
+  border: 1px solid #cbdad5;
+  border-radius: 8px;
+  font: inherit;
+  resize: vertical;
+}
+
+.customer-review-stars {
+  color: #9a6500;
+  letter-spacing: 2px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .customer-order-actions {
   border-top: 1px solid #e4ece9;
   padding-top: 18px;
