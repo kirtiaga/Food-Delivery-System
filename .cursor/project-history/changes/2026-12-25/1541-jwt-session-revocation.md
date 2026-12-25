@@ -47,12 +47,11 @@ JWTs remain usable until expiry.
 **Validation:**
 
 - Ruff: passed.
+- Ruff format check: passed.
 - Python compile check: passed.
 - `git diff --check`: passed.
 - Prettier on this entry: passed.
 - Black check: hung and was stopped; equivalent Ruff formatter check passed.
-- Prettier on the existing project history and database README: reported
-  formatting differences; no broad reformat was applied.
 - SQL Server migration: not run.
 
 **Tests:**
@@ -62,8 +61,9 @@ JWTs remain usable until expiry.
 
 **Commit/push:**
 
-- Commit: not performed
-- Push: not performed
+- Commit: `37e9abf` - `feat(auth): revoke logged-out JWT sessions`
+- Push: `origin/feature/jwt-session-revocation`
+- Pull request: [#6 - Revoke JWT sessions on logout](https://github.com/kirtiaga/Food-Delivery-System/pull/6)
 
 **Follow-up:** Apply migration 007 and schedule the revocation cleanup command
 in each deployed environment.
