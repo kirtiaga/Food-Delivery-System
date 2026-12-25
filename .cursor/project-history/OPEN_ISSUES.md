@@ -43,13 +43,15 @@ temporary limitations.
 
 ## Implement customer addresses, cart, and order placement
 
-- Status: in progress
+- Status: complete
 - Added: 2026-12-21
+- Completed: 2026-12-25
 - Affected area: Customer ordering, Flask API, SQL Server persistence, React
   checkout
-- Reason: PR #3 is merged into `dev` and its SQLite behavior tests pass, but
-  SQL-backed order placement has not been exercised end to end.
-- Needed next step: Verify address, cart, and order placement against the
-  configured `FoodDelivery_Test` SQL Server database.
-- Workaround: Backend behavior tests use SQLite and migration/schema checks
-  pass against `FoodDelivery_Test`.
+- Resolution: Applied migration 008 to the configured `FoodDelivery_Test`
+  database to reconcile its legacy version-005 cart schema with the current
+  authentication and ordering schema. The migration schema check passed.
+  Verified SQL-backed login, cart addition, and Express COD order placement
+  through Flask; the order item, payment, and trip records were present during
+  the check. Removed the uniquely identified verification user's linked order
+  fixture afterward and confirmed no verification user or order remained.
