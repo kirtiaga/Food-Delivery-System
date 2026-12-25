@@ -64,7 +64,8 @@ unrated API values, rated discovery cards, and the "No reviews yet" state.
 
 **Commit/push:**
 
-- Commit: not performed
-- Push: not performed
+- Commit: `df3a61c` (`feat(catalog): show restaurant rating summaries`)
+- Push: `origin/feature/restaurant-rating-summary`
+- Pull request: [#11](https://github.com/kirtiaga/Food-Delivery-System/pull/11), open against `feature/customer-order-reviews`; wait for the user's approval before merging.
 
 **Follow-up:** None.
