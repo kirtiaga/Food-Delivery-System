@@ -1,5 +1,6 @@
 from datetime import datetime
 
+from flask_jwt_extended import decode_token
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from backend.app.extensions import db
@@ -472,6 +473,49 @@ def test_session_restoration_and_refresh_are_csrf_protected(client):
     assert refreshed.status_code == 200
     assert refreshed.json["user"]["role"] == "CUSTOMER"
     assert client.get("/api/auth/me").status_code == 200
+
+
+def test_refresh_rotates_the_token_and_rejects_replay(client, app):
+    assert _register(client).status_code == 201
+    original_refresh = client.get_cookie("refresh_token_cookie", path="/api/auth")
+    original_csrf = client.get_cookie("csrf_refresh_token")
+    assert original_refresh is not None
+    assert original_csrf is not None
+    with app.app_context():
+        original_jti = decode_token(original_refresh.value)["jti"]
+
+    rotated = client.post(
+        "/api/auth/refresh",
+        headers={"X-CSRF-TOKEN": original_csrf.value},
+    )
+
+    assert rotated.status_code == 200
+    replacement_refresh = client.get_cookie("refresh_token_cookie", path="/api/auth")
+    replacement_csrf = client.get_cookie("csrf_refresh_token")
+    assert replacement_refresh is not None
+    assert replacement_csrf is not None
+    assert replacement_refresh.value != original_refresh.value
+    with app.app_context():
+        assert db.session.get(RevokedJWT, original_jti) is not None
+
+    assert (
+        client.post(
+            "/api/auth/refresh",
+            headers={"X-CSRF-TOKEN": replacement_csrf.value},
+        ).status_code
+        == 200
+    )
+
+    client.set_cookie("refresh_token_cookie", original_refresh.value, path="/api/auth")
+    client.set_cookie("csrf_refresh_token", original_csrf.value)
+    replayed = client.post(
+        "/api/auth/refresh",
+        headers={"X-CSRF-TOKEN": original_csrf.value},
+    )
+
+    assert replayed.status_code == 401
+    assert client.get_cookie("access_token_cookie") is None
+    assert client.get_cookie("refresh_token_cookie", path="/api/auth") is None
 
 
 def test_logout_requires_csrf_and_clears_session(client):

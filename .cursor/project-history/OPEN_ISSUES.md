@@ -41,6 +41,19 @@ temporary limitations.
 - Workaround: Expired rows no longer affect throttling decisions, but remain
   stored until the cleanup command runs.
 
+## Implement refresh-token rotation
+
+- Status: complete
+- Added: 2026-12-21
+- Completed: 2026-12-26
+- Affected area: JWT authentication and session security
+- Resolution: Every successful refresh revokes the presented refresh token
+  and issues replacement access and refresh cookies in the same database
+  transaction. Replayed tokens are rejected, and a concurrent duplicate
+  refresh loses on the revocation table's unique JTI key.
+- Validation: `backend/tests/test_auth.py` passed, including the focused
+  refresh-token replay test.
+
 ## Implement customer addresses, cart, and order placement
 
 - Status: complete

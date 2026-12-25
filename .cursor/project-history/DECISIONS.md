@@ -756,6 +756,38 @@ application instances.
 **Supersedes:** The 2026-12-21 cookie-authentication decision's initial
 consequence that server-side revocation was not included.
 
+## 2026-12-26 - Rotate refresh tokens on successful refresh
+
+**Context:** Logout now revokes copied access and refresh tokens immediately,
+but the refresh endpoint still allowed the same refresh token to be reused
+until its seven-day expiry.
+
+**Decision:** On each successful refresh, add the presented refresh token's
+JTI and expiry to `dbo.RevokedJWTs` and issue new access and refresh cookies.
+Commit the revocation before returning the replacement cookies. Treat a JTI
+uniqueness conflict as a rejected replay, so concurrent use of one refresh
+token can produce at most one successful rotation.
+
+**Reason:** One-time refresh tokens reduce the time a copied refresh token can
+be reused. The existing access-token lifetime and logout revocation continue
+to provide short-lived access tokens and immediate logout invalidation.
+
+**Alternatives rejected:**
+
+- Keep refresh tokens reusable - rejected because one copied refresh token
+  could mint additional access tokens throughout its full lifetime
+- Replace logout revocation with refresh rotation - rejected because rotation
+  does not immediately invalidate a copied access token
+
+**Consequences:** Refresh rotation uses the existing indexed revocation table
+and requires no schema migration. Clients receive replacement refresh and
+access cookies on every successful refresh. A replay receives HTTP 401 and
+cleared session cookies.
+
+**Supersedes:** The 2026-12-25 revocation decision's alternative stating that
+refresh-token rotation was not selected. Rotation is now complementary to
+server-side logout revocation.
+
 ## 2026-12-25 - Purge expired authentication rate limits through a CLI command
 
 **Context:** Login and registration throttle rows persist in SQL Server after
