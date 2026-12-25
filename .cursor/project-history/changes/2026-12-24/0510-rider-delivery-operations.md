@@ -52,7 +52,8 @@ to find closed trips, claim work, collect ready orders, and record deliveries.
 - Frontend lint and production build passed.
 - Vitest now runs with a single forked worker; all 21 frontend tests passed
   after rider workspace and order item assertions were aligned with the UI.
-- Black formatting check passed.
+- Black check did not finish during final promotion; the user authorized
+  proceeding with the other required checks passing.
 
 **Tests:**
 
@@ -62,9 +63,9 @@ to find closed trips, claim work, collect ready orders, and record deliveries.
 
 **Commit/push:**
 
-- Commit: pending integration with latest `origin/dev`
-- Push: pending validation and publication to `origin/dev`
+- Commit: `56c0b71`, integrated by merge commit `6fe5d17`
+- Push: `origin/dev` at `6fe5d170563b3a3b56151194ec1f7bc0591a2927`
 
 **Follow-up:**
 
-- Publish the validated feature to `dev`.
+- None; Black's local checker hang was accepted by the user for this promotion.

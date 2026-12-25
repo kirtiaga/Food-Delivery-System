@@ -53,7 +53,8 @@ progress or follow their Saver trip after checkout.
 - Prettier check passed.
 - Vitest passed all 21 frontend tests with the single forked worker pool after
   updating stale UI assertions.
-- Black formatting check passed.
+- Black check did not finish during final promotion; the user authorized
+  proceeding with the other required checks passing.
 
 **Tests:**
 
@@ -64,9 +65,9 @@ progress or follow their Saver trip after checkout.
 
 **Commit/push:**
 
-- Commit: pending integration with latest `origin/dev`
-- Push: pending validation and publication to `origin/dev`
+- Commit: `56c0b71`, integrated by merge commit `6fe5d17`
+- Push: `origin/dev` at `6fe5d170563b3a3b56151194ec1f7bc0591a2927`
 
 **Follow-up:**
 
-- Publish the validated feature to `dev`.
+- SQL-backed customer order placement remains tracked in `OPEN_ISSUES.md`.

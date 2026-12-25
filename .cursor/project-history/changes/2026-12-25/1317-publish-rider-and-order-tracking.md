@@ -1,6 +1,6 @@
 ## 2026-12-25 13:17 +05:30 - Publish rider operations and order tracking
 
-**Status:** in progress
+**Status:** complete
 
 **Requested by:** User
 
@@ -78,10 +78,10 @@ ignored local files out of the commit.
 
 **Commit/push:**
 
-- Commit: `56c0b71` on `feature/rider-delivery-operations`; merge commit pending
-- Push: pending to `origin/dev` after validation and review.
+- Commit: `56c0b71` on `feature/rider-delivery-operations`; merge commit `6fe5d17`
+- Push: `origin/dev` at `6fe5d170563b3a3b56151194ec1f7bc0591a2927`
 
 **Follow-up:**
 
-- Black validation remains blocked by a local checker hang. Promotion proceeds
-  under the user's explicit direction; no other follow-up remains.
+- None. Black validation remains documented as a local checker hang accepted
+  by the user for this promotion.
