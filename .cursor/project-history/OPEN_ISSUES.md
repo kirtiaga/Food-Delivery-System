@@ -30,6 +30,18 @@ temporary limitations.
 - Workaround: Rate-limit keys are hashed and the admin queue is paged; neither
   removes the need for scheduled cleanup or page decomposition.
 
+## Schedule expired JWT revocation cleanup
+
+- Status: open
+- Added: 2026-12-25
+- Affected area: SQL Server authentication operations
+- Reason: Revoked JWT rows remain useful until each token expires, then need
+  periodic cleanup to keep the blocklist table bounded.
+- Needed next step: Schedule
+  `flask --app backend.app purge-expired-revoked-jwts` on the deployment host.
+- Workaround: Expired rows do not authorize tokens, but remain stored until
+  the cleanup command runs.
+
 ## Implement customer addresses, cart, and order placement
 
 - Status: in progress

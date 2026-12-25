@@ -24,7 +24,8 @@ JWTs remain usable until expiry.
   logout, expired-access logout, and revocation cleanup.
 - `database/README.md` - document migration 007.
 - `.cursor/project-history/DECISIONS.md` - record the selected revocation design.
-- `.cursor/project-history/OPEN_ISSUES.md` - record pending test validation.
+- `.cursor/project-history/OPEN_ISSUES.md` - close the revocation issue and
+  track deployment cleanup scheduling.
 - `.cursor/project-history/CHANGE_LOG.md` - index this entry.
 
 **Files removed:**
