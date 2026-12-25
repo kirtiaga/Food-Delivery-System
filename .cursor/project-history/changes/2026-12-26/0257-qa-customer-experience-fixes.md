@@ -46,7 +46,9 @@ labels.
 
 **Commit/push:**
 
-- Commit: not performed
-- Push: not performed
+- Commit: `ec7dce7` - fix(frontend): resolve customer experience QA findings
+- Push: `origin/bugfix/qa-customer-experience`
+- Pull request: [#12](https://github.com/kirtiaga/Food-Delivery-System/pull/12)
+  targeting `feature/restaurant-rating-summary`; open and awaiting review.
 
-**Follow-up:** Changes are ready for review on the current bugfix branch.
+**Follow-up:** Wait for review and approval. Do not merge until approved.
