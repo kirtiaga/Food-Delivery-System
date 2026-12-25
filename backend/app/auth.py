@@ -8,6 +8,7 @@ from flask_jwt_extended import (
     create_access_token,
     create_refresh_token,
     decode_token,
+    get_jwt,
     get_jwt_identity,
     jwt_required,
     set_access_cookies,
@@ -148,6 +149,22 @@ def current_user_from_token() -> User | None:
     )
 
 
+def _revoked_jwt_from_claims(claims: dict[str, Any]) -> RevokedJWT | None:
+    jti = claims.get("jti")
+    expires_at = claims.get("exp")
+    if (
+        not isinstance(jti, str)
+        or not jti
+        or not isinstance(expires_at, (int, float))
+        or isinstance(expires_at, bool)
+    ):
+        return None
+    return RevokedJWT(
+        jti=jti,
+        expires_at=datetime.fromtimestamp(expires_at, UTC).replace(tzinfo=None),
+    )
+
+
 def _revoked_jwt_from_cookie(raw_token: str | None) -> RevokedJWT | None:
     if not raw_token:
         return None
@@ -155,14 +172,7 @@ def _revoked_jwt_from_cookie(raw_token: str | None) -> RevokedJWT | None:
         claims = decode_token(raw_token, allow_expired=True)
     except (InvalidTokenError, JWTDecodeError):
         return None
-    jti = claims.get("jti")
-    expires_at = claims.get("exp")
-    if not isinstance(jti, str) or not isinstance(expires_at, (int, float)):
-        return None
-    return RevokedJWT(
-        jti=jti,
-        expires_at=datetime.fromtimestamp(expires_at, UTC).replace(tzinfo=None),
-    )
+    return _revoked_jwt_from_claims(claims)
 
 
 def _admin_user() -> User | None:
@@ -495,12 +505,31 @@ def refresh_session():
         unset_jwt_cookies(response)
         return response, 401
 
+    revoked = _revoked_jwt_from_claims(get_jwt())
+    if revoked is None:
+        response = jsonify(error="The refresh token is no longer valid.")
+        unset_jwt_cookies(response)
+        return response, 401
+
     response = jsonify(user=user.to_public_dict())
     set_access_cookies(
         response,
         create_access_token(identity=str(user.id)),
         max_age=_cookie_max_age("JWT_ACCESS_TOKEN_EXPIRES"),
     )
+    set_refresh_cookies(
+        response,
+        create_refresh_token(identity=str(user.id)),
+        max_age=_cookie_max_age("JWT_REFRESH_TOKEN_EXPIRES"),
+    )
+    db.session.add(revoked)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        response = jsonify(error="The refresh token is no longer valid.")
+        unset_jwt_cookies(response)
+        return response, 401
     return response
 
 

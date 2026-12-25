@@ -2,7 +2,8 @@ import os
 from collections.abc import Mapping
 from datetime import timedelta
 
-from flask import Flask
+from flask import Flask, jsonify
+from flask_jwt_extended import unset_jwt_cookies
 
 from .auth import auth_blueprint
 from .catalog import catalog_blueprint
@@ -66,6 +67,12 @@ def create_app(test_config: Mapping[str, object] | None = None) -> Flask:
     @jwt.token_in_blocklist_loader
     def is_revoked(_jwt_header, jwt_payload):
         return db.session.get(RevokedJWT, jwt_payload["jti"]) is not None
+
+    @jwt.revoked_token_loader
+    def revoked_token_response(_jwt_header, _jwt_payload):
+        response = jsonify(error="The token is no longer valid.")
+        unset_jwt_cookies(response)
+        return response, 401
 
     register_commands(app)
     app.register_blueprint(auth_blueprint, url_prefix="/api/auth")
