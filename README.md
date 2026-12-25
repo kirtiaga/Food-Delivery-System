@@ -132,6 +132,38 @@ Customer ordering endpoints (approved CUSTOMER session required):
 - `DELETE /api/customer/cart` - clear the cart
 - `POST /api/orders` - place an Express or Saver COD order
 
+Restaurant order operations (approved RESTAURANT session with an active
+restaurant membership required):
+
+- `GET /api/restaurant/orders` - list incoming and active orders for the
+  restaurant memberships owned by the signed-in user, including item
+  snapshots, delivery details, and totals
+- `PATCH /api/orders/<orderId>/status` - accept (`PLACED` to `ACCEPTED`),
+  reject (`PLACED` to `CANCELLED`), or start preparation (`ACCEPTED` to
+  `PREPARING`); rejection cancels the pending COD payment
+
+The restaurant workspace refreshes automatically every 10 seconds and also
+provides a manual refresh action.
+
+Restaurant menu management (approved RESTAURANT session with an active
+restaurant membership required):
+
+- `GET /api/restaurant/menu` - list active menu items for the user's
+  restaurant memberships
+- `POST /api/restaurant/menu` - add a named menu item, optional description,
+  and price to an associated restaurant
+- `PUT /api/restaurant/menu-items/<menuItemId>` - update an active menu item's
+  price for an associated restaurant
+
+Menu prices are validated and stored by Flask. Price changes apply to future
+orders; existing orders keep their saved item-price snapshots.
+
+If `GET /api/restaurant/orders` returns 404 after updating the code, restart
+the Flask backend so it registers the new blueprint. For sample incoming
+orders on each eligible restaurant account, apply
+`database/seeds/004_restaurant_incoming_orders.sql` to `FoodDelivery_Test`
+after migrations 001–005 and seed 001.
+
 The browser requests location only when a customer saves a delivery address;
 coordinates are not shown as editable fields or sent to a third party. The
 server validates address ownership and current menu availability, calculates
@@ -199,5 +231,5 @@ already active Flask foundation work.
 
 ## Next setup
 
-- Implement Saver batching and the restaurant/rider operations
+- Implement the remaining Saver batching and rider operations
 - Add end-to-end coverage across the authenticated customer journeys

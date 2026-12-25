@@ -147,6 +147,35 @@ export function placeCustomerOrder(addressId, deliveryType) {
   });
 }
 
+export function getRestaurantOrders() {
+  return request('/api/restaurant/orders');
+}
+
+export function updateRestaurantOrderStatus(orderId, status) {
+  return request(`/api/orders/${encodeURIComponent(orderId)}/status`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status }),
+  });
+}
+
+export function getRestaurantMenus() {
+  return request('/api/restaurant/menu');
+}
+
+export function createRestaurantMenuItem(restaurantId, item) {
+  return request('/api/restaurant/menu', {
+    method: 'POST',
+    body: JSON.stringify({ restaurantId, ...item }),
+  });
+}
+
+export function updateRestaurantMenuItemPrice(menuItemId, price) {
+  return request(`/api/restaurant/menu-items/${encodeURIComponent(menuItemId)}`, {
+    method: 'PUT',
+    body: JSON.stringify({ price }),
+  });
+}
+
 export async function getCurrentUser() {
   try {
     const response = await request('/api/auth/me');

@@ -980,3 +980,299 @@ h2 {
     justify-items: start;
   }
 }
+.restaurant-orders-panel {
+  width: min(100%, 1050px);
+  margin: 52px auto 0;
+}
+
+.restaurant-orders-heading,
+.restaurant-order-header,
+.restaurant-order-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.restaurant-orders-heading h1 {
+  margin: 8px 0;
+  color: var(--ink, #102e2b);
+  font-size: clamp(28px, 4vw, 38px);
+}
+
+.restaurant-orders-empty,
+.restaurant-order-card {
+  margin-top: 22px;
+  padding: 24px;
+  border: 1px solid #dce8e4;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 12px 30px rgb(18 55 49 / 5%);
+}
+
+.restaurant-orders-empty h2,
+.restaurant-order-header h2 {
+  margin: 4px 0 8px;
+  color: #12332f;
+}
+
+.restaurant-order-meta,
+.restaurant-orders-empty p,
+.restaurant-order-address {
+  color: #5b706b;
+}
+
+.order-status {
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: #edf4f1;
+  color: #176d5f;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.status-placed {
+  background: #fff3dc;
+  color: #8b5b0b;
+}
+
+.restaurant-order-items {
+  display: grid;
+  gap: 10px;
+  margin: 20px 0;
+  padding: 16px 0;
+  border-top: 1px solid #e8efec;
+  border-bottom: 1px solid #e8efec;
+  list-style: none;
+}
+
+.restaurant-order-items li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.restaurant-order-footer {
+  flex-wrap: wrap;
+  margin-top: 18px;
+}
+
+.restaurant-order-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.restaurant-menu-workspace {
+  margin-top: 44px;
+  padding-top: 32px;
+  border-top: 1px solid #e2ebe7;
+}
+
+.restaurant-menu-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.restaurant-menu-heading h2 {
+  margin: 6px 0 0;
+  color: #12332f;
+}
+
+.restaurant-menu-add-form {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: end;
+  gap: 14px;
+  padding: 20px;
+  border: 1px solid #dce8e4;
+  border-radius: 14px;
+  background: #f8fbfa;
+}
+
+.restaurant-menu-add-form h3 {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: #12332f;
+}
+
+.restaurant-menu-add-form label,
+.restaurant-managed-menu label {
+  display: grid;
+  gap: 7px;
+  color: #405b55;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.restaurant-menu-add-form input,
+.restaurant-menu-add-form select,
+.restaurant-managed-menu input {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 11px;
+  border: 1px solid #cbdad5;
+  border-radius: 8px;
+  background: #fff;
+  color: #15352f;
+  font: inherit;
+}
+
+.restaurant-menu-add-form > button {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.restaurant-menu-card {
+  margin-top: 18px;
+  padding: 20px 22px;
+  border: 1px solid #dce8e4;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.restaurant-menu-card h3 {
+  margin: 0;
+  color: #12332f;
+}
+
+.restaurant-menu-card-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.restaurant-menu-count {
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #edf5f1;
+  color: #52706a;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.restaurant-managed-menu {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.restaurant-managed-menu li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(130px, 170px) auto;
+  align-items: center;
+  gap: 18px;
+  padding-top: 12px;
+  border-top: 1px solid #e8efec;
+}
+
+.restaurant-managed-menu-details {
+  display: grid;
+  gap: 4px;
+  color: #15352f;
+}
+
+.restaurant-managed-menu-details span,
+.restaurant-menu-empty {
+  color: #61746f;
+  font-size: 14px;
+}
+
+.restaurant-menu-price-editor {
+  display: grid;
+  gap: 6px;
+}
+
+.restaurant-menu-price-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding-left: 11px;
+  border: 1px solid #cbdad5;
+  border-radius: 8px;
+  background: #fff;
+  color: #61746f;
+}
+
+.restaurant-menu-price-input input {
+  min-height: 40px;
+  padding: 8px 9px 8px 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+}
+
+.restaurant-menu-price-input:focus-within {
+  border-color: #07866f;
+  box-shadow: 0 0 0 3px rgb(7 134 111 / 12%);
+}
+
+.save-menu-price-button {
+  min-width: 112px;
+  justify-self: end;
+  white-space: nowrap;
+}
+
+.restaurant-menu-notice {
+  color: #11715f;
+  font-weight: 600;
+}
+
+.reject-button {
+  color: #b83232;
+}
+
+@media (max-width: 600px) {
+  .restaurant-orders-heading,
+  .restaurant-order-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .restaurant-order-card {
+    padding: 18px;
+  }
+
+  .restaurant-menu-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .restaurant-menu-add-form {
+    grid-template-columns: 1fr;
+    padding: 18px;
+  }
+
+  .restaurant-managed-menu li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px;
+  }
+
+  .restaurant-managed-menu-details {
+    grid-column: 1 / -1;
+  }
+
+  .restaurant-menu-price-editor {
+    grid-template-columns: auto minmax(90px, 130px);
+    align-items: center;
+  }
+
+  .save-menu-price-button {
+    min-width: 100px;
+  }
+}
+
+@media (min-width: 601px) and (max-width: 880px) {
+  .restaurant-menu-add-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

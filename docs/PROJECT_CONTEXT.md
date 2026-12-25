@@ -118,6 +118,15 @@ The restaurant can accept or reject placed orders and mark accepted orders
 preparing. The restaurant can move all batch orders one stage as a convenience
 operation only when each individual transition is valid.
 
+The restaurant workspace reads active orders through
+`GET /api/restaurant/orders`. Restaurant status changes use
+`PATCH /api/orders/:id/status`, with ownership and lifecycle transitions
+validated by the server. Rejecting a placed order cancels its pending payment.
+Restaurant users can list, add, and change prices for active menu items in
+their own restaurant memberships through the `/api/restaurant/menu` endpoints.
+Menu price changes affect future orders; placed-order item snapshots remain
+unchanged.
+
 ## Rider screens
 
 1. Login

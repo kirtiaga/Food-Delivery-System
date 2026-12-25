@@ -12,12 +12,17 @@ import {
   getApplications,
   getCustomerCart,
   getCurrentUser,
+  getRestaurantOrders,
+  getRestaurantMenus,
   login,
   logout,
   placeCustomerOrder,
   removeCartItem,
   register,
   updateCartItem,
+  updateRestaurantOrderStatus,
+  createRestaurantMenuItem,
+  updateRestaurantMenuItemPrice,
 } from './api.js';
 
 const AuthContext = createContext(null);
@@ -432,7 +437,6 @@ function HomePage() {
   }
 
   const descriptions = {
-    RESTAURANT: 'Your restaurant workspace is ready for incoming orders.',
     RIDER: 'Your rider workspace is ready for delivery trips.',
   };
 
@@ -468,6 +472,11 @@ function HomePage() {
       )}
       {user.role === 'CUSTOMER' ? (
         <CatalogPage selectedCity={selectedCity} />
+      ) : user.role === 'RESTAURANT' ? (
+        <>
+          <RestaurantOrdersWorkspace />
+          <RestaurantMenuWorkspace />
+        </>
       ) : (
         <section className="welcome-panel">
           <div className="welcome-icon" aria-hidden="true">
@@ -480,6 +489,342 @@ function HomePage() {
         </section>
       )}
     </main>
+  );
+}
+
+function RestaurantOrdersWorkspace() {
+  const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [updatingId, setUpdatingId] = useState(null);
+
+  const loadOrders = useCallback(async () => {
+    setError('');
+    try {
+      const response = await getRestaurantOrders();
+      setOrders(response.orders);
+    } catch {
+      setError('We couldn’t load orders right now. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const initialLoad = window.setTimeout(loadOrders, 0);
+    const interval = window.setInterval(loadOrders, 10000);
+    return () => {
+      window.clearTimeout(initialLoad);
+      window.clearInterval(interval);
+    };
+  }, [loadOrders]);
+
+  async function changeStatus(orderId, status) {
+    setUpdatingId(orderId);
+    setError('');
+    try {
+      await updateRestaurantOrderStatus(orderId, status);
+      await loadOrders();
+    } catch {
+      setError('We couldn’t update this order. Please refresh and try again.');
+    } finally {
+      setUpdatingId(null);
+    }
+  }
+
+  return (
+    <section aria-labelledby="restaurant-orders-title" className="restaurant-orders-panel">
+      <div className="restaurant-orders-heading">
+        <div>
+          <p className="eyebrow">Restaurant workspace</p>
+          <h1 id="restaurant-orders-title">Incoming and active orders</h1>
+          <p className="intro">
+            Review new orders and keep customers up to date as you prepare them.
+          </p>
+        </div>
+        <button className="secondary-button" disabled={loading} onClick={loadOrders} type="button">
+          Refresh orders
+        </button>
+      </div>
+      {error && orders.length > 0 && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+      {loading ? (
+        <LoadingState />
+      ) : error && orders.length === 0 ? (
+        <div className="restaurant-orders-empty" role="alert">
+          <h2>Orders couldn’t load</h2>
+          <p>{error}</p>
+          <button className="secondary-button" onClick={loadOrders} type="button">
+            Try again
+          </button>
+        </div>
+      ) : orders.length === 0 ? (
+        <div className="restaurant-orders-empty">
+          <h2>No active orders</h2>
+          <p>New orders will appear here when customers check out.</p>
+        </div>
+      ) : (
+        <div className="restaurant-orders-list">
+          {orders.map((order) => (
+            <article className="restaurant-order-card" key={order.id}>
+              <header className="restaurant-order-header">
+                <div>
+                  <p className="eyebrow">{order.restaurant}</p>
+                  <h2>Order {order.orderNumber}</h2>
+                  <p className="restaurant-order-meta">
+                    {order.deliveryType} · {order.deliveryCity} ·{' '}
+                    {new Date(order.placedAt).toLocaleString()}
+                  </p>
+                </div>
+                <span className={`order-status status-${order.status.toLowerCase()}`}>
+                  {order.status === 'CANCELLED' ? 'Rejected' : order.status}
+                </span>
+              </header>
+              <ul className="restaurant-order-items">
+                {order.items.map((item, index) => (
+                  <li key={`${order.id}-${index}`}>
+                    <span>
+                      {item.quantity} × {item.name}
+                    </span>
+                    <span>₹{item.lineTotal}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="restaurant-order-address">Deliver to: {order.deliveryAddress}</p>
+              <div className="restaurant-order-footer">
+                <strong>Total ₹{order.grandTotal} · Cash on delivery</strong>
+                <div className="restaurant-order-actions">
+                  {order.status === 'PLACED' && (
+                    <>
+                      <button
+                        className="secondary-button reject-button"
+                        disabled={updatingId === order.id}
+                        onClick={() => changeStatus(order.id, 'CANCELLED')}
+                        type="button"
+                      >
+                        Reject
+                      </button>
+                      <button
+                        className="primary-button"
+                        disabled={updatingId === order.id}
+                        onClick={() => changeStatus(order.id, 'ACCEPTED')}
+                        type="button"
+                      >
+                        Accept order
+                      </button>
+                    </>
+                  )}
+                  {order.status === 'ACCEPTED' && (
+                    <button
+                      className="primary-button"
+                      disabled={updatingId === order.id}
+                      onClick={() => changeStatus(order.id, 'PREPARING')}
+                      type="button"
+                    >
+                      Start preparing
+                    </button>
+                  )}
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function RestaurantMenuWorkspace() {
+  const [restaurants, setRestaurants] = useState([]);
+  const [restaurantId, setRestaurantId] = useState('');
+  const [prices, setPrices] = useState({});
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const loadMenus = useCallback(async () => {
+    setError('');
+    try {
+      const response = await getRestaurantMenus();
+      setRestaurants(response.restaurants);
+      setPrices(
+        Object.fromEntries(
+          response.restaurants.flatMap((restaurant) =>
+            restaurant.items.map((item) => [item.id, item.price]),
+          ),
+        ),
+      );
+      setRestaurantId((current) => current || String(response.restaurants[0]?.id || ''));
+    } catch {
+      setError('We couldn’t load your menu. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const initialLoad = window.setTimeout(loadMenus, 0);
+    return () => window.clearTimeout(initialLoad);
+  }, [loadMenus]);
+
+  async function addMenuItem(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    setSaving(true);
+    setError('');
+    setNotice('');
+    try {
+      await createRestaurantMenuItem(Number(restaurantId), {
+        name: String(formData.get('name')).trim(),
+        description: String(formData.get('description')).trim(),
+        price: String(formData.get('price')),
+      });
+      form.reset();
+      setNotice('Menu item added.');
+      await loadMenus();
+    } catch (saveError) {
+      setError(
+        saveError instanceof Error ? saveError.message : 'The menu item could not be added.',
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function savePrice(menuItemId) {
+    setSaving(true);
+    setError('');
+    setNotice('');
+    try {
+      await updateRestaurantMenuItemPrice(menuItemId, prices[menuItemId]);
+      setNotice('Menu price updated.');
+      await loadMenus();
+    } catch (saveError) {
+      setError(
+        saveError instanceof Error ? saveError.message : 'The menu price could not be updated.',
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section aria-labelledby="restaurant-menu-title" className="restaurant-menu-workspace">
+      <div className="restaurant-menu-heading">
+        <div>
+          <p className="eyebrow">Manage your menu</p>
+          <h2 id="restaurant-menu-title">Menu items and prices</h2>
+        </div>
+        <button className="secondary-button" disabled={loading} onClick={loadMenus} type="button">
+          Refresh menu
+        </button>
+      </div>
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p className="restaurant-menu-notice" role="status">
+          {notice}
+        </p>
+      )}
+      {loading ? (
+        <LoadingState />
+      ) : (
+        <>
+          <form className="restaurant-menu-add-form" onSubmit={addMenuItem}>
+            <h3>Add a menu item</h3>
+            <label>
+              Restaurant
+              <select
+                onChange={(event) => setRestaurantId(event.target.value)}
+                required
+                value={restaurantId}
+              >
+                {restaurants.map((restaurant) => (
+                  <option key={restaurant.id} value={restaurant.id}>
+                    {restaurant.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Item name
+              <input maxLength="150" name="name" required />
+            </label>
+            <label>
+              Description
+              <input maxLength="500" name="description" />
+            </label>
+            <label>
+              Price (₹)
+              <input max="99999999.99" min="0" name="price" required step="0.01" type="number" />
+            </label>
+            <button className="primary-button" disabled={saving || !restaurantId} type="submit">
+              {saving ? 'Saving…' : 'Add item'}
+            </button>
+          </form>
+          {restaurants.map((restaurant) => (
+            <article className="restaurant-menu-card" key={restaurant.id}>
+              <div className="restaurant-menu-card-heading">
+                <h3>{restaurant.name}</h3>
+                <span className="restaurant-menu-count">
+                  {restaurant.items.length} {restaurant.items.length === 1 ? 'item' : 'items'}
+                </span>
+              </div>
+              {restaurant.items.length === 0 ? (
+                <p className="restaurant-menu-empty">No items yet. Add the first item above.</p>
+              ) : (
+                <ul className="restaurant-managed-menu">
+                  {restaurant.items.map((item) => (
+                    <li key={item.id}>
+                      <div className="restaurant-managed-menu-details">
+                        <strong>{item.name}</strong>
+                        {item.description && <span>{item.description}</span>}
+                      </div>
+                      <div className="restaurant-menu-price-editor">
+                        <label htmlFor={`menu-price-${item.id}`}>Price</label>
+                        <div className="restaurant-menu-price-input">
+                          <span aria-hidden="true">₹</span>
+                          <input
+                            id={`menu-price-${item.id}`}
+                            max="99999999.99"
+                            min="0"
+                            onChange={(event) =>
+                              setPrices((current) => ({
+                                ...current,
+                                [item.id]: event.target.value,
+                              }))
+                            }
+                            step="0.01"
+                            type="number"
+                            value={prices[item.id] ?? item.price}
+                          />
+                        </div>
+                      </div>
+                      <button
+                        className="secondary-button save-menu-price-button"
+                        disabled={saving || String(prices[item.id] ?? item.price) === item.price}
+                        onClick={() => savePrice(item.id)}
+                        type="button"
+                      >
+                        Save price
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </article>
+          ))}
+        </>
+      )}
+    </section>
   );
 }
 

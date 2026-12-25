@@ -30,6 +30,7 @@ def _distance_meters(
     )
     return 2 * EARTH_RADIUS_METERS * math.asin(math.sqrt(min(1.0, haversine)))
 
+
 def close_expired_saver_trips(now: datetime | None = None) -> int:
     current_time = now or utc_now()
     trips = (
@@ -76,6 +77,7 @@ def _add_to_trip(
     *,
     drop_sequence: int,
     now: datetime,
+    close_when_full: bool = False,
 ) -> DeliveryTrip:
     db.session.add(
         TripOrder(
@@ -86,7 +88,7 @@ def _add_to_trip(
             drop_sequence=drop_sequence,
         )
     )
-    if trip.delivery_type == "SAVER" and drop_sequence >= SAVER_BATCH_LIMIT:
+    if trip.delivery_type == "SAVER" and close_when_full:
         trip.trip_status = "CLOSED"
         trip.closed_at = now
     db.session.flush()
@@ -115,7 +117,7 @@ def trip_for_order(*, order: CustomerOrder, now: datetime) -> DeliveryTrip:
         .all()
     )
     for trip in candidates:
-        member_count = db.session.execute(
+        active_member_count = db.session.execute(
             db.select(func.count())
             .select_from(TripOrder)
             .join(CustomerOrder, CustomerOrder.id == TripOrder.order_id)
@@ -124,8 +126,12 @@ def trip_for_order(*, order: CustomerOrder, now: datetime) -> DeliveryTrip:
                 CustomerOrder.order_status != "CANCELLED",
             )
         ).scalar_one()
-        if member_count >= SAVER_BATCH_LIMIT:
+        if active_member_count >= SAVER_BATCH_LIMIT:
             continue
+        highest_sequence = db.session.execute(
+            db.select(func.max(TripOrder.drop_sequence)).where(TripOrder.trip_id == trip.id)
+        ).scalar_one()
+        available_sequence = (highest_sequence or 0) + 1
         if trip.anchor_latitude is None or trip.anchor_longitude is None:
             continue
         distance = _distance_meters(
@@ -135,7 +141,13 @@ def trip_for_order(*, order: CustomerOrder, now: datetime) -> DeliveryTrip:
             order.delivery_longitude,
         )
         if distance <= SAVER_RADIUS_METERS:
-            return _add_to_trip(trip, order, drop_sequence=member_count + 1, now=now)
+            return _add_to_trip(
+                trip,
+                order,
+                drop_sequence=available_sequence,
+                now=now,
+                close_when_full=active_member_count + 1 >= SAVER_BATCH_LIMIT,
+            )
 
     trip = _open_trip(order=order, now=now, status="OPEN")
     return _add_to_trip(trip, order, drop_sequence=1, now=now)

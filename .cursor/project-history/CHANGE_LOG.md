@@ -52,6 +52,18 @@ Each dated entry is stored as a separate file under `changes/YYYY-MM-DD/`.
 
 - [14:43 +05:30 - Implement customer addresses and ordering](changes/2026-12-22/1443-customer-address-cart-ordering.md)
 
+### 2026-12-23
+
+- [23:29 +05:30 - Add restaurant order operations](changes/2026-12-23/2329-restaurant-order-operations.md)
+- [23:53 +05:30 - Add restaurant order demo data](changes/2026-12-23/2353-restaurant-order-demo-data.md)
+
+### 2026-12-24
+
+- [00:02 +05:30 - Hide technical order request errors](changes/2026-12-24/0002-hide-technical-order-errors.md)
+- [00:16 +05:30 - Add restaurant menu management](changes/2026-12-24/0016-restaurant-menu-management.md)
+- [00:48 +05:30 - Restore the local restaurant API](changes/2026-12-24/0048-restore-local-restaurant-api.md)
+- [02:35 +05:30 - Polish restaurant menu controls](changes/2026-12-24/0235-polish-restaurant-menu-controls.md)
+
 ### 2026-12-24
 
 - [23:06 +05:30 - Resolve authentication PR review feedback](changes/2026-12-24/2306-resolve-authentication-pr-review-feedback.md)
@@ -60,3 +72,4 @@ Each dated entry is stored as a separate file under `changes/YYYY-MM-DD/`.
 ### 2026-12-25
 
 - [02:50 +05:30 - Resolve customer ordering PR review feedback](changes/2026-12-25/0250-resolve-ordering-pr-review-feedback.md)
+- [03:00 +05:30 - Resolve restaurant operations PR review feedback](changes/2026-12-25/0300-resolve-restaurant-operations-pr-review-feedback.md)
