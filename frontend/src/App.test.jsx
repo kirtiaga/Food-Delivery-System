@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import App from './App.jsx';
@@ -9,6 +9,20 @@ function jsonResponse(body, status = 200) {
     status,
     headers: { get: () => 'application/json' },
     json: async () => body,
+  };
+}
+
+function riderApplication(id) {
+  return {
+    user: {
+      id,
+      fullName: `Rider ${id}`,
+      email: `rider${id}@example.com`,
+      phone: '+919876543210',
+      role: 'RIDER',
+    },
+    status: 'PENDING',
+    vehicleType: 'BICYCLE',
   };
 }
 
@@ -379,6 +393,176 @@ describe('authentication screens', () => {
     );
     expect(decisionCall[1].method).toBe('POST');
     expect(JSON.parse(decisionCall[1].body)).toEqual({ decision: 'APPROVE' });
+  });
+
+  it('uses the remaining application count for pagination after a decision', async () => {
+    let pendingApplications = Array.from({ length: 51 }, (_, index) => riderApplication(index + 1));
+    globalThis.fetch.mockImplementation(async (url) => {
+      if (url.endsWith('/me')) {
+        return jsonResponse({
+          user: { id: 1, fullName: 'Admin User', email: 'admin@example.com', role: 'ADMIN' },
+        });
+      }
+      if (url.includes('/applications?')) {
+        const offset = Number(new URL(url, window.location.origin).searchParams.get('offset'));
+        return jsonResponse({
+          applications: pendingApplications.slice(offset, offset + 50),
+          hasMore: offset + 50 < pendingApplications.length,
+        });
+      }
+      const decisionMatch = url.match(/\/applications\/(\d+)\/decision$/);
+      if (decisionMatch) {
+        const userId = Number(decisionMatch[1]);
+        pendingApplications = pendingApplications.filter(
+          (application) => application.user.id !== userId,
+        );
+        return jsonResponse({ user: { id: userId }, approvalStatus: 'APPROVED' });
+      }
+      return jsonResponse({}, 404);
+    });
+
+    window.history.pushState({}, '', '/');
+    render(<App />);
+    expect(await screen.findByText('Rider 1')).toBeVisible();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Approve' })[0]);
+    await waitFor(() => expect(screen.queryByText('Rider 1')).not.toBeInTheDocument());
+
+    expect(screen.queryByText('There are no pending applications.')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Load more applications' }));
+
+    expect(await screen.findByText('Rider 51')).toBeVisible();
+    const pageRequest = globalThis.fetch.mock.calls.find(([url]) => {
+      if (!url.includes('/applications?')) return false;
+      return new URL(url, window.location.origin).searchParams.get('offset') === '49';
+    });
+    expect(pageRequest).toBeDefined();
+  });
+
+  it('does not show an empty queue while more applications are available', async () => {
+    globalThis.fetch.mockImplementation(async (url) => {
+      if (url.endsWith('/me')) {
+        return jsonResponse({
+          user: { id: 1, fullName: 'Admin User', email: 'admin@example.com', role: 'ADMIN' },
+        });
+      }
+      if (url.includes('/applications?')) {
+        const offset = Number(new URL(url, window.location.origin).searchParams.get('offset'));
+        return jsonResponse({
+          applications: offset === 0 ? [riderApplication(1)] : [riderApplication(2)],
+          hasMore: offset === 0,
+        });
+      }
+      if (url.endsWith('/applications/1/decision')) {
+        return jsonResponse({ user: { id: 1 }, approvalStatus: 'APPROVED' });
+      }
+      return jsonResponse({}, 404);
+    });
+
+    window.history.pushState({}, '', '/');
+    render(<App />);
+    expect(await screen.findByText('Rider 1')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    await waitFor(() => expect(screen.queryByText('Rider 1')).not.toBeInTheDocument());
+
+    expect(screen.queryByText('There are no pending applications.')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Load more applications' })).toBeVisible();
+  });
+
+  it('shows the load error without also showing the no-applications empty state', async () => {
+    globalThis.fetch.mockImplementation(async (url) => {
+      if (url.endsWith('/me')) {
+        return jsonResponse({
+          user: { id: 1, fullName: 'Admin User', email: 'admin@example.com', role: 'ADMIN' },
+        });
+      }
+      if (url.includes('/applications?')) {
+        return jsonResponse({ error: 'Application queue unavailable.' }, 503);
+      }
+      return jsonResponse({}, 404);
+    });
+
+    window.history.pushState({}, '', '/');
+    render(<App />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Application queue unavailable.');
+    expect(screen.queryByText('There are no pending applications.')).not.toBeInTheDocument();
+  });
+
+  it('keeps the current application list visible and disables controls while loading more', async () => {
+    let resolveNextPage;
+    globalThis.fetch.mockImplementation(async (url) => {
+      if (url.endsWith('/me')) {
+        return jsonResponse({
+          user: { id: 1, fullName: 'Admin User', email: 'admin@example.com', role: 'ADMIN' },
+        });
+      }
+      if (url.includes('/applications?')) {
+        const offset = Number(new URL(url, window.location.origin).searchParams.get('offset'));
+        if (offset === 0) {
+          return jsonResponse({ applications: [riderApplication(1)], hasMore: true });
+        }
+        return new Promise((resolve) => {
+          resolveNextPage = () =>
+            resolve(jsonResponse({ applications: [riderApplication(2)], hasMore: false }));
+        });
+      }
+      return jsonResponse({}, 404);
+    });
+
+    window.history.pushState({}, '', '/');
+    render(<App />);
+    expect(await screen.findByText('Rider 1')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Load more applications' }));
+
+    expect(screen.getByText('Rider 1')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Loading more applications...' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Refresh applications' })).toBeDisabled();
+    await act(async () => resolveNextPage());
+    expect(await screen.findByText('Rider 2')).toBeVisible();
+  });
+
+  it('disables all application decisions while one review is in flight', async () => {
+    let resolveReview;
+    let decisionRequests = 0;
+    globalThis.fetch.mockImplementation(async (url) => {
+      if (url.endsWith('/me')) {
+        return jsonResponse({
+          user: { id: 1, fullName: 'Admin User', email: 'admin@example.com', role: 'ADMIN' },
+        });
+      }
+      if (url.includes('/applications?')) {
+        return jsonResponse({
+          applications: [riderApplication(1), riderApplication(2)],
+          hasMore: false,
+        });
+      }
+      const decisionMatch = url.match(/\/applications\/(\d+)\/decision$/);
+      if (decisionMatch) {
+        decisionRequests += 1;
+        const userId = Number(decisionMatch[1]);
+        if (userId === 1) {
+          return new Promise((resolve) => {
+            resolveReview = () =>
+              resolve(jsonResponse({ user: { id: userId }, approvalStatus: 'APPROVED' }));
+          });
+        }
+        return jsonResponse({ user: { id: userId }, approvalStatus: 'APPROVED' });
+      }
+      return jsonResponse({}, 404);
+    });
+
+    window.history.pushState({}, '', '/');
+    render(<App />);
+    expect(await screen.findByText('Rider 1')).toBeVisible();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Approve' })[0]);
+    await waitFor(() =>
+      expect(screen.getAllByRole('button', { name: 'Reject' })[1]).toBeDisabled(),
+    );
+    fireEvent.click(screen.getAllByRole('button', { name: 'Approve' })[1]);
+
+    expect(decisionRequests).toBe(1);
+    await act(async () => resolveReview());
+    expect(await screen.findByText('Rider 2')).toBeVisible();
   });
 
   it('restores a session with the refresh cookie', async () => {

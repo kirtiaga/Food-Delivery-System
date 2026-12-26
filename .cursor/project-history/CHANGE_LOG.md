@@ -78,3 +78,7 @@ Each dated entry is stored as a separate file under `changes/YYYY-MM-DD/`.
 - [15:41 +05:30 - Add JWT session revocation](changes/2026-12-25/1541-jwt-session-revocation.md)
 - [17:07 +05:30 - Clean expired authentication rate limits](changes/2026-12-25/1707-clean-expired-auth-rate-limits.md)
 - [17:56 +05:30 - Extract admin applications page](changes/2026-12-25/1756-extract-admin-applications-page.md)
+
+### 2026-12-26
+
+- [15:35 +05:30 - Resolve PR 8 administrator review comments](changes/2026-12-26/1535-resolve-pr-8-admin-review-comments.md)
