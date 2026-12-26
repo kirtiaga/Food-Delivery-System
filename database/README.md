@@ -3,7 +3,12 @@
 This folder contains ordered SQL Server schema migrations, a demo-data seed,
 and database-level verification checks.
 
-## Apply to the test database
+## Apply to a fresh or standard test database
+
+Use this sequence for a fresh database or one whose migration ledger matches
+the schema already applied. Do not use this sequence for the legacy cart
+schema described below; migration 006 would try to recreate its existing cart
+tables.
 
 Run the scripts in order against `FoodDelivery_Test` only:
 
@@ -51,12 +56,25 @@ rate-limit and JWT-revocation tables exist, records the current cart/JWT
 migrations when their schema is already present, and records version 008. It
 does not drop or rewrite customer data. Apply it after migrations 001 through
 007, including when those scripts report that a version is already applied.
-The matching database check verifies the tables, cart constraints, and JWT
-expiry index before exercising customer ordering through the application.
-For the legacy `FoodDelivery_Test` state where version 005 is recorded as
-`005_customer_carts` and both cart tables already exist, run migration 008
-directly after confirming that ledger and schema state. Do not rerun migration
-006 on that state because it would try to create the existing cart tables.
+The matching database check verifies the authentication, cart, order, payment,
+and trip tables, the cart foreign keys and uniqueness/quantity constraints,
+and the JWT expiry index before exercising customer ordering through the
+application.
+
+### Legacy `FoodDelivery_Test` with version-005 carts
+
+Use this path only after confirming that `dbo.SchemaMigrations` records
+version 5 as `005_customer_carts` and both `dbo.CustomerCarts` and
+`dbo.CustomerCartItems` already exist. Do not run migrations 006 or 007, or
+the standard command block above: migration 006 would recreate the existing
+cart tables, and migration 007 requires migration version 6 in the ledger.
+Migration 008 reconciles those ledger entries and ensures the authentication
+and JWT revocation tables exist.
+
+```powershell
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\008_auth_ordering_schema_compatibility.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\008_auth_ordering_schema_compatibility.sql
+```
 
 Migration 006 is required by the customer APIs under `/api/customer`: address
 list/create/update/deactivate, persistent cart read/add/update/remove/clear,

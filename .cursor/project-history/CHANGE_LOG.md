@@ -79,3 +79,7 @@ Each dated entry is stored as a separate file under `changes/YYYY-MM-DD/`.
 - [17:07 +05:30 - Clean expired authentication rate limits](changes/2026-12-25/1707-clean-expired-auth-rate-limits.md)
 - [17:56 +05:30 - Extract admin applications page](changes/2026-12-25/1756-extract-admin-applications-page.md)
 - [23:04 +05:30 - Verify customer ordering against SQL Server](changes/2026-12-25/2304-verify-sqlserver-ordering.md)
+
+### 2026-12-26
+
+- [14:53 +05:30 - Resolve PR 7 database review comments](changes/2026-12-26/1453-resolve-pr-7-database-review-comments.md)

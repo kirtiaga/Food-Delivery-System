@@ -14,8 +14,13 @@ IF OBJECT_ID(N'dbo.AuthRateLimits', N'U') IS NULL
    OR OBJECT_ID(N'dbo.CustomerCarts', N'U') IS NULL
    OR OBJECT_ID(N'dbo.CustomerCartItems', N'U') IS NULL
    OR OBJECT_ID(N'dbo.RevokedJWTs', N'U') IS NULL
+   OR OBJECT_ID(N'dbo.Orders', N'U') IS NULL
+   OR OBJECT_ID(N'dbo.OrderItems', N'U') IS NULL
+   OR OBJECT_ID(N'dbo.Payments', N'U') IS NULL
+   OR OBJECT_ID(N'dbo.DeliveryTrips', N'U') IS NULL
+   OR OBJECT_ID(N'dbo.TripOrders', N'U') IS NULL
 BEGIN
-    THROW 51052, N'The authentication and customer-ordering tables are incomplete.', 1;
+    THROW 51052, N'The authentication, cart, order, payment, and trip tables are incomplete.', 1;
 END;
 
 IF NOT EXISTS (
@@ -44,5 +49,29 @@ BEGIN
     THROW 51054, N'Customer cart item ownership constraints are missing.', 1;
 END;
 
-PRINT N'Authentication, cart, and order prerequisites are present.';
+IF NOT EXISTS (
+    SELECT 1
+    FROM sys.key_constraints
+    WHERE parent_object_id = OBJECT_ID(N'dbo.CustomerCarts')
+      AND name = N'UQ_CustomerCarts_Customer'
+      AND type = N'UQ'
+)
+   OR NOT EXISTS (
+    SELECT 1
+    FROM sys.key_constraints
+    WHERE parent_object_id = OBJECT_ID(N'dbo.CustomerCartItems')
+      AND name = N'UQ_CustomerCartItems_Cart_MenuItem'
+      AND type = N'UQ'
+)
+   OR NOT EXISTS (
+    SELECT 1
+    FROM sys.check_constraints
+    WHERE parent_object_id = OBJECT_ID(N'dbo.CustomerCartItems')
+      AND name = N'CK_CustomerCartItems_Quantity'
+)
+BEGIN
+    THROW 51055, N'Customer cart uniqueness and quantity constraints are missing.', 1;
+END;
+
+PRINT N'Authentication, cart, order, payment, and trip prerequisites are present.';
 GO
