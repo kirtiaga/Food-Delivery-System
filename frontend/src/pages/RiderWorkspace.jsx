@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { usePolling } from '../usePolling.js';
+import { orderStatusLabel } from '../orderStatus.js';
 import { ConfirmAction } from './ConfirmAction.jsx';
 import { HistoryPanel } from './HistoryPanel.jsx';
 import { cashCollected } from '../cashCollected.js';
@@ -92,8 +93,8 @@ export function RiderWorkspace() {
   const pendingDrop = currentTrip?.orders.find((order) => order.status === 'OUT_FOR_DELIVERY');
   const pickupReady =
     currentTrip?.status === 'ASSIGNED' &&
-    currentTrip.orders.some((order) => order.status === 'PREPARING') &&
-    currentTrip.orders.every((order) => ['PREPARING', 'CANCELLED'].includes(order.status));
+    currentTrip.orders.some((order) => order.status === 'PREPARED') &&
+    currentTrip.orders.every((order) => ['PREPARED', 'CANCELLED'].includes(order.status));
 
   return (
     <section aria-labelledby="rider-workspace-title" className="rider-workspace">
@@ -101,7 +102,7 @@ export function RiderWorkspace() {
         <div>
           <p className="eyebrow">Rider workspace</p>
           <h1 id="rider-workspace-title">Your delivery trips</h1>
-          <p className="intro">Go available to see closed trips and deliver orders.</p>
+          <p className="intro">Go available to see prepared orders and deliver them.</p>
         </div>
         <button
           aria-pressed={available}
@@ -162,42 +163,51 @@ export function RiderWorkspace() {
               {currentTrip.status === 'IN_PROGRESS' ? 'On the way' : 'Assigned'}
             </span>
           </header>
-          <RiderNavigation
-            key={`${currentTrip.id}-${currentTrip.status}-${pendingDrop?.id || ''}`}
-            trip={currentTrip}
-          />
-          <ol className="rider-drop-list">
-            {currentTrip.orders.map((order, index) => (
-              <li className="rider-drop" key={order.id}>
-                <span aria-hidden="true" className="rider-drop-number">
-                  {index + 1}
-                </span>
-                <div className="rider-drop-content">
-                  <strong>Order {order.orderNumber}</strong>
-                  <span>
-                    {order.deliveryAddress}, {order.deliveryCity}
-                  </span>
-                  <small>
-                    {order.status.replaceAll('_', ' ')}
-                    {order.paymentMethod === 'ONLINE' &&
-                      (order.paymentStatus === 'PAID'
-                        ? ' · Paid online'
-                        : ` · Online payment ${String(order.paymentStatus || '').toLowerCase()}`)}
-                  </small>
-                </div>
-                <strong>₹{order.grandTotal}</strong>
-              </li>
-            ))}
-          </ol>
+          {currentTrip.status === 'ASSIGNED' && !pickupReady ? (
+            <p className="restaurant-order-meta" role="status">
+              Waiting for the restaurant to prepare all orders. The order details and pickup
+              confirmation will appear when the food is ready.
+            </p>
+          ) : (
+            <>
+              <RiderNavigation
+                key={`${currentTrip.id}-${currentTrip.status}-${pendingDrop?.id || ''}`}
+                trip={currentTrip}
+              />
+              <ol className="rider-drop-list">
+                {currentTrip.orders.map((order, index) => (
+                  <li className="rider-drop" key={order.id}>
+                    <span aria-hidden="true" className="rider-drop-number">
+                      {index + 1}
+                    </span>
+                    <div className="rider-drop-content">
+                      <strong>Order {order.orderNumber}</strong>
+                      <span>
+                        {order.deliveryAddress}, {order.deliveryCity}
+                      </span>
+                      <small>
+                        {orderStatusLabel(order.status)}
+                        {order.paymentMethod === 'ONLINE' &&
+                          (order.paymentStatus === 'PAID'
+                            ? ' · Paid online'
+                            : ` · Online payment ${String(order.paymentStatus || '').toLowerCase()}`)}
+                      </small>
+                    </div>
+                    <strong>₹{order.grandTotal}</strong>
+                  </li>
+                ))}
+              </ol>
+            </>
+          )}
           <div className="rider-trip-actions">
-            {currentTrip.status === 'ASSIGNED' && (
+            {pickupReady && (
               <button
                 className="primary-button"
-                disabled={!pickupReady || updating}
+                disabled={updating}
                 onClick={() => runAction(() => pickupRiderTrip(currentTrip.id))}
                 type="button"
               >
-                {pickupReady ? 'Confirm pickup' : 'Waiting for restaurant to prepare all orders'}
+                Confirm pickup
               </button>
             )}
             {currentTrip.status === 'IN_PROGRESS' && pendingDrop && (
@@ -274,7 +284,7 @@ export function RiderWorkspace() {
           <h2>{available ? 'No trips available right now' : 'You are offline'}</h2>
           <p>
             {available
-              ? 'Closed trips will appear here when restaurants have orders ready.'
+              ? 'Trips will appear here when restaurants have prepared all their orders.'
               : 'Go available when you are ready to accept deliveries.'}
           </p>
         </div>

@@ -157,7 +157,7 @@ def test_order_lifecycle_emails_customer_through_delivery(world, smtp):
     trip_id = trip_id_for(app, order_id)
     assert len(received(messages, "restaurant@example.test")) == 1
 
-    for status in ("ACCEPTED", "PREPARING"):
+    for status in ("ACCEPTED", "PREPARING", "PREPARED"):
         response = send(
             world["restaurant"], "PATCH", f"/api/orders/{order_id}/status", {"status": status}
         )
@@ -168,13 +168,14 @@ def test_order_lifecycle_emails_customer_through_delivery(world, smtp):
     assert delivered.status_code == 200
 
     customer = received(messages, "customer@example.test")
-    assert len(customer) == 6
+    assert len(customer) == 7
     expected = [
         "has been placed",
         "has been accepted by the restaurant",
         "is being prepared",
+        "has been prepared and is ready for pickup",
         "A rider has been assigned",
-        "is out for delivery",
+        "is on the way",
         "has been delivered",
     ]
     for message, text in zip(customer, expected, strict=True):

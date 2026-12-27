@@ -24,6 +24,7 @@ from .password_reset import password_reset_blueprint
 from .payments import WEBHOOK_MAX_BYTES, payments_blueprint
 from .rider import rider_blueprint
 from .rider_verification import MAX_DOCUMENT_BYTES, verification_blueprint
+from .tab_sessions import TabSessionMiddleware
 
 
 def _secure_cookie_setting() -> bool:
@@ -109,6 +110,8 @@ def create_app(test_config: Mapping[str, object] | None = None) -> Flask:
             request.max_content_length = WEBHOOK_MAX_BYTES
         elif request.endpoint == "verification.upload_document":
             request.max_content_length = MAX_DOCUMENT_BYTES
+
+    app.wsgi_app = TabSessionMiddleware(app.wsgi_app)  # type: ignore[method-assign]
 
     register_commands(app)
     app.register_blueprint(password_reset_blueprint, url_prefix="/api/auth")

@@ -31,7 +31,7 @@ def _distance_meters(
     return 2 * EARTH_RADIUS_METERS * math.asin(math.sqrt(min(1.0, haversine)))
 
 
-ACTIVE_ORDER_STATUSES = ("PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY")
+ACTIVE_ORDER_STATUSES = ("PLACED", "ACCEPTED", "PREPARING", "PREPARED", "OUT_FOR_DELIVERY")
 
 
 def close_expired_saver_trips(

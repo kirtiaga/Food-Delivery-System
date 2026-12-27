@@ -27,6 +27,7 @@ sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\012_account_notifications_payments.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\013_rider_verification_review_history.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\014_optional_delivery_coordinates.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\015_prepared_order_status.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\001_demo_data.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\002_indian_state_restaurants.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\003_indian_capitals_and_major_cities.sql
@@ -130,6 +131,12 @@ Migration 014 allows customer addresses and orders to have no coordinates when
 the customer saves a written address that cannot be located. Apply it after 013.
 It preserves existing coordinates, is transactional, and skips safely if already
 applied.
+
+Migration 015 adds `PREPARED` to the allowed order statuses and order status
+history. It is independent of migration 014 and can be applied after migration
+013. Existing orders and their history remain unchanged. Apply it before
+deploying the prepared order workflow. It is transactional and skips safely if
+already applied.
 
 Migration 006 is required by the customer APIs under `/api/customer`: address
 list/create/update/deactivate, persistent cart read/add/update/remove/clear,

@@ -1,3 +1,4 @@
+import { NewAccountTab } from './NewAccountTab.jsx';
 import { ThemeSelector } from './ThemeSelector.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
@@ -9,6 +10,9 @@ import { cancelCustomerOrder, getCustomerOrder, getCustomerOrders } from '../api
 import { useAuth } from '../context/appContexts.js';
 import { LoadingState } from './SharedLayout.jsx';
 import { usePolling } from '../usePolling.js';
+import { orderStatusLabel } from '../orderStatus.js';
+import { OrderProgress } from './OrderProgress.jsx';
+import './order-menu-ui.css';
 
 const CUSTOMER_ORDERS_PAGE_SIZE = 20;
 
@@ -122,18 +126,30 @@ export function CustomerOrdersPage() {
           <Link className="secondary-button button-link" to="/orders">
             My orders
           </Link>
-          <Link className="secondary-button button-link" to="/">
-            Back to restaurants
-          </Link>
+          <NewAccountTab />
           <ThemeSelector />
         </div>
       </header>
       <section className="customer-orders-panel">
-        <p className="eyebrow">Your order</p>
-        <h1>{orderId ? 'Order tracking' : 'My orders'}</h1>
-        <button className="secondary-button" onClick={load} type="button">
-          Refresh {orderId ? 'order' : 'orders'}
-        </button>
+        <div className="customer-orders-toolbar">
+          <Link className="secondary-button button-link" to={orderId ? '/orders' : '/'}>
+            <span aria-hidden="true">←</span>
+            {orderId ? 'Back to my orders' : 'Back to restaurants'}
+          </Link>
+          <button className="secondary-button button-link" onClick={load} type="button">
+            <span aria-hidden="true">↻</span>
+            Refresh {orderId ? 'order' : 'orders'}
+          </button>
+        </div>
+        <div className="customer-orders-intro">
+          <p className="eyebrow">Your orders</p>
+          <h1>{orderId ? 'Order tracking' : 'My orders'}</h1>
+          <p>
+            {orderId
+              ? 'Follow your order and review its delivery and payment details.'
+              : 'Select an order to track its delivery and view the details.'}
+          </p>
+        </div>
         {error && (
           <>
             <p className="form-error" role="alert">
@@ -174,16 +190,17 @@ export function CustomerOrdersPage() {
                   </p>
                 </div>
                 <span className={`order-status status-${order.status.toLowerCase()}`}>
-                  {order.status.replaceAll('_', ' ')}
+                  {orderStatusLabel(order.status)}
                 </span>
               </header>
               <EstimatedDelivery order={order} />
+              <OrderProgress status={order.status} />
               <ol aria-label="Order status history" className="customer-order-timeline">
                 {order.history.map((entry, index) => (
                   <li key={`${entry.changedAt}-${index}`}>
                     <span aria-hidden="true" className="timeline-marker" />
                     <div>
-                      <strong>{entry.status.replaceAll('_', ' ')}</strong>
+                      <strong>{orderStatusLabel(entry.status)}</strong>
                       <time dateTime={entry.changedAt}>
                         {new Date(entry.changedAt).toLocaleString()}
                       </time>
@@ -288,9 +305,13 @@ export function CustomerOrdersPage() {
                   {entry.placedAt && <small>{new Date(entry.placedAt).toLocaleString()}</small>}
                 </span>
                 <span className={`order-status status-${entry.status.toLowerCase()}`}>
-                  {entry.status.replaceAll('_', ' ')}
+                  {orderStatusLabel(entry.status)}
                 </span>
-                <strong>₹{entry.grandTotal}</strong>
+                <span className="customer-order-list-total">
+                  <small>Total</small>
+                  <strong>₹{entry.grandTotal}</strong>
+                </span>
+                <span className="customer-order-list-view">View details →</span>
               </Link>
             ))}
           </div>

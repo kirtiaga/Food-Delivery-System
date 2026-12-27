@@ -116,7 +116,7 @@ function successMessage(path, method, options, result) {
     return ['Trip accepted', 'The delivery trip was assigned to you.'];
   }
   if (/^\/api\/trips\/[^/]+\/pickup$/.test(path)) {
-    return ['Pickup confirmed', 'The order is now out for delivery.'];
+    return ['Pickup confirmed', 'The order is now on the way.'];
   }
   if (/\/deliver$/.test(path)) {
     return ['Delivery confirmed', 'The order was marked as delivered.'];

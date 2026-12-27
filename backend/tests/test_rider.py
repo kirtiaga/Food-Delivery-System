@@ -17,7 +17,7 @@ from backend.app.models import (
 )
 
 
-def _setup_trip(app, *, order_status="PREPARING"):
+def _setup_trip(app, *, order_status="PREPARED"):
     with app.app_context():
         rider = User(
             full_name="Rider User",
@@ -173,16 +173,20 @@ def test_rider_accepts_trip_picks_up_and_delivers_nearest_first(client, app):
         assert all(payment.payment_status == "PAID" and payment.paid_at for payment in payments)
 
 
-def test_rider_pickup_waits_until_all_active_orders_are_preparing(client, app):
-    _, trip_id, _ = _setup_trip(app, order_status="ACCEPTED")
+def test_rider_pickup_waits_until_all_active_orders_are_prepared(client, app):
+    rider_id, trip_id, _ = _setup_trip(app, order_status="PREPARING")
+    with app.app_context():
+        # Preserve pickup restrictions for trips assigned before the prepared status existed.
+        trip = db.session.get(DeliveryTrip, trip_id)
+        trip.trip_status = "ASSIGNED"
+        trip.rider_user_id = rider_id
+        db.session.commit()
     _login(client)
-    client.put("/api/rider/availability", json={"available": True}, headers=_csrf_headers(client))
-    client.post(f"/api/trips/{trip_id}/accept", headers=_csrf_headers(client))
 
     response = client.post(f"/api/trips/{trip_id}/pickup", headers=_csrf_headers(client))
 
     assert response.status_code == 409
-    assert "must be preparing" in response.json["error"]
+    assert "must be prepared" in response.json["error"]
 
 
 def test_rider_poll_closes_expired_saver_trip_for_dispatch(client, app):

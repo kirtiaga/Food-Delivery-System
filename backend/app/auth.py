@@ -4,7 +4,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from flask import Blueprint, current_app, g, jsonify, request
+from flask import Blueprint, Response, current_app, g, jsonify, request
 from flask_jwt_extended import (
     create_access_token,
     create_refresh_token,
@@ -36,6 +36,7 @@ from .models import (
     RiderVerification,
     User,
 )
+from .tab_sessions import TAB_ID, tab_cookie_header
 from .validation import is_valid_email
 
 auth_blueprint = Blueprint("auth", __name__)
@@ -859,6 +860,45 @@ def refresh_session():
             raise
         concurrent = _handle_refresh_reuse(claims)
         return _refresh_error("The refresh token is no longer valid.", concurrent=concurrent)
+    return response
+
+
+@auth_blueprint.post("/migrate-tab")
+def migrate_tab_session():
+    """Move a pre-existing shared browser session into the tab that reloads it."""
+    tab_id = request.headers.get("X-Auth-Tab", "")
+    if not TAB_ID.fullmatch(tab_id) or request.environ.get("food_delivery.tab_id"):
+        return jsonify(error="Invalid tab session."), 400
+
+    access_csrf = request.cookies.get("csrf_access_token", "")
+    refresh_csrf = request.cookies.get("csrf_refresh_token", "")
+    provided_csrf = request.headers.get("X-CSRF-TOKEN", "")
+    if not any(
+        token and hmac.compare_digest(token, provided_csrf) for token in (access_csrf, refresh_csrf)
+    ):
+        return jsonify(error="A valid CSRF token is required."), 401
+
+    legacy = Response()
+    now = int(datetime.now(UTC).timestamp())
+    for cookie_name, setter in (
+        ("access_token_cookie", set_access_cookies),
+        ("refresh_token_cookie", set_refresh_cookies),
+    ):
+        raw_token = request.cookies.get(cookie_name)
+        if not raw_token:
+            continue
+        try:
+            claims = decode_token(raw_token, allow_expired=True)
+        except (InvalidTokenError, JWTDecodeError):
+            continue
+        remaining = int(claims.get("exp", 0)) - now
+        if remaining > 0:
+            setter(legacy, raw_token, max_age=remaining)
+
+    response = jsonify(message="Session moved to this tab.")
+    for header in legacy.headers.getlist("Set-Cookie"):
+        response.headers.add("Set-Cookie", tab_cookie_header(header, tab_id))
+    unset_jwt_cookies(response)
     return response
 
 

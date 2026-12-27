@@ -22,7 +22,8 @@ STATUS_MESSAGES = {
     "PLACED": "has been placed",
     "ACCEPTED": "has been accepted by the restaurant",
     "PREPARING": "is being prepared",
-    "OUT_FOR_DELIVERY": "is out for delivery",
+    "PREPARED": "has been prepared and is ready for pickup",
+    "OUT_FOR_DELIVERY": "is on the way",
     "DELIVERED": "has been delivered",
     "CANCELLED": "has been cancelled",
 }

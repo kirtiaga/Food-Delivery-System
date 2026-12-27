@@ -146,12 +146,12 @@ Rider delivery endpoints:
 
 - `GET /api/rider/availability` and `PUT /api/rider/availability` - view or
   change the approved rider's availability
-- `GET /api/trips/available` - list closed trips with active orders while the
-  rider is available and has no current trip
+- `GET /api/trips/available` - list closed trips whose active orders are all
+  prepared while the rider is available and has no current trip
 - `POST /api/trips/<tripId>/accept` - atomically claim a closed trip
 - `GET /api/trips/current` and `GET /api/trips/<tripId>` - view the assigned
   trip and its nearest-first drops
-- `POST /api/trips/<tripId>/pickup` - move all preparing trip orders to
+- `POST /api/trips/<tripId>/pickup` - move all prepared trip orders to
   out-for-delivery
 - `POST /api/trips/<tripId>/deliver` - deliver the next drop and mark its COD
   payment paid, or complete a prepaid online order without collecting cash
@@ -234,10 +234,12 @@ restaurant membership required):
   restaurant memberships owned by the signed-in user, including item
   snapshots, delivery details, and totals
 - `PATCH /api/orders/<orderId>/status` - accept (`PLACED` to `ACCEPTED`),
-  reject (`PLACED` to `CANCELLED`), or start preparation (`ACCEPTED` to
-  `PREPARING`); rejection cancels the pending COD payment
-- `PATCH /api/restaurant/trips/<tripId>/status` - atomically accept or start
-  preparing all active orders in an owned trip
+  reject (`PLACED` to `CANCELLED`), start preparation (`ACCEPTED` to
+  `PREPARING`), or mark prepared (`PREPARING` to `PREPARED`); rejection cancels
+  the pending COD payment. Apply `database/migrations/015_prepared_order_status.sql`
+  before using the prepared status
+- `PATCH /api/restaurant/trips/<tripId>/status` - atomically accept, start
+  preparing, or mark as prepared all active orders in an owned trip
 - `GET /api/restaurant/orders/history` - list the restaurant's 50 most recent
   out-for-delivery, delivered, or cancelled orders
 

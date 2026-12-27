@@ -1,5 +1,6 @@
 import { CONNECTION_ERROR, UNEXPECTED_RESPONSE, userErrorMessage } from './apiErrors.js';
 import { trackRequest } from './feedback.js';
+import { finishSessionMigration, getAuthTabId, hasPendingSessionMigration } from './tabSession.js';
 
 export class ApiError extends Error {
   constructor(message, status, code = null) {
@@ -16,7 +17,8 @@ const REFRESH_RECOVERY_DELAY_MS = 150;
 
 function withRefreshLock(callback) {
   if (typeof navigator !== 'undefined' && navigator.locks?.request) {
-    return navigator.locks.request(REFRESH_LOCK, callback);
+    const tabId = getAuthTabId();
+    return navigator.locks.request(tabId ? `${REFRESH_LOCK}-${tabId}` : REFRESH_LOCK, callback);
   }
   return callback();
 }
@@ -66,10 +68,45 @@ function notifySessionExpired() {
   }
 }
 
-function readCookie(name) {
+function readBrowserCookie(name) {
   const cookie = document.cookie.split('; ').find((part) => part.startsWith(`${name}=`));
 
   return cookie ? decodeURIComponent(cookie.slice(name.length + 1)) : null;
+}
+
+function readCookie(name) {
+  const tabId = getAuthTabId();
+  return readBrowserCookie(tabId ? `${name}_${tabId}` : name);
+}
+
+export async function migrateLegacyTabSession() {
+  if (!hasPendingSessionMigration()) return;
+  const migrate = async () => {
+    const csrfToken =
+      readBrowserCookie('csrf_access_token') || readBrowserCookie('csrf_refresh_token');
+    if (csrfToken) {
+      try {
+        const response = await fetch('/api/auth/migrate-tab', {
+          method: 'POST',
+          credentials: 'include',
+          headers: {
+            'X-Auth-Tab': getAuthTabId(),
+            'X-CSRF-TOKEN': csrfToken,
+          },
+        });
+        if (!response.ok && response.status >= 500) return;
+      } catch {
+        // Keep the migration pending so a reload can try again.
+        return;
+      }
+    }
+    finishSessionMigration();
+  };
+  if (navigator.locks?.request) {
+    await navigator.locks.request('food-delivery-auth-tab-migration', migrate);
+  } else {
+    await migrate();
+  }
 }
 
 async function request(path, requestOptions = {}) {
@@ -113,7 +150,10 @@ async function sendRequest(path, requestOptions = {}, retryAfterRefresh = true) 
   let response;
   let payload;
   try {
-    response = await fetch(path, {
+    const tabId = getAuthTabId();
+    const requestPath =
+      tabId && path.startsWith('/api/') ? `/api/tabs/${tabId}${path.slice(4)}` : path;
+    response = await fetch(requestPath, {
       ...options,
       credentials: 'include',
       headers,

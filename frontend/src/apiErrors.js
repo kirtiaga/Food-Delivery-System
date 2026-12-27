@@ -42,7 +42,7 @@ const USER_MESSAGES = new Map([
     'Expected total must be a valid non-negative amount.',
     'We could not confirm your order total. Please refresh your cart and try again.',
   ],
-  ['Choose ACCEPTED or PREPARING.', 'Please choose a valid order action.'],
+  ['Choose ACCEPTED, PREPARING, or PREPARED.', 'Please choose a valid order action.'],
   [
     'Review comment must contain valid Unicode text.',
     'Your review contains unsupported characters. Please remove them and try again.',

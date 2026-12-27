@@ -64,7 +64,7 @@ still constrains batch matching.
 ## Order lifecycle
 
 ```text
-PLACED -> ACCEPTED -> PREPARING -> OUT_FOR_DELIVERY -> DELIVERED
+PLACED -> ACCEPTED -> PREPARING -> PREPARED -> OUT_FOR_DELIVERY -> DELIVERED
 PLACED -> CANCELLED
 PLACED -> CANCELLED (restaurant rejection)
 ```
@@ -73,11 +73,12 @@ Role permissions:
 
 - System creates `PLACED`
 - Customer cancels eligible `PLACED` orders
-- Restaurant accepts, rejects, or prepares orders
+- Restaurant accepts, rejects, starts preparing, or marks orders prepared
 - Rider performs pickup and delivery handover transitions
 
-The rider cannot mark pickup until every active order in the trip is
-`PREPARING`. Pickup moves all active trip orders to `OUT_FOR_DELIVERY`.
+A closed trip becomes available to riders only when every active order in the
+trip is `PREPARED`. The rider cannot mark pickup until every active order is
+`PREPARED`. Pickup moves all active trip orders to `OUT_FOR_DELIVERY`.
 
 ## Trip lifecycle
 
@@ -117,8 +118,8 @@ see their review in that order's details.
 3. Batch/trip status
 4. Menu management
 
-The restaurant can accept or reject placed orders and mark accepted orders
-preparing. The restaurant can move all batch orders one stage as a convenience
+The restaurant can accept or reject placed orders, mark accepted orders
+preparing, and mark preparing orders prepared. The restaurant can move all batch orders one stage as a convenience
 operation only when each individual transition is valid.
 
 The restaurant workspace reads active orders through
@@ -140,12 +141,12 @@ unchanged.
 6. Completion
 
 The rider workspace allows an approved rider to go available, accept one
-closed trip, confirm pickup once every active order is preparing, and complete
+closed trip with prepared orders, confirm pickup once every active order is prepared, and complete
 nearest-first drops. Completing a COD drop marks its order delivered and its
 payment paid. A rider must opt in again after completing a trip.
 
-Only one rider may accept a trip. Pickup is disabled until all active orders are
-preparing. Delivered appears for one nearest-first drop at a time.
+Only one rider may accept a trip. Pickup is unavailable until all active orders are
+prepared. Delivered appears for one nearest-first drop at a time.
 
 ## Core entities
 
@@ -259,6 +260,9 @@ Requirements:
   initial admin using the local Flask CLI command
 - Access and refresh JWTs in HttpOnly, SameSite=Lax cookies with double-submit
   CSRF protection for unsafe requests
+- Each browser tab has an independent login session. Reloading a tab preserves
+  its session, while a new tab starts signed out. Signed-in users can open
+  another account in a new tab. Refreshing or signing out affects only that tab
 - Access JWT lifetime is 15 minutes; refresh JWT lifetime is 7 days
 - Secure cookies are enabled by default; local HTTP development must explicitly
   set `JWT_COOKIE_SECURE=false`

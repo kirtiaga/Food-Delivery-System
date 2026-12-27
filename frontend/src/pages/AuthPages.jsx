@@ -43,7 +43,7 @@ export function LoginPage() {
     <AuthLayout
       eyebrow="Welcome back"
       title="Sign in"
-      description="Use your account email and password to continue."
+      description="Use your account email and password to continue. Your sign-in applies only to this tab."
     >
       <form className="auth-form" onSubmit={handleSubmit}>
         {accessMessage && (

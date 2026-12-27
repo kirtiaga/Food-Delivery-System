@@ -1,0 +1,258 @@
+.saved-addresses {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.saved-addresses-legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.saved-address-card {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #dce5e1;
+  border-radius: 14px;
+  background: #fff;
+  transition:
+    border-color 140ms ease,
+    background 140ms ease;
+}
+
+.saved-address-card.is-selected {
+  border-color: #087c62;
+  background: #f6fbf8;
+  box-shadow: 0 0 0 1px #087c62;
+}
+
+.saved-address-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin: 0;
+  padding: 18px;
+  cursor: pointer;
+}
+
+.saved-address-option:hover:not(.is-disabled) {
+  background: #087c620a;
+}
+
+.saved-address-option.is-disabled {
+  cursor: default;
+}
+
+.saved-address-option input {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin: 11px 0 0;
+  accent-color: #087c62;
+  cursor: inherit;
+}
+
+.saved-address-option:has(input:focus-visible) {
+  outline: 3px solid #1b9879;
+  outline-offset: -3px;
+  border-radius: 13px;
+}
+
+.saved-address-icon {
+  display: inline-flex;
+  flex: 0 0 40px;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  color: #31534a;
+  background: #edf3f0;
+}
+
+.is-selected .saved-address-icon {
+  color: #fff;
+  background: #087c62;
+}
+
+.saved-address-details {
+  display: grid;
+  flex: 1;
+  gap: 5px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.saved-address-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+
+.saved-address-title strong {
+  color: #172d28;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.saved-address-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  color: #06654f;
+  background: #dcefe6;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.saved-address-text {
+  color: #31534a;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.saved-address-city {
+  color: #52655e;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.saved-address-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 18px;
+  border-top: 1px solid #dce9e2;
+}
+
+.saved-address-actions button {
+  min-height: 38px;
+  padding: 7px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.saved-address-actions > .reject-button {
+  margin-left: auto;
+}
+
+.saved-address-actions > .confirm-action {
+  flex: 1 1 100%;
+}
+
+.checkout-panel .address-actions > button {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.checkout-panel .saved-addresses + .address-actions > button,
+.checkout-panel .address-actions:not(.address-actions-empty) > button {
+  border-style: dashed;
+  border-color: #9bbdaf;
+  color: #087c62;
+  background: transparent;
+}
+
+.checkout-panel .address-actions:not(.address-actions-empty) > button:hover:not(:disabled) {
+  background: #eef5f1;
+}
+
+html[data-theme='dark'] .saved-address-card {
+  border-color: #3b5048;
+  background: #16201d;
+}
+
+html[data-theme='dark'] .saved-address-card.is-selected {
+  border-color: #55b99a;
+  background: #1c3029;
+  box-shadow: 0 0 0 1px #55b99a;
+}
+
+html[data-theme='dark'] .saved-address-option input {
+  accent-color: #55b99a;
+}
+
+html[data-theme='dark'] .saved-address-icon {
+  color: #b8c9c2;
+  background: #293d35;
+}
+
+html[data-theme='dark'] .is-selected .saved-address-icon {
+  color: #10251e;
+  background: #55b99a;
+}
+
+html[data-theme='dark'] .saved-address-title strong {
+  color: #e8f0ed;
+}
+
+html[data-theme='dark'] .saved-address-text {
+  color: #c9d8d1;
+}
+
+html[data-theme='dark'] .saved-address-city {
+  color: #b8c9c2;
+}
+
+html[data-theme='dark'] .saved-address-badge {
+  color: #b8efd9;
+  background: #294b3e;
+}
+
+html[data-theme='dark'] .saved-address-actions {
+  border-top-color: #3b5048;
+}
+
+html[data-theme='dark'] .checkout-panel .address-actions:not(.address-actions-empty) > button {
+  border-color: #4b6b5e;
+  color: #8ed9bd;
+  background: transparent;
+}
+
+html[data-theme='dark']
+  .checkout-panel
+  .address-actions:not(.address-actions-empty)
+  > button:hover:not(:disabled) {
+  background: #293d35;
+}
+
+@media (max-width: 480px) {
+  .saved-address-option {
+    gap: 10px;
+    padding: 14px;
+  }
+
+  .saved-address-icon {
+    flex-basis: 32px;
+    width: 32px;
+    height: 32px;
+  }
+
+  .saved-address-option input {
+    margin-top: 7px;
+  }
+
+  .saved-address-actions {
+    padding: 12px 14px;
+  }
+
+  .saved-address-actions button {
+    flex: 1 1 auto;
+    padding: 7px 10px;
+  }
+}

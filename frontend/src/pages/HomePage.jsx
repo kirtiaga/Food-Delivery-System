@@ -1,3 +1,4 @@
+import { NewAccountTab } from './NewAccountTab.jsx';
 import { ThemeSelector } from './ThemeSelector.jsx';
 import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
@@ -12,7 +13,7 @@ import { RestaurantMenuWorkspace } from './RestaurantMenuWorkspace.jsx';
 
 export function HomePage() {
   const { user, loading, signOut } = useAuth();
-  const { selectedCity, chooseCity } = useCity();
+  const { selectedCity, startChangingCity } = useCity();
   const navigate = useNavigate();
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -56,7 +57,7 @@ export function HomePage() {
         <div className="header-actions">
           {user.role === 'CUSTOMER' && (
             <>
-              <button className="secondary-button" onClick={() => chooseCity('')} type="button">
+              <button className="secondary-button" onClick={startChangingCity} type="button">
                 City: {selectedCity} · Change
               </button>
               <Link className="secondary-button button-link" to="/checkout">
@@ -67,6 +68,7 @@ export function HomePage() {
               </Link>
             </>
           )}
+          <NewAccountTab />
           <ThemeSelector />
           <button className="secondary-button" disabled={submitting} onClick={handleSignOut}>
             {submitting ? 'Signing out...' : 'Sign out'}

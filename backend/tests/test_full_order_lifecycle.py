@@ -20,7 +20,7 @@ def test_order_lifecycle_from_customer_checkout_to_review(world, delivery_type):
     trip_id = trip_id_for(app, order_ids[0])
     assert all(trip_id_for(app, order_id) == trip_id for order_id in order_ids)
 
-    for status in ("ACCEPTED", "PREPARING"):
+    for status in ("ACCEPTED", "PREPARING", "PREPARED"):
         response = send(
             restaurant, "PATCH", f"/api/restaurant/trips/{trip_id}/status", {"status": status}
         )
@@ -60,6 +60,7 @@ def test_order_lifecycle_from_customer_checkout_to_review(world, delivery_type):
             "PLACED",
             "ACCEPTED",
             "PREPARING",
+            "PREPARED",
             "OUT_FOR_DELIVERY",
             "DELIVERED",
         ]

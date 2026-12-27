@@ -1,0 +1,100 @@
+.order-progress {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  list-style: none;
+  margin: 24px 0;
+  padding: 0;
+}
+
+.order-progress li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 6px;
+  border: 1px solid #dce8e4;
+  border-radius: 12px;
+  color: #465c55;
+  text-align: center;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.order-progress-marker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #edf4f1;
+  font-weight: 700;
+}
+
+.order-progress li.complete,
+.order-progress li.active {
+  border-color: #0c8c73;
+  background: #f0faf6;
+  color: #12332f;
+  font-weight: 600;
+}
+
+.order-progress li.complete .order-progress-marker,
+.order-progress li.active .order-progress-marker {
+  background: #0c8069;
+  color: #fff;
+}
+
+.order-progress li.active {
+  box-shadow: 0 0 0 1px #0c8c73;
+}
+
+.order-progress-state {
+  font-size: 12px;
+  font-weight: 400;
+}
+
+html[data-theme='dark'] .order-progress li {
+  border-color: #3b4d47;
+  color: #c2d0cb;
+}
+
+html[data-theme='dark'] .order-progress-marker {
+  background: #34443e;
+  color: #e1ebe7;
+}
+
+html[data-theme='dark'] .order-progress li.complete,
+html[data-theme='dark'] .order-progress li.active {
+  border-color: #4caf91;
+  background: #203d34;
+  color: #e6f5ee;
+}
+
+html[data-theme='dark'] .order-progress li.complete .order-progress-marker,
+html[data-theme='dark'] .order-progress li.active .order-progress-marker {
+  background: #8ce0c4;
+  color: #12332f;
+}
+
+@media (max-width: 640px) {
+  .order-progress {
+    grid-template-columns: 1fr;
+  }
+
+  .order-progress li {
+    flex-direction: row;
+    text-align: left;
+    padding: 10px 12px;
+    gap: 12px;
+  }
+
+  .order-progress-marker {
+    flex: 0 0 30px;
+  }
+
+  .order-progress-state {
+    margin-left: auto;
+  }
+}

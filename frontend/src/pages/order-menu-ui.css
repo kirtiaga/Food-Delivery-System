@@ -1,0 +1,468 @@
+.customer-orders-panel,
+.catalog-filter,
+.restaurant-order-card,
+.restaurant-menu-workspace {
+  --ui-surface: #fff;
+  --ui-muted-surface: #f5f8f6;
+  --ui-border: #dce8e4;
+  --ui-text: #153731;
+  --ui-muted: #465c55;
+  --ui-accent: #087c62;
+}
+
+html[data-theme='dark'] .customer-orders-panel,
+html[data-theme='dark'] .catalog-filter,
+html[data-theme='dark'] .restaurant-order-card,
+html[data-theme='dark'] .restaurant-menu-workspace {
+  --ui-surface: #1b2623;
+  --ui-muted-surface: #16201d;
+  --ui-border: #3b5048;
+  --ui-text: #e8f0ed;
+  --ui-muted: #b8c9c2;
+  --ui-accent: #6bc5a8;
+}
+
+.customer-orders-panel {
+  margin-top: 32px;
+  max-width: 1040px;
+}
+
+.customer-orders-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 28px;
+}
+
+.customer-orders-toolbar > a,
+.customer-orders-toolbar > button {
+  min-height: 44px;
+  margin: 0;
+  padding: 8px 16px;
+  gap: 8px;
+}
+
+.customer-orders-intro {
+  margin-bottom: 28px;
+}
+
+.customer-orders-intro .eyebrow {
+  margin: 0;
+}
+
+.customer-orders-panel .customer-orders-intro h1 {
+  margin: 8px 0 10px;
+  color: var(--ui-text);
+}
+
+.customer-orders-intro > p:last-child {
+  margin: 0;
+  color: var(--ui-muted);
+  line-height: 1.5;
+}
+
+.customer-orders-list {
+  gap: 16px;
+}
+
+.customer-orders-panel .customer-order-list-card {
+  grid-template-columns: 48px minmax(0, 1fr) auto auto;
+  gap: 18px;
+  padding: 22px 24px;
+}
+
+.customer-orders-panel .customer-order-list-icon {
+  grid-row: 1;
+  width: 48px;
+  height: 48px;
+}
+
+.customer-orders-panel .customer-order-list-main {
+  grid-column: 2;
+  grid-row: 1;
+  gap: 7px;
+}
+
+.customer-order-list-main > strong {
+  font-size: 18px;
+}
+
+.customer-orders-panel .customer-order-list-card > .order-status {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+}
+
+.customer-order-list-total {
+  grid-column: 4;
+  grid-row: 1;
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+}
+
+.customer-order-list-total small {
+  color: var(--ui-muted);
+}
+
+.customer-order-list-total strong {
+  font-size: 20px;
+  white-space: nowrap;
+}
+
+.customer-order-list-view {
+  grid-column: 2 / -1;
+  grid-row: 2;
+  justify-self: end;
+  width: 100%;
+  padding-top: 12px;
+  border-top: 1px solid var(--ui-border);
+  color: var(--ui-accent);
+  font-size: 14px;
+  text-align: right;
+}
+
+.customer-order-list-card:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 3px;
+}
+
+.customer-order-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.catalog-filter {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  align-items: end;
+  gap: 16px;
+  padding: 22px;
+}
+
+.catalog-filter-field {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.catalog-filter .catalog-filter-field label {
+  min-width: 0;
+}
+
+.catalog-filter-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--ui-border);
+}
+
+.catalog-filter .catalog-filter-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 112px;
+  min-height: 44px;
+  margin: 0;
+  padding: 8px 20px;
+}
+
+.restaurant-order-footer {
+  padding-top: 18px;
+  border-top: 1px solid var(--ui-border);
+  gap: 16px 20px;
+}
+
+.restaurant-order-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.restaurant-order-actions > button,
+.restaurant-order-actions .confirm-action button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 112px;
+  min-height: 44px;
+  margin: 0;
+  padding: 8px 18px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.restaurant-order-actions .confirm-action {
+  width: 100%;
+}
+
+.restaurant-order-actions:has(.confirm-action) {
+  width: 100%;
+  justify-content: stretch;
+}
+
+.restaurant-menu-workspace .restaurant-managed-menu li {
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+  align-items: center;
+  gap: 24px;
+  padding: 18px 0;
+}
+
+.restaurant-menu-workspace .restaurant-managed-menu-details > strong {
+  font-size: 17px;
+}
+
+.restaurant-menu-workspace .menu-item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.restaurant-menu-workspace .menu-item-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  margin: 0;
+  padding: 8px 14px;
+  font-size: 14px;
+  line-height: 1.2;
+}
+
+.restaurant-menu-price-panel {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--ui-border);
+  border-radius: 12px;
+  background: var(--ui-muted-surface);
+}
+
+.restaurant-menu-price-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.restaurant-menu-price-changed {
+  color: var(--ui-accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.restaurant-menu-price-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.restaurant-menu-workspace .restaurant-menu-price-input {
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--ui-surface);
+  gap: 0;
+}
+
+.restaurant-menu-price-input > span {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 38px;
+  border-right: 1px solid var(--ui-border);
+  font-weight: 700;
+}
+
+.restaurant-menu-workspace .restaurant-managed-menu .restaurant-menu-price-input input {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-weight: 700;
+}
+
+.restaurant-menu-workspace .save-menu-price-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 108px;
+  min-height: 44px;
+  margin: 0;
+  padding: 8px 14px;
+  justify-self: stretch;
+}
+
+.restaurant-menu-workspace .save-menu-price-button:disabled {
+  border: 1px solid var(--ui-border);
+  background: var(--ui-surface);
+  color: var(--ui-muted);
+  opacity: 1;
+}
+
+.order-confirmation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid #dce8e4;
+}
+
+html[data-theme='dark'] .order-confirmation-actions {
+  border-top-color: #3b5048;
+}
+
+.order-confirmation-actions > a,
+.order-confirmation-actions > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin: 0;
+  padding: 10px 20px;
+  line-height: 1.2;
+  text-decoration: none;
+}
+
+html[data-theme='dark'] .order-confirmation-actions > a.primary-button {
+  color: #fff;
+}
+
+@media (max-width: 880px) {
+  .restaurant-menu-workspace .restaurant-managed-menu li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .restaurant-menu-price-panel {
+    width: 100%;
+    max-width: 440px;
+  }
+}
+
+@media (max-width: 600px) {
+  .customer-orders-panel {
+    margin-top: 20px;
+    padding: 0;
+  }
+
+  .customer-orders-toolbar {
+    margin-bottom: 22px;
+  }
+
+  .customer-orders-toolbar > a,
+  .customer-orders-toolbar > button {
+    padding: 8px 12px;
+    font-size: 14px;
+  }
+
+  .customer-orders-panel .customer-order-list-card {
+    grid-template-columns: 40px minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    padding: 16px;
+  }
+
+  .customer-orders-panel .customer-order-list-icon {
+    grid-row: 1;
+    width: 40px;
+    height: 40px;
+  }
+
+  .customer-orders-panel .customer-order-list-card > .order-status {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: start;
+  }
+
+  .customer-order-list-total {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-items: end;
+  }
+
+  .customer-order-list-view {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+
+  .catalog-filter {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+  }
+
+  .catalog-filter-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .catalog-filter .catalog-filter-actions button:only-child {
+    grid-column: 1 / -1;
+  }
+
+  .restaurant-order-actions {
+    width: 100%;
+    margin-left: 0;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+
+  .restaurant-order-actions:has(.confirm-action) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-flow: row;
+  }
+
+  .restaurant-order-actions > button {
+    min-width: 0;
+    padding: 8px 10px;
+  }
+
+  .restaurant-menu-price-panel {
+    max-width: none;
+    padding: 12px;
+  }
+
+  .restaurant-menu-workspace .menu-item-actions {
+    gap: 8px;
+  }
+
+  .restaurant-menu-workspace .menu-item-actions button {
+    padding: 8px 10px;
+    font-size: 13px;
+  }
+
+  .restaurant-order-actions .confirm-action p {
+    overflow-wrap: anywhere;
+  }
+
+  .order-confirmation-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

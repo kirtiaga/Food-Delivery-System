@@ -692,6 +692,13 @@ h2 {
   border-radius: 9px;
 }
 
+.city-selection-actions {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
 .city-selection-form button {
   margin-top: 6px;
 }
@@ -2088,5 +2095,24 @@ select:focus-visible {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+  }
+}
+
+.theme-toggle-row {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.new-account-tab {
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+@media (max-width: 600px) {
+  .header-actions .new-account-tab {
+    min-height: 42px;
+    padding: 8px 12px;
+    font-size: 13px;
   }
 }

@@ -28,6 +28,13 @@ function setup(role, path, handler) {
   return render(<App />);
 }
 
+function selectedSavedAddress() {
+  const group = screen.getByRole('group', { name: 'Saved addresses' });
+  return within(group)
+    .getAllByRole('radio')
+    .find((radio) => radio.checked)?.value;
+}
+
 const configuration = {
   maxItemQuantity: 99,
   deliveryFees: { EXPRESS: '40.00', SAVER: '20.00' },
@@ -82,7 +89,7 @@ function checkoutSetup(options = {}) {
       return jsonResponse({ cart: state.cart, configuration });
     }
     if (url === '/api/customer/addresses' && method === 'GET') {
-      return jsonResponse({ addresses: state.addresses });
+      return jsonResponse({ addresses: state.addresses.map((address) => ({ ...address })) });
     }
     if (url === '/api/customer/addresses' && method === 'POST') {
       if (state.addressError) {
@@ -170,7 +177,8 @@ describe('delivery workflow improvements', () => {
 
   it('previews Saver delivery and blocks checkout to another city', async () => {
     checkoutSetup();
-    expect(await screen.findByLabelText('Saved address')).toHaveValue('1');
+    await screen.findByRole('group', { name: 'Saved addresses' });
+    expect(selectedSavedAddress()).toBe('1');
     expect(screen.getByText('30–45 minutes')).toBeVisible();
     const summary = screen.getByRole('region', { name: 'Order summary' });
     expect(summary).toHaveTextContent('Delivery fee ₹40.00');
@@ -182,7 +190,7 @@ describe('delivery workflow improvements', () => {
     expect(summary).toHaveTextContent('Delivery fee ₹20.00');
     expect(summary).toHaveTextContent('Total ₹220.00');
 
-    fireEvent.change(screen.getByLabelText('Saved address'), { target: { value: '2' } });
+    fireEvent.click(screen.getByRole('radio', { name: /Office/ }));
     expect(screen.getByRole('alert')).toHaveTextContent('only delivers within Jaipur');
     expect(screen.getByRole('button', { name: 'Place COD order' })).toBeDisabled();
   });
@@ -224,7 +232,7 @@ describe('delivery workflow improvements', () => {
       screen.getByText('Your current device location will be used for this delivery.'),
     ).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Save address' }));
-    await waitFor(() => expect(screen.getByLabelText('Saved address')).toHaveValue('3'));
+    await waitFor(() => expect(selectedSavedAddress()).toBe('3'));
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit Friend address' }));
     expect(
@@ -253,11 +261,17 @@ describe('delivery workflow improvements', () => {
     await waitFor(() => expect(screen.queryByLabelText('Street address')).not.toBeInTheDocument());
 
     fireEvent.click(screen.getByRole('button', { name: 'Set as default' }));
-    expect(await screen.findByText('Default address')).toBeVisible();
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('radio', { name: /Family/ }).closest('label')).getByText(
+          'Default address',
+        ),
+      ).toBeVisible(),
+    );
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete Family address' }));
     fireEvent.click(screen.getByRole('button', { name: 'Yes, delete address' }));
-    await waitFor(() => expect(screen.getByLabelText('Saved address')).toHaveValue('1'));
+    await waitFor(() => expect(selectedSavedAddress()).toBe('1'));
     expect(state.addresses.map((address) => address.label)).toEqual(['Home', 'Office']);
   });
 
@@ -313,7 +327,7 @@ describe('delivery workflow improvements', () => {
     ).toBeVisible();
 
     fireEvent.click(screen.getByRole('button', { name: 'Save address' }));
-    await waitFor(() => expect(screen.getByLabelText('Saved address')).toHaveValue('3'));
+    await waitFor(() => expect(selectedSavedAddress()).toBe('3'));
     const saves = state.calls.filter(
       (call) => call.url === '/api/customer/addresses' && call.method === 'POST',
     );
@@ -352,7 +366,7 @@ describe('delivery workflow improvements', () => {
     expect(screen.getAllByText(message)).toHaveLength(1);
 
     fireEvent.click(screen.getByRole('button', { name: 'Save address' }));
-    await waitFor(() => expect(screen.getByLabelText('Saved address')).toHaveValue('3'));
+    await waitFor(() => expect(selectedSavedAddress()).toBe('3'));
     const save = state.calls.find(
       (call) => call.url === '/api/customer/addresses' && call.method === 'POST',
     );
@@ -493,7 +507,7 @@ describe('delivery workflow improvements', () => {
         target: { value: '3-A-7, Multi Story Gandhi Nagar, Gandhi Nagar' },
       });
       fireEvent.click(screen.getByRole('button', { name: 'Save address' }));
-      await waitFor(() => expect(screen.getByLabelText('Saved address')).toHaveValue('3'));
+      await waitFor(() => expect(selectedSavedAddress()).toBe('3'));
       const save = state.calls.find(
         (call) => call.url === '/api/customer/addresses' && call.method === 'POST',
       );
@@ -524,7 +538,7 @@ describe('delivery workflow improvements', () => {
         mapEvents.click({ latLng: { lat: () => 26.88, lng: () => 75.81 } });
       });
       fireEvent.click(screen.getByRole('button', { name: 'Save address' }));
-      await waitFor(() => expect(screen.getByLabelText('Saved address')).toHaveValue('3'));
+      await waitFor(() => expect(selectedSavedAddress()).toBe('3'));
       const saves = state.calls.filter(
         (call) => call.url === '/api/customer/addresses' && call.method === 'POST',
       );
@@ -574,7 +588,7 @@ describe('delivery workflow improvements', () => {
         await screen.findByText('Address lookup is currently unavailable. Please try again later.'),
       ).toBeVisible();
       fireEvent.click(screen.getByRole('button', { name: 'Save address' }));
-      await waitFor(() => expect(screen.getByLabelText('Saved address')).toHaveValue('3'));
+      await waitFor(() => expect(selectedSavedAddress()).toBe('3'));
       const save = state.calls.find(
         (call) => call.url === '/api/customer/addresses' && call.method === 'POST',
       );

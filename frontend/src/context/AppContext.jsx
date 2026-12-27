@@ -13,14 +13,22 @@ export function CityProvider({ children }) {
   const [selectedCity, setSelectedCity] = useState(
     () => sessionStorage.getItem('customer-city') || '',
   );
+  const [isChangingCity, setIsChangingCity] = useState(false);
   const chooseCity = useCallback((city) => {
     const normalizedCity = city.trim();
     setSelectedCity(normalizedCity);
+    setIsChangingCity(false);
     if (normalizedCity) sessionStorage.setItem('customer-city', normalizedCity);
     else sessionStorage.removeItem('customer-city');
   }, []);
+  const startChangingCity = useCallback(() => setIsChangingCity(true), []);
+  const cancelChangingCity = useCallback(() => setIsChangingCity(false), []);
   return (
-    <CityContext.Provider value={{ selectedCity, chooseCity }}>{children}</CityContext.Provider>
+    <CityContext.Provider
+      value={{ selectedCity, chooseCity, isChangingCity, startChangingCity, cancelChangingCity }}
+    >
+      {children}
+    </CityContext.Provider>
   );
 }
 

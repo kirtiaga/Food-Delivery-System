@@ -188,6 +188,7 @@ temporary limitations.
 - Added: 2026-12-27
 - Affected area: Registration, application decisions, order emails
 - Reason: Notification emails use the existing SMTP settings, which are not configured locally.
+- Update 2026-12-27: The user added local SMTP settings and reported that email works. A live test from the application failed with `SMTPServerDisconnected`, and no test emails were accepted.
 - Needed next step: Add SMTP settings and `FRONTEND_URL` to the environment, restart the backend, and verify delivery with a real mailbox.
 - Limitation: Background notification emails are held in memory and are not retried if sending fails or the process stops.
 - Workaround: In-app order notifications remain available.
@@ -237,3 +238,13 @@ temporary limitations.
 - Reason: When only part of a written address is recognized, the locality coordinates are stored and may be approximate.
 - Needed next step: Consider recording location precision if more accurate batching is needed.
 - Workaround: Customers can optionally capture their device location or choose a Google Maps pin when configured.
+
+## Apply prepared order status migration 015
+
+- Status: resolved
+- Added: 2026-12-28
+- Affected area: Database, restaurant orders, rider pickup, customer tracking
+- Reason: The `PREPARED` status requires updated SQL Server check constraints.
+- Resolution: Backed up `FoodDelivery_Test`, applied `database/migrations/015_prepared_order_status.sql`, and restarted the backend on 2026-12-28.
+- Needed next step: Apply migration 015 to other deployment databases before releasing this version.
+- Workaround: None

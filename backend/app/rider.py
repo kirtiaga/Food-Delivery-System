@@ -6,6 +6,7 @@ from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required
 from sqlalchemy import func, true, update
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import aliased
 
 from .auth import current_user_from_token
 from .extensions import db
@@ -258,6 +259,8 @@ def list_available_trips():
     if not is_available or active_trip is not None:
         return jsonify(trips=[])
 
+    unprepared_membership = aliased(TripOrder)
+    unprepared_order = aliased(CustomerOrder)
     trips = (
         db.session.execute(
             db.select(DeliveryTrip)
@@ -271,6 +274,13 @@ def list_available_trips():
                 .where(
                     TripOrder.trip_id == DeliveryTrip.id,
                     CustomerOrder.order_status.in_(ACTIVE_ORDER_STATUSES),
+                )
+                .exists(),
+                ~db.select(unprepared_membership.order_id)
+                .join(unprepared_order, unprepared_order.id == unprepared_membership.order_id)
+                .where(
+                    unprepared_membership.trip_id == DeliveryTrip.id,
+                    unprepared_order.order_status.not_in(("PREPARED", "CANCELLED")),
                 )
                 .exists(),
             )
@@ -373,6 +383,19 @@ def accept_rider_trip(trip_id: int):
     ).first()
     if active_order is None:
         return conflict("This trip has no active orders.")
+    unprepared_order = db.session.execute(
+        db.select(CustomerOrder.id)
+        .join(TripOrder, TripOrder.order_id == CustomerOrder.id)
+        .where(
+            TripOrder.trip_id == trip.id,
+            CustomerOrder.order_status.not_in(("PREPARED", "CANCELLED")),
+        )
+        .limit(1)
+    ).first()
+    if unprepared_order is not None:
+        return conflict(
+            "The restaurant must prepare all active orders before a rider can accept this trip."
+        )
     if trip_has_unpaid_online_orders(trip.id):
         return conflict("This trip contains an unpaid online order.")
 
@@ -424,8 +447,8 @@ def pickup_rider_trip(trip_id: int):
 
     rows = _trip_orders(trip)
     active_orders = [order for _, order in rows if order.order_status in ACTIVE_ORDER_STATUSES]
-    if not active_orders or any(order.order_status != "PREPARING" for order in active_orders):
-        return jsonify(error="All active orders must be preparing before pickup."), 409
+    if not active_orders or any(order.order_status != "PREPARED" for order in active_orders):
+        return jsonify(error="All active orders must be prepared before pickup."), 409
     if unpaid_online_orders([order.id for order in active_orders]):
         db.session.rollback()
         return jsonify(error="This trip contains an unpaid online order."), 409
@@ -436,7 +459,7 @@ def pickup_rider_trip(trip_id: int):
             OrderStatusHistory(
                 order_id=order.id,
                 changed_by_user_id=user.id,
-                from_status="PREPARING",
+                from_status="PREPARED",
                 to_status="OUT_FOR_DELIVERY",
                 changed_at=now,
                 note="Rider picked up the trip.",

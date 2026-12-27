@@ -112,16 +112,23 @@ Each dated entry is stored as a separate file under `changes/YYYY-MM-DD/`.
 - [19:04 +05:30 - Add popup countdown line](changes/2026-12-27/1904-add-popup-countdown-line.md)
 - [19:08 +05:30 - Shorten popup timer](changes/2026-12-27/1908-shorten-popup-timer.md)
 - [20:16 +05:30 - Add email notifications](changes/2026-12-27/2016-add-email-notifications.md)
+- [21:03 +05:30 - Verify email and SQL Server integration](changes/2026-12-27/2103-verify-email-and-sqlserver.md)
+- [22:47 +05:30 - Delete requested customer account](changes/2026-12-27/2247-delete-requested-customer-account.md)
 - [22:55 +05:30 - Geocode typed delivery addresses](changes/2026-12-27/2255-geocode-typed-delivery-addresses.md)
 - [23:48 +05:30 - Google Maps delivery address selection](changes/2026-12-27/2348-google-maps-delivery-address.md)
 
 ### 2026-12-28
 
+- [00:18 +05:30 - Flexible delivery addresses](changes/2026-12-28/0018-flexible-delivery-addresses.md)
 - [00:23 +05:30 - Delete requested restaurant account](changes/2026-12-28/0023-delete-requested-restaurant-account.md)
 - [00:28 +05:30 - Count only failed sign-ins](changes/2026-12-28/0028-count-only-failed-sign-ins.md)
 - [00:33 +05:30 - Expand application status tabs](changes/2026-12-28/0033-expand-application-status-tabs.md)
 - [00:40 +05:30 - Redirect invalid and unauthorized URLs](changes/2026-12-28/0040-redirect-invalid-and-unauthorized-urls.md)
-
-### 2026-12-28
-
-- [00:18 +05:30 - Flexible delivery addresses](changes/2026-12-28/0018-flexible-delivery-addresses.md)
+- [00:35 +05:30 - Improve checkout address UI](changes/2026-12-28/0035-improve-checkout-address-ui.md)
+- [00:55 +05:30 - Cancel city change](changes/2026-12-28/0055-cancel-city-change.md)
+- [01:05 +05:30 - Create Rajasthan sample restaurant account](changes/2026-12-28/0105-create-rajasthan-sample-restaurant-account.md)
+- [01:18 +05:30 - Improve order and menu UI](changes/2026-12-28/0118-improve-order-and-menu-ui.md)
+- [01:16 +05:30 - Add prepared order status](changes/2026-12-28/0116-add-prepared-order-status.md)
+- [01:28 +05:30 - Independent login sessions per tab](changes/2026-12-28/0128-independent-tab-sessions.md)
+- [01:43 +05:30 - Apply prepared order migration](changes/2026-12-28/0143-apply-prepared-order-migration.md)
+- [02:01 +05:30 - Publish prepared orders and tab sessions](changes/2026-12-28/0201-publish-prepared-orders-and-tab-sessions.md)

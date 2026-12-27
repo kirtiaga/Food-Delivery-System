@@ -30,13 +30,14 @@ from .trip_matching import lock_trip_for_order, release_trip_without_remaining_o
 
 restaurant_operations_blueprint = Blueprint("restaurant_operations", __name__)
 restaurant_orders_blueprint = Blueprint("restaurant_orders", __name__)
-KITCHEN_ORDER_STATUSES = ("PLACED", "ACCEPTED", "PREPARING")
+KITCHEN_ORDER_STATUSES = ("PLACED", "ACCEPTED", "PREPARING", "PREPARED")
 
 
 class OrderStatus(StrEnum):
     PLACED = "PLACED"
     ACCEPTED = "ACCEPTED"
     PREPARING = "PREPARING"
+    PREPARED = "PREPARED"
     CANCELLED = "CANCELLED"
     DELIVERED = "DELIVERED"
 
@@ -44,7 +45,8 @@ class OrderStatus(StrEnum):
 ORDER_STATUS_TRANSITIONS = {
     OrderStatus.PLACED: frozenset({OrderStatus.ACCEPTED, OrderStatus.CANCELLED}),
     OrderStatus.ACCEPTED: frozenset({OrderStatus.PREPARING}),
-    OrderStatus.PREPARING: frozenset(),
+    OrderStatus.PREPARING: frozenset({OrderStatus.PREPARED}),
+    OrderStatus.PREPARED: frozenset(),
     OrderStatus.CANCELLED: frozenset(),
     OrderStatus.DELIVERED: frozenset(),
 }
@@ -393,8 +395,8 @@ def list_restaurant_order_history(user: User):
 def change_restaurant_trip_status(user: User, trip_id: int):
     payload = request.get_json(silent=True)
     target = payload.get("status") if isinstance(payload, dict) else None
-    if not isinstance(target, str) or target not in {"ACCEPTED", "PREPARING"}:
-        return jsonify(error="Choose ACCEPTED or PREPARING."), 400
+    if not isinstance(target, str) or target not in {"ACCEPTED", "PREPARING", "PREPARED"}:
+        return jsonify(error="Choose ACCEPTED, PREPARING, or PREPARED."), 400
 
     trip = db.session.execute(
         db.select(DeliveryTrip)
@@ -525,9 +527,11 @@ def change_restaurant_order_status(user: User, order_id: int):
     ):
         return jsonify(error=f"An order in {order.order_status} cannot move to {target}."), 409
 
-    if target_status in {OrderStatus.ACCEPTED, OrderStatus.PREPARING} and unpaid_online_orders(
-        [order.id]
-    ):
+    if target_status in {
+        OrderStatus.ACCEPTED,
+        OrderStatus.PREPARING,
+        OrderStatus.PREPARED,
+    } and unpaid_online_orders([order.id]):
         db.session.rollback()
         return (
             jsonify(error="This online order must be paid before it can be accepted or prepared."),

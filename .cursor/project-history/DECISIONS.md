@@ -1204,3 +1204,59 @@ and Stripe to enable those optional features.
 **Consequences:** New frontend routes must also be added to `frontend/src/routeAccess.js`. Backend APIs continue to enforce authorization and resource ownership.
 
 **Supersedes:** Previous frontend behavior that redirected signed-in users from unknown or unauthorized URLs to `/`.
+
+## 2026-12-28 - Display saved checkout addresses as cards
+
+**Context:** The user asked to improve the UI of the checkout delivery address section.
+
+**Decision:** Display saved addresses as selectable cards, with actions inside the selected card and a full-width Add address button below.
+
+**Reason:** Cards show the complete address and make the selected delivery address clear.
+
+**Alternatives rejected:** Restyling the native dropdown leaves the open option list controlled by the browser.
+
+**Consequences:** Customers with many saved addresses will scroll further on the checkout page.
+
+**Supersedes:** None
+
+## 2026-12-28 - Allow customers to cancel a city change
+
+**Context:** The user asked to let customers abandon a city change after they have already selected a city.
+
+**Decision:** Show Cancel beside Continue only when the customer already has a selected city. Retain the existing city until the customer submits a new one.
+
+**Reason:** Customers can return to their previous page and city without re-entering it, while the initial city selection remains required.
+
+**Alternatives rejected:** Clearing the city and storing a separate backup value adds state and loses the saved city if the page reloads.
+
+**Consequences:** Both the home page and restaurant menu support canceling a city change.
+
+**Supersedes:** Previous behavior that cleared the selected city when the customer clicked Change.
+
+## 2026-12-28 - Require prepared orders before rider pickup
+
+**Context:** The user requested a restaurant flow of accepted, preparing, and prepared, with riders confirming pickup only after the food is prepared.
+
+**Decision:** Add `PREPARED` between `PREPARING` and `OUT_FOR_DELIVERY`. Riders can see and accept closed trips only when every active order is prepared. Customers see a progress tracker from Accepted through Delivered.
+
+**Reason:** The user specified this sequence and said delivery should see the order and confirm pickup only after preparation.
+
+**Alternatives rejected:** Allowing riders to accept trips before preparation would expose orders earlier than requested. Reusing `PREPARING` would not distinguish food that is ready.
+
+**Consequences:** Migration 015 is required. Existing orders remain unchanged and restaurants must mark currently preparing orders as prepared. Previously assigned riders retain their trips and can confirm pickup after preparation.
+
+**Supersedes:** Previous lifecycle in which riders could accept trips before preparation and confirm pickup when all active orders were `PREPARING`.
+
+## 2026-12-28 - Independent login sessions for browser tabs
+
+**Context:** The user needs to demonstrate different accounts in different tabs of the same browser.
+
+**Decision:** Give each tab its own identifier in session storage and store its authentication tokens in separate HttpOnly cookies scoped to that tab's API path.
+
+**Reason:** Different roles can remain signed in simultaneously while retaining HttpOnly cookies and CSRF protection.
+
+**Alternatives rejected:** Storing JWTs in browser storage would expose tokens to JavaScript. Sharing one set of cookies limits the browser to one signed-in account.
+
+**Consequences:** New tabs start signed out. Reloading preserves the current tab's session. No database migration is required.
+
+**Supersedes:** Previous behavior where all tabs in a browser shared one login session.

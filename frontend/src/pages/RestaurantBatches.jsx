@@ -1,3 +1,9 @@
+const batchActions = {
+  ACCEPTED: 'Accept all orders',
+  PREPARING: 'Start preparing all orders',
+  PREPARED: 'Mark all orders as prepared',
+};
+
 export function RestaurantBatches({ orders, updatingId, onChange }) {
   const batches = new Map();
   for (const order of orders) {
@@ -16,7 +22,14 @@ export function RestaurantBatches({ orders, updatingId, onChange }) {
         {[...batches.values()].map(({ trip, restaurant, orders: batchOrders }) => {
           const allPlaced = batchOrders.every((order) => order.status === 'PLACED');
           const allAccepted = batchOrders.every((order) => order.status === 'ACCEPTED');
-          const nextStatus = allPlaced ? 'ACCEPTED' : allAccepted ? 'PREPARING' : null;
+          const allPreparing = batchOrders.every((order) => order.status === 'PREPARING');
+          const nextStatus = allPlaced
+            ? 'ACCEPTED'
+            : allAccepted
+              ? 'PREPARING'
+              : allPreparing
+                ? 'PREPARED'
+                : null;
           const awaitingPayment = batchOrders.some(
             (order) => order.paymentMethod === 'ONLINE' && order.paymentStatus !== 'PAID',
           );
@@ -56,7 +69,7 @@ export function RestaurantBatches({ orders, updatingId, onChange }) {
                   onClick={() => onChange(trip.id, nextStatus)}
                   type="button"
                 >
-                  {nextStatus === 'ACCEPTED' ? 'Accept all orders' : 'Start preparing all orders'}
+                  {batchActions[nextStatus]}
                 </button>
               )}
             </article>

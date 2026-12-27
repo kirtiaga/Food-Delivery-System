@@ -1,4 +1,6 @@
+import { NewAccountTab } from './NewAccountTab.jsx';
 import { ThemeSelector } from './ThemeSelector.jsx';
+import './order-menu-ui.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 
@@ -118,41 +120,47 @@ export function RestaurantCatalog({ selectedCity = '' }) {
           applyFilters(cityFilter, search);
         }}
       >
-        <label htmlFor="restaurant-search">Search restaurants or dishes</label>
-        <input
-          id="restaurant-search"
-          maxLength="100"
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="For example, paneer or pizza"
-          type="search"
-          value={search}
-        />
-        <label htmlFor="restaurant-city-filter">Filter by city</label>
-        <input
-          autoComplete="address-level2"
-          id="restaurant-city-filter"
-          maxLength="100"
-          onChange={(event) => setCityFilter(event.target.value)}
-          placeholder="Type a city name"
-          value={cityFilter}
-        />
-        <button className="secondary-button" disabled={loading || loadingMore} type="submit">
-          Search
-        </button>
-        {(cityFilter || appliedCity || search || appliedSearch) && (
-          <button
-            className="secondary-button"
-            disabled={loading || loadingMore}
-            onClick={() => {
-              setCityFilter('');
-              setSearch('');
-              applyFilters('', '');
-            }}
-            type="button"
-          >
-            Clear
+        <div className="catalog-filter-field catalog-search-field">
+          <label htmlFor="restaurant-search">Search restaurants or dishes</label>
+          <input
+            id="restaurant-search"
+            maxLength="100"
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="For example, paneer or pizza"
+            type="search"
+            value={search}
+          />
+        </div>
+        <div className="catalog-filter-field">
+          <label htmlFor="restaurant-city-filter">Filter by city</label>
+          <input
+            autoComplete="address-level2"
+            id="restaurant-city-filter"
+            maxLength="100"
+            onChange={(event) => setCityFilter(event.target.value)}
+            placeholder="Type a city name"
+            value={cityFilter}
+          />
+        </div>
+        <div className="catalog-filter-actions">
+          <button className="primary-button" disabled={loading || loadingMore} type="submit">
+            Search
           </button>
-        )}
+          {(cityFilter || appliedCity || search || appliedSearch) && (
+            <button
+              className="secondary-button"
+              disabled={loading || loadingMore}
+              onClick={() => {
+                setCityFilter('');
+                setSearch('');
+                applyFilters('', '');
+              }}
+              type="button"
+            >
+              Clear
+            </button>
+          )}
+        </div>
       </form>
       {(appliedCity || appliedSearch) && (
         <p className="catalog-result-context">
@@ -213,7 +221,7 @@ export function RestaurantCatalog({ selectedCity = '' }) {
   );
 }
 
-export function RestaurantMenuPage({ user, sessionLoading, selectedCity = '', chooseCity }) {
+export function RestaurantMenuPage({ user, sessionLoading, selectedCity = '', onChangeCity }) {
   const { restaurantId } = useParams();
   const [menu, setMenu] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -316,7 +324,7 @@ export function RestaurantMenuPage({ user, sessionLoading, selectedCity = '', ch
           <span>Food Delivery</span>
         </Link>
         <div className="header-actions">
-          <button className="secondary-button" onClick={() => chooseCity?.('')} type="button">
+          <button className="secondary-button" onClick={onChangeCity} type="button">
             City: {selectedCity || 'Any'} · Change
           </button>
           <Link className="secondary-button button-link" to="/checkout">
@@ -325,6 +333,7 @@ export function RestaurantMenuPage({ user, sessionLoading, selectedCity = '', ch
           <Link className="secondary-button button-link" to="/">
             All restaurants
           </Link>
+          <NewAccountTab />
           <ThemeSelector />
         </div>
       </header>

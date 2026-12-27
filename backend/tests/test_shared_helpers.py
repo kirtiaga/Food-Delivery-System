@@ -88,7 +88,8 @@ def test_delivery_estimate_uses_utc_timestamps():
 
 
 @pytest.mark.parametrize(
-    "status", ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"]
+    "status",
+    ["PLACED", "ACCEPTED", "PREPARING", "PREPARED", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"],
 )
 def test_rider_and_trip_release_agree_on_active_orders(client, app, status):
     rider_id, trip_id, order_ids = _setup_trip(app)
@@ -100,8 +101,8 @@ def test_rider_and_trip_release_agree_on_active_orders(client, app, status):
     _login(client)
     client.put("/api/rider/availability", json={"available": True}, headers=_csrf_headers(client))
     available = client.get("/api/trips/available").json["trips"]
-    active = status in {"PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY"}
-    assert [trip["id"] for trip in available] == ([trip_id] if active else [])
+    active = status in {"PLACED", "ACCEPTED", "PREPARING", "PREPARED", "OUT_FOR_DELIVERY"}
+    assert [trip["id"] for trip in available] == ([trip_id] if status == "PREPARED" else [])
 
     with app.app_context():
         trip = db.session.get(DeliveryTrip, trip_id)

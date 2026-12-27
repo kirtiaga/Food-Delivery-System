@@ -1,8 +1,10 @@
+import { NewAccountTab } from './NewAccountTab.jsx';
 import { ThemeSelector } from './ThemeSelector.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { ConfirmAction } from './ConfirmAction.jsx';
 import { AddressForm } from './AddressForm.jsx';
+import { SavedAddresses } from './SavedAddresses.jsx';
 import { useAddressBook } from '../useAddressBook.js';
 import { OnlinePayment } from './OnlinePayment.jsx';
 import { DeliveryPreview, EstimatedDelivery } from './DeliveryPreview.jsx';
@@ -17,6 +19,7 @@ import {
 } from '../api.js';
 import { useCity, useAuth } from '../context/appContexts.js';
 import { LoadingState } from './SharedLayout.jsx';
+import './order-menu-ui.css';
 
 export function CheckoutPage() {
   const { user, loading: sessionLoading } = useAuth();
@@ -202,6 +205,7 @@ export function CheckoutPage() {
           <Link className="secondary-button button-link" to="/">
             Continue browsing
           </Link>
+          <NewAccountTab />
           <ThemeSelector />
         </div>
       </header>
@@ -228,12 +232,14 @@ export function CheckoutPage() {
             <p>Status: {order.status}</p>
             <OnlinePayment order={order} />
             <EstimatedDelivery order={order} />
-            <Link className="primary-button button-link" to={`/orders/${order.id}`}>
-              Track this order
-            </Link>
-            <button className="primary-button" onClick={() => navigate('/')}>
-              Back to restaurants
-            </button>
+            <div className="order-confirmation-actions">
+              <Link className="primary-button button-link" to={`/orders/${order.id}`}>
+                Track this order
+              </Link>
+              <button className="secondary-button" onClick={() => navigate('/')} type="button">
+                Back to restaurants
+              </button>
+            </div>
           </div>
         ) : loadError ? (
           <div className="restaurant-orders-empty">
@@ -353,21 +359,16 @@ export function CheckoutPage() {
             />
             <h2>Delivery address</h2>
             {addresses.length > 0 && (
-              <label className="checkout-address-select">
-                Saved address
-                <select
-                  aria-label="Saved address"
-                  disabled={busy || isAddressFormOpen}
-                  onChange={(event) => setAddressId(event.target.value)}
-                  value={addressId}
-                >
-                  {addresses.map((address) => (
-                    <option key={address.id} value={address.id}>
-                      {address.label}: {address.addressText}, {address.city}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <SavedAddresses
+                addresses={addresses}
+                selectedAddress={selectedAddress}
+                disabled={busy || isAddressFormOpen}
+                editing={isAddressFormOpen}
+                onSelect={setAddressId}
+                onEdit={editAddress}
+                onMakeDefault={makeDefaultAddress}
+                onDelete={removeAddress}
+              />
             )}
             {cityMismatch && (
               <p className="form-error" role="alert">
@@ -395,42 +396,6 @@ export function CheckoutPage() {
                     : 'Cancel adding address'
                   : 'Add address'}
               </button>
-              {selectedAddress && !isAddressFormOpen && (
-                <>
-                  <button
-                    aria-label={`Edit ${selectedAddress.label} address`}
-                    className="secondary-button"
-                    disabled={busy}
-                    onClick={() => editAddress(selectedAddress)}
-                    type="button"
-                  >
-                    Edit address
-                  </button>
-                  {selectedAddress.isDefault ? (
-                    <span className="field-hint">Default address</span>
-                  ) : (
-                    <button
-                      className="secondary-button"
-                      disabled={busy}
-                      onClick={() => makeDefaultAddress(selectedAddress)}
-                      type="button"
-                    >
-                      Set as default
-                    </button>
-                  )}
-                  <ConfirmAction
-                    ariaLabel={`Delete ${selectedAddress.label} address`}
-                    className="secondary-button reject-button"
-                    confirmLabel="Yes, delete address"
-                    disabled={busy}
-                    key={selectedAddress.id}
-                    message={`Delete the ${selectedAddress.label} address?`}
-                    onConfirm={() => removeAddress(selectedAddress)}
-                  >
-                    Delete address
-                  </ConfirmAction>
-                </>
-              )}
             </div>
             {isAddressFormOpen && (
               <AddressForm

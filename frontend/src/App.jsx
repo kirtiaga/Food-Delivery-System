@@ -1,3 +1,4 @@
+import { NewAccountTab } from './pages/NewAccountTab.jsx';
 import { useState } from 'react';
 import {
   BrowserRouter,
@@ -53,6 +54,7 @@ function RiderApplicantLayout({ user, signOut, onApproved }) {
           <span>Food Delivery</span>
         </div>
         <div className="header-actions">
+          <NewAccountTab />
           <ThemeSelector />
           <button className="secondary-button" type="button" onClick={handleSignOut}>
             Sign out
@@ -73,7 +75,8 @@ function AppRoutes() {
   const { user, loading, signOut, reloadUser } = useAuth();
   const location = useLocation();
   const sessionLoading = loading;
-  const { selectedCity, chooseCity } = useCity();
+  const { selectedCity, chooseCity, isChangingCity, startChangingCity, cancelChangingCity } =
+    useCity();
   const [cityInput, setCityInput] = useState('');
 
   if (location.pathname === '/reset-password') return <ResetPasswordPage />;
@@ -96,11 +99,12 @@ function AppRoutes() {
       <RiderApplicantLayout key={user.id} user={user} signOut={signOut} onApproved={reloadUser} />
     );
   }
-  if (user?.role === 'CUSTOMER' && !selectedCity) {
+  if (user?.role === 'CUSTOMER' && (!selectedCity || isChangingCity)) {
     return (
       <main className="dashboard-page">
         <section className="checkout-panel city-selection-panel">
           <div className="theme-toggle-row">
+            <NewAccountTab />
             <ThemeSelector />
           </div>
           <p className="eyebrow">Before you order</p>
@@ -112,7 +116,10 @@ function AppRoutes() {
             className="city-selection-form"
             onSubmit={(event) => {
               event.preventDefault();
-              if (cityInput.trim()) chooseCity(cityInput);
+              if (cityInput.trim()) {
+                chooseCity(cityInput);
+                setCityInput('');
+              }
             }}
           >
             <label htmlFor="customer-city">Your city</label>
@@ -126,9 +133,23 @@ function AppRoutes() {
               required
               value={cityInput}
             />
-            <button className="primary-button" disabled={!cityInput.trim()} type="submit">
-              Continue
-            </button>
+            <div className="city-selection-actions">
+              <button className="primary-button" disabled={!cityInput.trim()} type="submit">
+                Continue
+              </button>
+              {selectedCity && (
+                <button
+                  className="secondary-button"
+                  type="button"
+                  onClick={() => {
+                    setCityInput('');
+                    cancelChangingCity();
+                  }}
+                >
+                  Cancel
+                </button>
+              )}
+            </div>
           </form>
         </section>
       </main>
@@ -146,7 +167,7 @@ function AppRoutes() {
               user={user}
               sessionLoading={loading}
               selectedCity={selectedCity}
-              chooseCity={chooseCity}
+              onChangeCity={startChangingCity}
             />
           }
         />

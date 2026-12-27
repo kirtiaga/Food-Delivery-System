@@ -8,6 +8,7 @@ import {
   updateRestaurantOrderStatus,
 } from '../api.js';
 import { LoadingState } from './SharedLayout.jsx';
+import './order-menu-ui.css';
 
 export function RestaurantOrdersWorkspace() {
   const [orders, setOrders] = useState([]);
@@ -183,6 +184,19 @@ export function RestaurantOrdersWorkspace() {
                     >
                       Start preparing
                     </button>
+                  )}
+                  {order.status === 'PREPARING' && (
+                    <button
+                      className="primary-button"
+                      disabled={updatingId !== null}
+                      onClick={() => changeStatus(order.id, 'PREPARED')}
+                      type="button"
+                    >
+                      Mark as prepared
+                    </button>
+                  )}
+                  {order.status === 'PREPARED' && (
+                    <span className="restaurant-order-meta">Ready for rider pickup</span>
                   )}
                 </div>
               </div>

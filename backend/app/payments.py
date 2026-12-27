@@ -144,7 +144,7 @@ def trip_has_unpaid_online_orders(trip_id: int) -> bool:
             .where(
                 TripOrder.trip_id == trip_id,
                 CustomerOrder.order_status.in_(
-                    ("PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY")
+                    ("PLACED", "ACCEPTED", "PREPARING", "PREPARED", "OUT_FOR_DELIVERY")
                 ),
             )
             .order_by(CustomerOrder.id)

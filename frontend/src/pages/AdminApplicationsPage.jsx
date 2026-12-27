@@ -1,3 +1,4 @@
+import { NewAccountTab } from './NewAccountTab.jsx';
 import { ThemeSelector } from './ThemeSelector.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -663,6 +664,7 @@ export function AdminApplicationsPage({ signOut }) {
           <span>Administrator review</span>
         </div>
         <div className="header-actions">
+          <NewAccountTab />
           <ThemeSelector />
           <button className="secondary-button" onClick={handleSignOut}>
             Sign out

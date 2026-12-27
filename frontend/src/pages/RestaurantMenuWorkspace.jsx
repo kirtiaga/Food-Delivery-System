@@ -8,6 +8,7 @@ import {
   updateRestaurantMenuItemPrice,
 } from '../api.js';
 import { LoadingState } from './SharedLayout.jsx';
+import './order-menu-ui.css';
 
 export function RestaurantMenuWorkspace() {
   const [restaurants, setRestaurants] = useState([]);
@@ -299,35 +300,44 @@ export function RestaurantMenuWorkspace() {
                           </ConfirmAction>
                         </div>
                       </div>
-                      <div className="restaurant-menu-price-editor">
-                        <label htmlFor={`menu-price-${item.id}`}>Price</label>
-                        <div className="restaurant-menu-price-input">
-                          <span aria-hidden="true">₹</span>
-                          <input
-                            id={`menu-price-${item.id}`}
-                            max="99999999.99"
-                            min="0"
-                            onChange={(event) =>
-                              setPrices((current) => ({
-                                ...current,
-                                [item.id]: event.target.value,
-                              }))
+                      <div className="restaurant-menu-price-panel">
+                        <div className="restaurant-menu-price-heading">
+                          <label htmlFor={`menu-price-${item.id}`}>Price</label>
+                          {String(prices[item.id] ?? item.price) !== String(item.price) && (
+                            <span className="restaurant-menu-price-changed">Unsaved changes</span>
+                          )}
+                        </div>
+                        <div className="restaurant-menu-price-controls">
+                          <div className="restaurant-menu-price-input">
+                            <span aria-hidden="true">₹</span>
+                            <input
+                              id={`menu-price-${item.id}`}
+                              max="99999999.99"
+                              min="0"
+                              onChange={(event) =>
+                                setPrices((current) => ({
+                                  ...current,
+                                  [item.id]: event.target.value,
+                                }))
+                              }
+                              step="0.01"
+                              type="number"
+                              value={prices[item.id] ?? item.price}
+                            />
+                          </div>
+                          <button
+                            aria-label={`Save price: ${item.name}`}
+                            className="primary-button save-menu-price-button"
+                            disabled={
+                              saving || String(prices[item.id] ?? item.price) === item.price
                             }
-                            step="0.01"
-                            type="number"
-                            value={prices[item.id] ?? item.price}
-                          />
+                            onClick={() => savePrice(item.id)}
+                            type="button"
+                          >
+                            Save price
+                          </button>
                         </div>
                       </div>
-                      <button
-                        aria-label={`Save price: ${item.name}`}
-                        className="secondary-button save-menu-price-button"
-                        disabled={saving || String(prices[item.id] ?? item.price) === item.price}
-                        onClick={() => savePrice(item.id)}
-                        type="button"
-                      >
-                        Save price
-                      </button>
                     </li>
                   ))}
                 </ul>

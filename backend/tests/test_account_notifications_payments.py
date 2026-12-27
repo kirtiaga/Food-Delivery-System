@@ -254,7 +254,7 @@ def test_notifications_follow_order_lifecycle_and_are_private(world):
     trip_id = trip_id_for(app, order_id)
     assert notification_data(world["rider"])["notifications"] == []
 
-    for status in ("ACCEPTED", "PREPARING"):
+    for status in ("ACCEPTED", "PREPARING", "PREPARED"):
         assert (
             send(
                 world["restaurant"],
@@ -274,14 +274,14 @@ def test_notifications_follow_order_lifecycle_and_are_private(world):
     )
 
     customer = notification_data(world["customer"])
-    assert customer["unreadCount"] == 6
-    assert len(customer["notifications"]) == 6
+    assert customer["unreadCount"] == 7
+    assert len(customer["notifications"]) == 7
     assert all(item["orderId"] == order_id for item in customer["notifications"])
     messages = [item["message"] for item in customer["notifications"]]
     assert messages[0].endswith("has been delivered.")
     assert sum("rider has been assigned" in message for message in messages) == 1
     assert all("12 Home Road" not in message for message in messages)
-    assert len(notification_data(world["restaurant"])["notifications"]) == 6
+    assert len(notification_data(world["restaurant"])["notifications"]) == 7
     assert len(notification_data(world["rider"])["notifications"]) == 3
 
     notification_id = customer["notifications"][0]["id"]
@@ -294,10 +294,10 @@ def test_notifications_follow_order_lifecycle_and_are_private(world):
         send(world["customer"], "POST", f"/api/notifications/{notification_id}/read").status_code
         == 200
     )
-    assert notification_data(world["customer"])["unreadCount"] == 5
+    assert notification_data(world["customer"])["unreadCount"] == 6
     assert send(world["customer"], "POST", "/api/notifications/read-all").status_code == 200
     assert notification_data(world["customer"])["unreadCount"] == 0
-    assert notification_data(world["restaurant"])["unreadCount"] == 6
+    assert notification_data(world["restaurant"])["unreadCount"] == 7
 
 
 def test_notification_rollback_cancellation_limit_and_authorization(world):
@@ -571,7 +571,7 @@ def test_webhook_verification_and_paid_online_delivery(world, stripe):
     assert webhook(world, completed).status_code == 200
     assert payment_state(world, order_id) == paid
 
-    for status in ("ACCEPTED", "PREPARING"):
+    for status in ("ACCEPTED", "PREPARING", "PREPARED"):
         assert (
             send(
                 world["restaurant"],

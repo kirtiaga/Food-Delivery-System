@@ -130,7 +130,11 @@ def test_cancelling_assigned_express_order_releases_rider(world):
     app = world["app"]
     order_id = world["place"]()
     trip_id = trip_id_for(app, order_id)
-    assert send(world["rider"], "POST", f"/api/trips/{trip_id}/accept").status_code == 200
+    # A legacy trip could be assigned before the restaurant accepted the order.
+    set_trip(app, trip_id, trip_status="ASSIGNED", rider_user_id=world["rider_id"])
+    with app.app_context():
+        db.session.get(RiderProfile, world["rider_id"]).is_available = False
+        db.session.commit()
 
     response = send(world["customer"], "POST", f"/api/orders/{order_id}/cancel", {})
     assert response.status_code == 200
@@ -200,6 +204,7 @@ def test_rider_requests_release_legacy_stuck_trips(world, method, path, payload)
     other_trip = trip_id_for(app, other_order)
     set_trip(app, stuck_trip, trip_status="ASSIGNED", rider_user_id=world["rider_id"])
     set_order(app, stuck_order, "CANCELLED")
+    set_order(app, other_order, "PREPARED")
 
     if path == "accept-another":
         path = f"/api/trips/{other_trip}/accept"
@@ -236,6 +241,7 @@ def test_rider_cannot_accept_legacy_trip_without_active_orders(world):
 def test_rider_acceptance_uses_sql_server_locks(world):
     app = world["app"]
     order_id = world["place"]()
+    set_order(app, order_id, "PREPARED")
     trip_id = trip_id_for(app, order_id)
     compiled = []
 
@@ -258,6 +264,7 @@ def test_rider_acceptance_uses_sql_server_locks(world):
     assert sum("DeliveryTrips" in sql for sql in locked) >= 2
 
     second = world["place"]()
+    set_order(app, second, "PREPARED")
     second_trip = trip_id_for(app, second)
     with app.app_context():
         db.session.get(RiderProfile, world["rider_id"]).is_available = True
@@ -269,7 +276,7 @@ def test_rider_acceptance_uses_sql_server_locks(world):
 
 def test_available_rider_trips_include_restaurant_location_and_batch_queries(world):
     app = world["app"]
-    world["place"]()
+    set_order(app, world["place"](), "PREPARED")
 
     def count_queries():
         statements = []
@@ -294,8 +301,8 @@ def test_available_rider_trips_include_restaurant_location_and_batch_queries(wor
     assert trips[0]["restaurantAddress"] == "1 Curry Corner Road"
     assert trips[0]["restaurantCity"] == "Jaipur"
 
-    world["place"]()
-    world["place"]()
+    set_order(app, world["place"](), "PREPARED")
+    set_order(app, world["place"](), "PREPARED")
     trips, multiple_count = count_queries()
     assert len(trips) == 3
     assert multiple_count == single_count
