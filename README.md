@@ -186,13 +186,54 @@ Run one maintenance worker instead of scheduling the individual commands:
 .venv\Scripts\python.exe -m backend.scheduler
 ```
 
-The worker closes expired Saver trips every 30 seconds and removes expired JWT
-revocations and authentication rate-limit rows every hour. It reads the
-repository's `.env` file without overriding existing environment variables.
-Use `--once` to run all tasks once, or `--interval` and `--cleanup-interval` to
-change the intervals in seconds. Run the worker under the deployment host's
-service manager so it starts with the host and restarts after an unexpected
-exit. The individual commands are safe to rerun.
+The worker closes expired Saver trips, cancels expired unpaid online orders,
+retries refunds for cancelled orders, and retries notification emails every
+30 seconds. Every hour it removes expired JWT revocations, authentication
+rate-limit rows, expired address cache entries, and completed notification
+emails older than 30 days. It reads the repository's `.env` file without
+overriding existing environment variables. Use `--once` to run all tasks once,
+or `--interval` and `--cleanup-interval` to change the intervals in seconds.
+Use `--require-database FoodDelivery_Test` to restrict the worker to a specific
+database.
+
+Install and start the worker for the current Windows user:
+
+```powershell
+.\deploy\windows\install-scheduler.ps1 -RequiredDatabase FoodDelivery_Test -Start
+```
+
+The Windows task starts when that user signs in and writes logs to
+`%LOCALAPPDATA%\FoodDeliverySystem\scheduler.log`. Omit `-RequiredDatabase` for
+another deployment database. Remove the task with
+`.\deploy\windows\install-scheduler.ps1 -Uninstall`.
+
+On Linux, copy `deploy/linux/food-delivery-scheduler.service` to
+`/etc/systemd/system/`, adjust the user and paths, and run
+`sudo systemctl enable --now food-delivery-scheduler`.
+
+### Unpaid online orders
+
+The worker cancels a placed online order when payment is still pending after
+30 minutes. Set `ONLINE_PAYMENT_TIMEOUT_MINUTES` to change this period. Before
+cancelling, the worker checks Stripe and expires the checkout session. A
+completed payment is preserved. If Stripe is unavailable, the order remains
+unchanged and the worker retries later. Cash-on-delivery orders do not expire.
+
+### Notification email retries
+
+Notification emails are saved in the same database transaction as the event
+that created them. Failed deliveries are retried up to eight times with
+increasing delays. The message body is cleared after delivery or final failure.
+
+### Delivery location precision
+
+Addresses and orders record `EXACT`, `APPROXIMATE`, or `NONE` in
+`locationPrecision`. Approximate and missing locations are excluded from Saver
+batching. Riders use the written address when the location is approximate.
+Customers can select **Look up address again** to refresh a saved address.
+Older addresses retain their previous behavior until the customer refreshes
+or changes their location. OpenStreetMap cache entries and request limits are
+shared through the database across backend processes.
 
 ## Customer and restaurant workflows
 

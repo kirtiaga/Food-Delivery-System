@@ -6,7 +6,14 @@ from .customer_checkout import delivery_city_error
 from .delivery_estimates import delivery_estimates
 from .extensions import db
 from .models import City, CustomerAddress, CustomerCart, CustomerCartItem, Restaurant, User
-from .order_support import EXPRESS_FEE, SAVER_FEE, _error, _json_object, _positive_id
+from .order_support import (
+    EXPRESS_FEE,
+    SAVER_FEE,
+    _error,
+    _json_object,
+    _positive_id,
+    address_location_precision,
+)
 from .time_utils import iso_utc, utc_now
 from .trip_matching import find_saver_trip
 
@@ -69,6 +76,7 @@ def check_delivery_batch(customer: User):
         longitude=address.longitude,
         now=utc_now(),
         lock=False,
+        precision=address_location_precision(address),
     )
     # The count is the number of existing non-cancelled orders in the matching batch.
     saver = {

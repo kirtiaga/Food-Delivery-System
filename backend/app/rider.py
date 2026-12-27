@@ -21,6 +21,7 @@ from .models import (
     TripOrder,
     User,
 )
+from .order_support import order_location_precision
 from .payments import lock_payment, trip_has_unpaid_online_orders, unpaid_online_orders
 from .trip_matching import ACTIVE_ORDER_STATUSES, release_trip_without_remaining_orders
 
@@ -129,6 +130,7 @@ def _trip_payload(
                 "status": order.order_status,
                 "deliveryAddress": order.delivery_address_snapshot,
                 "deliveryCity": order.delivery_city_snapshot,
+                "locationPrecision": order_location_precision(order),
                 "latitude": (
                     f"{order.delivery_latitude:.6f}"
                     if order.delivery_latitude is not None

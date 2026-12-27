@@ -149,6 +149,7 @@ class CustomerAddress(db.Model):
     address_text = db.Column("AddressText", db.Unicode(500), nullable=False)
     latitude = db.Column("Latitude", db.Numeric(9, 6), nullable=True)
     longitude = db.Column("Longitude", db.Numeric(9, 6), nullable=True)
+    location_precision = db.Column("LocationPrecision", db.String(12), nullable=True)
     is_default = db.Column("IsDefault", db.Boolean, nullable=False, default=False)
     is_active = db.Column("IsActive", db.Boolean, nullable=False, default=True)
     created_at = db.Column(
@@ -375,6 +376,9 @@ class CustomerOrder(db.Model):
     delivery_city_snapshot = db.Column("DeliveryCitySnapshot", db.Unicode(100), nullable=False)
     delivery_latitude = db.Column("DeliveryLatitude", db.Numeric(9, 6), nullable=True)
     delivery_longitude = db.Column("DeliveryLongitude", db.Numeric(9, 6), nullable=True)
+    delivery_location_precision = db.Column(
+        "DeliveryLocationPrecision", db.String(12), nullable=True
+    )
     placed_at = db.Column(
         "PlacedAt",
         db.DateTime,
@@ -782,3 +786,50 @@ class ApplicationReview(db.Model):
     reason = db.Column("Reason", db.Unicode(500))
     aadhaar_name = db.Column("AadhaarName", db.Unicode(120))
     reviewed_at = db.Column("ReviewedAt", db.DateTime, nullable=False)
+
+
+class EmailOutbox(db.Model):
+    __tablename__ = "EmailOutbox"
+    __table_args__ = (
+        db.Index("IX_EmailOutbox_Status_NextAttemptAt", "Status", "NextAttemptAt"),
+        {"schema": "dbo"},
+    )
+
+    id = db.Column(
+        "EmailOutboxId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        primary_key=True,
+        autoincrement=True,
+    )
+    recipient = db.Column("Recipient", db.Unicode(320), nullable=False)
+    subject = db.Column("Subject", db.Unicode(500), nullable=False)
+    body = db.Column("Body", db.UnicodeText, nullable=False)
+    status = db.Column("Status", db.String(12), nullable=False, default="PENDING")
+    attempts = db.Column("Attempts", db.Integer, nullable=False, default=0)
+    created_at = db.Column("CreatedAt", db.DateTime, nullable=False)
+    next_attempt_at = db.Column("NextAttemptAt", db.DateTime, nullable=False)
+    sent_at = db.Column("SentAt", db.DateTime)
+    lock_token = db.Column("LockToken", db.String(32))
+    last_error = db.Column("LastError", db.String(100))
+
+
+class GeocodingCache(db.Model):
+    __tablename__ = "GeocodingCache"
+    __table_args__ = (
+        db.Index("IX_GeocodingCache_ExpiresAt", "ExpiresAt"),
+        {"schema": "dbo"},
+    )
+
+    key = db.Column("CacheKey", db.String(64), primary_key=True)
+    latitude = db.Column("Latitude", db.Numeric(9, 6))
+    longitude = db.Column("Longitude", db.Numeric(9, 6))
+    precision = db.Column("Precision", db.String(12), nullable=False)
+    expires_at = db.Column("ExpiresAt", db.DateTime, nullable=False)
+
+
+class GeocodingRateLimit(db.Model):
+    __tablename__ = "GeocodingRateLimits"
+    __table_args__ = {"schema": "dbo"}
+
+    key = db.Column("ProviderKey", db.String(64), primary_key=True)
+    next_request_at = db.Column("NextRequestAt", db.DateTime, nullable=False)

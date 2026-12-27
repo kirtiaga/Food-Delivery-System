@@ -18,6 +18,8 @@ temporary limitations.
   `python -m backend.scheduler` on the deployment host.
 - Workaround: Order placement and rider availability requests still close
   expired trips when they run.
+- Update 2026-12-28: Added Windows Task Scheduler installer and Linux systemd service under `deploy/`. Install on the production host when that host is selected.
+
 
 ## Schedule expired JWT revocation cleanup
 
@@ -32,6 +34,8 @@ temporary limitations.
   `python -m backend.scheduler` on the deployment host.
 - Workaround: Expired rows do not authorize tokens, but remain stored until
   the cleanup command runs.
+- Update 2026-12-28: The unified worker and deployment scripts under `deploy/` include this cleanup.
+
 
 ## Schedule expired authentication rate-limit cleanup
 
@@ -46,6 +50,8 @@ temporary limitations.
   `python -m backend.scheduler` on the deployment host.
 - Workaround: Expired rows no longer affect throttling decisions, but remain
   stored until the cleanup command runs.
+- Update 2026-12-28: The unified worker and deployment scripts under `deploy/` include this cleanup.
+
 
 ## Implement refresh-token rotation
 
@@ -126,6 +132,8 @@ temporary limitations.
 - Update 2026-12-27: Applied to local `FoodDelivery_Test` after taking a backup.
   Other deployment databases remain pending.
 - Workaround: None
+- Update 2026-12-28: Use `python -m backend.migrate` to preview and apply all pending migrations with a verified backup.
+
 
 ## Split the remaining frontend application file
 
@@ -172,7 +180,7 @@ temporary limitations.
 
 ## Abandoned unpaid online orders
 
-- Status: open
+- Status: complete
 - Added: 2026-12-27
 - Affected area: Online payments and Saver batches
 - Reason: An unpaid online order remains placed until the customer pays or
@@ -181,6 +189,9 @@ temporary limitations.
 - Needed next step: Decide whether to cancel unpaid online orders automatically
   after a timeout.
 - Workaround: The restaurant can reject the unpaid order.
+- Completed: 2026-12-28
+- Resolution: The maintenance worker cancels unpaid online orders after 30 minutes by default, checks Stripe before cancelling, preserves paid orders, and retries failed refunds for cancelled orders.
+
 
 ## Configure SMTP for notification emails
 
@@ -192,6 +203,8 @@ temporary limitations.
 - Needed next step: Add SMTP settings and `FRONTEND_URL` to the environment, restart the backend, and verify delivery with a real mailbox.
 - Limitation: Background notification emails are held in memory and are not retried if sending fails or the process stops.
 - Workaround: In-app order notifications remain available.
+- Update 2026-12-28: Notification emails are now persisted in `EmailOutbox` and retried up to eight times by the maintenance worker. This replaces the in-memory delivery limitation above. Live mailbox delivery still needs verification.
+
 
 ## Apply rider verification migration 013
 
@@ -211,6 +224,8 @@ temporary limitations.
 - Reason: The default public OpenStreetMap Nominatim service has usage limits and advises against submitting personal data. Its results can be approximate, and the rate limit and cache apply separately to each backend process.
 - Needed next step: Configure a self-hosted or dedicated Nominatim-compatible service through GEOCODING_URL before production use or when running multiple backend workers.
 - Workaround: Customers can optionally use their current device location when they are at the delivery address.
+- Update 2026-12-28: OpenStreetMap cache entries and request limits are shared through SQL Server. Google Maps or a dedicated geocoding service should still be configured for production use.
+
 
 ## Configure and verify Google Maps
 
@@ -223,21 +238,26 @@ temporary limitations.
 
 ## Apply optional delivery coordinates migration 014
 
-- Status: open
+- Status: resolved
 - Added: 2026-12-28
 - Affected area: Database, customer delivery addresses, orders
 - Reason: Saving addresses without coordinates requires migration 014.
 - Needed next step: Back up each database and apply database/migrations/014_optional_delivery_coordinates.sql after approval.
 - Workaround: Before migration, unresolved addresses use the city center if the city can be found. Addresses saved this way retain those approximate coordinates after migration.
+- Resolution: Backed up local `FoodDelivery_Test`, applied migration 014, and verified the schema on 2026-12-28. Apply it to other deployment databases before releasing this version.
+
 
 ## Approximate locations for partially recognized addresses
 
-- Status: open
+- Status: complete
 - Added: 2026-12-28
 - Affected area: Customer delivery addresses, Saver batching, rider navigation
 - Reason: When only part of a written address is recognized, the locality coordinates are stored and may be approximate.
 - Needed next step: Consider recording location precision if more accurate batching is needed.
 - Workaround: Customers can optionally capture their device location or choose a Google Maps pin when configured.
+- Completed: 2026-12-28
+- Resolution: Addresses and orders record location precision. Approximate locations are shown to customers, restaurants, and riders and are excluded from Saver batching. Customers can refresh the location of an existing address.
+
 
 ## Apply prepared order status migration 015
 
@@ -247,4 +267,14 @@ temporary limitations.
 - Reason: The `PREPARED` status requires updated SQL Server check constraints.
 - Resolution: Backed up `FoodDelivery_Test`, applied `database/migrations/015_prepared_order_status.sql`, and restarted the backend on 2026-12-28.
 - Needed next step: Apply migration 015 to other deployment databases before releasing this version.
+- Workaround: None
+
+## Apply migration 016 to other deployment databases
+
+- Status: open
+- Added: 2026-12-28
+- Affected area: SQL Server deployment, backend, frontend
+- Reason: The application requires location precision, email outbox, and shared geocoding tables from migration 016.
+- Update: Applied to local `FoodDelivery_Test` after a verified backup on 2026-12-28.
+- Needed next step: Run `python -m backend.migrate --apply --database <name>` for each other deployment database before releasing this version.
 - Workaround: None

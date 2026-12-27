@@ -64,6 +64,7 @@ export function CheckoutPage() {
     editAddress,
     saveAddress,
     removeAddress,
+    refreshAddressLocation,
     makeDefaultAddress,
   } = useAddressBook({ cart, selectedCity, setBusy, setError });
   const maxItemQuantity = configuration?.maxItemQuantity ?? 99;
@@ -368,6 +369,7 @@ export function CheckoutPage() {
                 onEdit={editAddress}
                 onMakeDefault={makeDefaultAddress}
                 onDelete={removeAddress}
+                onRefreshLocation={refreshAddressLocation}
               />
             )}
             {cityMismatch && (

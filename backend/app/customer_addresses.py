@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from .authorization import customer_required
 from .extensions import db
 from .geocoding import GeocodingError, geocode_address, geocode_city
+from .geocoding_store import precision_of
 from .models import City, CustomerAddress, User
 from .order_support import (
     _address_fields,
@@ -43,15 +44,18 @@ def _supports_addresses_without_coordinates() -> bool:
 
 def _locate_address(fields: dict) -> None:
     try:
-        latitude, longitude = geocode_address(
+        point = geocode_address(
             fields["address_text"], fields["city_name"], fields["state_province"]
         )
+        latitude, longitude = point
+        fields["location_precision"] = precision_of(point)
     except GeocodingError as lookup_error:
         if _supports_addresses_without_coordinates():
             # Preserve the customer's written address; the rider delivers to that text.
             current_app.logger.info("Saving a delivery address without map coordinates.")
             fields["latitude"] = None
             fields["longitude"] = None
+            fields["location_precision"] = "NONE"
             return
         # Databases before migration 014 still require coordinates.
         try:
@@ -61,6 +65,7 @@ def _locate_address(fields: dict) -> None:
         if city_location is None:
             raise lookup_error from None
         latitude, longitude = city_location
+        fields["location_precision"] = "APPROXIMATE"
     fields["latitude"] = _coordinate(latitude, minimum=Decimal("-90"), maximum=Decimal("90"))
     fields["longitude"] = _coordinate(longitude, minimum=Decimal("-180"), maximum=Decimal("180"))
 
@@ -125,6 +130,7 @@ def create_customer_address(customer: User):
                 address_text=fields["address_text"],
                 latitude=fields["latitude"],
                 longitude=fields["longitude"],
+                location_precision=fields["location_precision"],
                 is_default=fields["is_default"],
                 is_active=True,
             )
@@ -135,6 +141,7 @@ def create_customer_address(customer: User):
             address.address_text = fields["address_text"]
             address.latitude = fields["latitude"]
             address.longitude = fields["longitude"]
+            address.location_precision = fields["location_precision"]
             address.is_default = fields["is_default"]
             address.is_active = True
         db.session.flush()
@@ -169,7 +176,13 @@ def update_customer_address(address_id: int, customer: User):
     if payload is None:
         return _error("A JSON object is required.", 400)
     preserve_missing_location = False
-    if "latitude" not in payload and "longitude" not in payload:
+    preserve_location = False
+    refresh_location = payload.get("refreshLocation", False)
+    if not isinstance(refresh_location, bool):
+        return _error("Refresh location must be true or false.", 400)
+    if refresh_location and ("latitude" in payload or "longitude" in payload):
+        return _error("Choose either a new map location or a new address lookup.", 400)
+    if not refresh_location and "latitude" not in payload and "longitude" not in payload:
         existing_city = db.session.get(City, address.city_id)
         city_name = payload.get("city")
         state_province = payload.get("stateProvince")
@@ -187,11 +200,13 @@ def update_customer_address(address_id: int, customer: User):
             if address.latitude is None and address.longitude is None:
                 preserve_missing_location = True
             else:
+                preserve_location = True
                 payload = {
                     **payload,
                     "latitude": address.latitude,
                     "longitude": address.longitude,
                 }
+                payload.pop("locationPrecision", None)
         if "isDefault" not in payload:
             payload["isDefault"] = bool(address.is_default)
     lookup = _needs_lookup(payload)
@@ -200,9 +215,12 @@ def update_customer_address(address_id: int, customer: User):
         return _error(error, 400)
     assert fields is not None
 
+    if preserve_location:
+        fields["location_precision"] = address.location_precision
     if preserve_missing_location:
         fields["latitude"] = None
         fields["longitude"] = None
+        fields["location_precision"] = "NONE"
     elif lookup:
         db.session.rollback()
         try:
@@ -240,6 +258,7 @@ def update_customer_address(address_id: int, customer: User):
         address.city_id = city.id
         address.latitude = fields["latitude"]
         address.longitude = fields["longitude"]
+        address.location_precision = fields["location_precision"]
         if fields["is_default"]:
             _set_default_address(customer.id, address.id)
         else:

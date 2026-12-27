@@ -1260,3 +1260,18 @@ and Stripe to enable those optional features.
 **Consequences:** New tabs start signed out. Reloading preserves the current tab's session. No database migration is required.
 
 **Supersedes:** Previous behavior where all tabs in a browser shared one login session.
+
+
+## 2026-12-28 - Persist delivery maintenance and location precision
+
+**Context:** The user requested completing the remaining delivery work and putting all migrations, backend, and frontend changes into `dev`.
+
+**Decision:** Store notification emails transactionally in SQL Server and retry them up to eight times. Share OpenStreetMap caching and rate limits through SQL Server. Record location precision and exclude approximate or missing locations from Saver batching. Cancel unpaid online orders after 30 minutes by default, after checking Stripe. Provide a migration runner that previews changes by default and creates a verified backup before upgrading an existing database. Provide Windows and Linux scheduler deployment files.
+
+**Reason:** These changes preserve data across restarts, prevent unreliable locations from being grouped, and release Saver batches blocked by abandoned orders.
+
+**Alternatives rejected:** In-memory queues lose work on restart. Automatically refunding every expired order could cancel a payment that completed before its webhook arrived. Marking all legacy addresses as approximate would unnecessarily change existing deliveries.
+
+**Consequences:** Migration 016 must be applied before deploying this version. Customers can refresh legacy addresses. Email delivery is at least once if a process stops after SMTP accepts a message and before the database records success.
+
+**Supersedes:** None

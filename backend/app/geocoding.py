@@ -9,6 +9,9 @@ from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 
 from flask import current_app
+from sqlalchemy.exc import SQLAlchemyError
+
+from . import geocoding_store
 
 DEFAULT_GEOCODING_URL = "https://nominatim.openstreetmap.org/search"
 UNAVAILABLE_MESSAGE = "Address lookup is currently unavailable. Please try again later."
@@ -31,6 +34,8 @@ BROAD_TYPES = {
     "municipality",
     "postcode",
 }
+
+LOCALITY_TYPES = {"suburb", "neighbourhood", "quarter", "borough", "village", "hamlet"}
 
 _lock = threading.Lock()
 _last_request = 0.0
@@ -60,6 +65,7 @@ def _request(url: str, query: str) -> list:
         wait = 1.0 - (time.monotonic() - _last_request)
         if wait > 0:
             time.sleep(wait)
+        geocoding_store.wait_for_request(url)
         _last_request = time.monotonic()
         params = urlencode(
             {
@@ -83,7 +89,7 @@ def _request(url: str, query: str) -> list:
         if not isinstance(data, list):
             raise ValueError("Unexpected geocoding response.")
         return data
-    except (OSError, HTTPException, ValueError) as error:
+    except (OSError, HTTPException, ValueError, SQLAlchemyError) as error:
         current_app.logger.warning("Address lookup failed (%s).", type(error).__name__)
         raise GeocodingError(UNAVAILABLE_MESSAGE, 503) from None
     finally:
@@ -122,6 +128,8 @@ def _coordinates(results: list, city: str, state: str) -> tuple[Decimal, Decimal
             and -90 <= latitude <= 90
             and -180 <= longitude <= 180
         ):
+            if result.get("addresstype") in LOCALITY_TYPES:
+                return geocoding_store.Location(latitude, longitude, "APPROXIMATE")
             return latitude, longitude
     return None
 
@@ -179,6 +187,13 @@ def geocode_address(address: str, city: str, state: str) -> tuple[Decimal, Decim
             return cached[1]
         _cache.pop(key, None)
 
+    shared_found, shared_location = geocoding_store.read_cache(key)
+    if shared_found:
+        _remember(key, shared_location)
+        if shared_location is None:
+            raise GeocodingError(NOT_FOUND_MESSAGE, 400)
+        return shared_location
+
     parts = [part.strip() for part in address.split(",") if part.strip()]
     found = None
     broad_parts = {_normalize(city), _normalize(state), "india"}
@@ -189,6 +204,10 @@ def geocode_address(address: str, city: str, state: str) -> tuple[Decimal, Decim
         query = ", ".join([", ".join(remaining), city, state])
         found = _coordinates(_request(url, query), city, state)
         if found is not None:
+            found = geocoding_store.location(
+                found,
+                geocoding_store.precision_of(found) if index == 0 else "APPROXIMATE",
+            )
             break
 
     if found is None:
@@ -205,15 +224,21 @@ def geocode_address(address: str, city: str, state: str) -> tuple[Decimal, Decim
             ]
             found = _coordinates(matching, city, state)
             if found is not None:
+                found = geocoding_store.location(found, "APPROXIMATE")
                 break
 
+    _remember(key, found)
+    geocoding_store.write_cache(key, found, CACHE_SECONDS)
+    if found is None:
+        raise GeocodingError(NOT_FOUND_MESSAGE, 400)
+    return found
+
+
+def _remember(key: tuple[str, str], found) -> None:
     _cache[key] = (time.monotonic(), found)
     _cache.move_to_end(key)
     while len(_cache) > CACHE_LIMIT:
         _cache.popitem(last=False)
-    if found is None:
-        raise GeocodingError(NOT_FOUND_MESSAGE, 400)
-    return found
 
 
 def geocode_city(city: str, state: str) -> tuple[Decimal, Decimal] | None:

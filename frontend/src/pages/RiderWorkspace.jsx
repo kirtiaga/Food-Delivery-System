@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { usePolling } from '../usePolling.js';
 import { orderStatusLabel } from '../orderStatus.js';
+import { LocationPrecision } from './LocationPrecision.jsx';
 import { ConfirmAction } from './ConfirmAction.jsx';
 import { HistoryPanel } from './HistoryPanel.jsx';
 import { cashCollected } from '../cashCollected.js';
@@ -185,6 +186,7 @@ export function RiderWorkspace() {
                       <span>
                         {order.deliveryAddress}, {order.deliveryCity}
                       </span>
+                      <LocationPrecision precision={order.locationPrecision} />
                       <small>
                         {orderStatusLabel(order.status)}
                         {order.paymentMethod === 'ONLINE' &&
@@ -271,6 +273,7 @@ export function RiderWorkspace() {
                     <li key={order.id}>
                       <span>
                         {order.deliveryAddress}, {order.deliveryCity}
+                        <LocationPrecision precision={order.locationPrecision} />
                       </span>
                       <span>₹{order.grandTotal}</span>
                     </li>

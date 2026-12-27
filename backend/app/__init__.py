@@ -65,10 +65,16 @@ def create_app(test_config: Mapping[str, object] | None = None) -> Flask:
         GOOGLE_MAPS_BROWSER_API_KEY=os.environ.get("GOOGLE_MAPS_BROWSER_API_KEY", ""),
         STRIPE_SECRET_KEY=os.environ.get("STRIPE_SECRET_KEY", ""),
         STRIPE_WEBHOOK_SECRET=os.environ.get("STRIPE_WEBHOOK_SECRET", ""),
+        ONLINE_PAYMENT_TIMEOUT_MINUTES=os.environ.get("ONLINE_PAYMENT_TIMEOUT_MINUTES", "30"),
     )
 
     if test_config is not None:
         app.config.from_mapping(test_config)
+
+    from .payment_expiry import payment_timeout_minutes
+
+    with app.app_context():
+        app.config["ONLINE_PAYMENT_TIMEOUT_MINUTES"] = payment_timeout_minutes()
 
     if not app.config.get("SQLALCHEMY_DATABASE_URI"):
         raise RuntimeError("Set DATABASE_URL before creating the Flask application.")

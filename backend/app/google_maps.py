@@ -181,12 +181,29 @@ def _specific(types: object) -> bool:
 
 
 def google_geocode(address: str, city: str, state: str) -> tuple[Decimal, Decimal]:
+    from .geocoding_store import location as located
+
     query = ", ".join([address, city, state])
     for result in _geocode(query):
         components = _components(result.get("address_components"))
         point = _geocode_point(result)
         if point and _specific(result.get("types")) and _matches(components, city, state):
-            return point
+            geometry = result.get("geometry") or {}
+            types = set(result.get("types") or [])
+            building = bool(
+                types
+                & {"street_address", "premise", "subpremise", "establishment", "point_of_interest"}
+            )
+            approximate = (
+                bool(result.get("partial_match"))
+                or geometry.get("location_type") == "APPROXIMATE"
+                or (geometry.get("location_type") == "GEOMETRIC_CENTER" and not building)
+                or (
+                    bool(types & {"sublocality", "sublocality_level_1", "neighborhood", "route"})
+                    and not building
+                )
+            )
+            return located(point, "APPROXIMATE" if approximate else "EXACT")
 
     # Named buildings and apartments are often listed as places rather than street addresses.
     data = _request(
@@ -223,7 +240,7 @@ def google_geocode(address: str, city: str, state: str) -> tuple[Decimal, Decima
                 and _matches(components, city, state)
                 and _normalize(partial) in _normalize(result.get("formatted_address"))
             ):
-                return point
+                return located(point, "APPROXIMATE")
     raise GeocodingError(GOOGLE_NOT_FOUND_MESSAGE, 400)
 
 
@@ -275,7 +292,11 @@ def _begin(customer: User):
 
 
 def _location(point: tuple[Decimal, Decimal]) -> dict:
-    return {"latitude": float(point[0]), "longitude": float(point[1])}
+    result = {"latitude": float(point[0]), "longitude": float(point[1])}
+    precision = getattr(point, "precision", None)
+    if precision in {"EXACT", "APPROXIMATE"}:
+        result["locationPrecision"] = precision
+    return result
 
 
 @google_maps_blueprint.get("/maps/config")
@@ -493,6 +514,11 @@ def locate(customer: User):
                 location={
                     "latitude": float(address.latitude),
                     "longitude": float(address.longitude),
+                    **(
+                        {"locationPrecision": address.location_precision}
+                        if address.location_precision in {"EXACT", "APPROXIMATE"}
+                        else {}
+                    ),
                 },
                 selected=True,
                 saved=True,

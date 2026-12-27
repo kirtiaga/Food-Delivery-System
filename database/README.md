@@ -3,6 +3,24 @@
 This folder contains ordered SQL Server schema migrations, a demo-data seed,
 and database-level verification checks.
 
+## Apply pending migrations automatically
+
+The migration runner uses `DATABASE_URL` from the environment or `.env`.
+It previews pending migrations by default:
+
+```powershell
+.venv\Scripts\python.exe -m backend.migrate
+.venv\Scripts\python.exe -m backend.migrate --apply --database FoodDelivery_Test
+```
+
+Applying migrations requires the expected database name. For an existing
+database, the runner creates and verifies a copy-only backup in SQL Server's
+default backup directory before changing the schema. Use `--backup-directory`
+to choose another directory on the SQL Server host, or `--skip-backup` for a
+disposable database or when you have already taken a backup. The runner skips
+recorded migrations, supports the legacy cart database, and uses a database
+lock to prevent concurrent migration runs. It does not load seed data.
+
 ## Apply to a fresh or standard test database
 
 Use this sequence for a fresh database or one whose migration ledger matches
@@ -28,6 +46,7 @@ sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\013_rider_verification_review_history.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\014_optional_delivery_coordinates.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\015_prepared_order_status.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\016_location_precision_email_outbox_geocoding.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\001_demo_data.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\002_indian_state_restaurants.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\003_indian_capitals_and_major_cities.sql
@@ -41,6 +60,7 @@ sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\009_c
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\010_saver_active_capacity.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\012_account_notifications_payments.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\013_rider_verification_review_history.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\016_location_precision_email_outbox_geocoding.sql
 ```
 
 Replace `<server-instance>` with the SQL Server instance configured on your
@@ -138,6 +158,13 @@ history. It is independent of migration 014 and can be applied after migration
 deploying the prepared order workflow. It is transactional and skips safely if
 already applied.
 
+Migration 016 adds location precision to customer addresses and orders, creates
+`EmailOutbox` for persistent notification emails, and creates `GeocodingCache`
+and `GeocodingRateLimits` to share OpenStreetMap lookups across backend
+processes. Apply it after migrations 014 and 015 and before deploying the
+corresponding application. Existing addresses and orders keep their coordinates;
+their new precision columns remain NULL.
+
 Migration 006 is required by the customer APIs under `/api/customer`: address
 list/create/update/deactivate, persistent cart read/add/update/remove/clear,
 and `POST /api/orders` for Express or Saver COD placement. Prices, delivery
@@ -180,6 +207,7 @@ The domain tables are:
 - `DeliveryTrips`, `TripOrders`
 - `PasswordResetTokens`, `Notifications`, `StripePayments`
 - `RiderVerifications`, `RiderDocuments`, `ApplicationReviews`
+- `EmailOutbox`, `GeocodingCache`, `GeocodingRateLimits`
 
 `CustomerReviews` stores one rating and optional comment per order. The schema
 enforces order/customer/restaurant ownership and the 1–5 rating range; the

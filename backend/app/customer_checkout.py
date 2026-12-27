@@ -31,9 +31,12 @@ from .order_support import (
     _get_cart,
     _json_object,
     _positive_id,
+    address_location_precision,
+    order_location_precision,
 )
+from .payment_expiry import payment_deadline
 from .payments import online_payments_enabled
-from .time_utils import utc_now
+from .time_utils import iso_utc, utc_now
 from .trip_matching import trip_for_order
 
 orders_blueprint = Blueprint("orders", __name__)
@@ -153,6 +156,7 @@ def _create_order_records(
         delivery_city_snapshot=city.name,
         delivery_latitude=address.latitude,
         delivery_longitude=address.longitude,
+        delivery_location_precision=address_location_precision(address),
         placed_at=now,
     )
     db.session.add(order)
@@ -210,6 +214,10 @@ def _order_payload(
         "grandTotal": f"{grand_total:.2f}",
         "paymentMethod": payment_method,
         "paymentStatus": "PENDING",
+        "locationPrecision": order_location_precision(order),
+        "paymentExpiresAt": (
+            iso_utc(payment_deadline(order)) if payment_method == "ONLINE" else None
+        ),
         "tripStatus": trip_status,
         "estimatedDelivery": estimated_delivery(order),
     }

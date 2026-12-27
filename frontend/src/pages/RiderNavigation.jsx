@@ -55,9 +55,11 @@ export function RiderNavigation({ trip }) {
       ? `${drop.deliveryAddress}, ${drop.deliveryCity}`
       : '';
   const destinationCoordinates = !pickup && drop ? coordinates(drop) : null;
-  const mapDestination = destinationCoordinates
-    ? `${destinationCoordinates.latitude},${destinationCoordinates.longitude}`
-    : destination;
+  const approximate = !pickup && drop?.locationPrecision === 'APPROXIMATE';
+  const mapDestination =
+    destinationCoordinates && !approximate
+      ? `${destinationCoordinates.latitude},${destinationCoordinates.longitude}`
+      : destination;
 
   const points = trip.orders
     .map((order, index) => ({ order, number: index + 1, position: coordinates(order) }))
@@ -121,6 +123,11 @@ export function RiderNavigation({ trip }) {
     <section className="rider-navigation" aria-label="Navigation">
       <h3>{pickup ? 'Navigate to pickup' : 'Navigate to next delivery'}</h3>
       <p>{destination}</p>
+      {approximate && (
+        <p className="field-hint">
+          The map location is approximate. Navigation uses the written delivery address.
+        </p>
+      )}
       {points.length > 0 && (
         <svg
           className="rider-route-map"
@@ -176,9 +183,11 @@ export function RiderNavigation({ trip }) {
       )}
       {remaining !== null && (
         <p role="status">
-          {remaining < 10
-            ? 'You are at the delivery location.'
-            : `Delivery is ${formatDistance(remaining)} ${direction(location, destinationCoordinates)} of your last captured location (straight line).`}
+          {approximate
+            ? `The approximate area is ${formatDistance(remaining)} ${direction(location, destinationCoordinates)} of your last captured location (straight line).`
+            : remaining < 10
+              ? 'You are at the delivery location.'
+              : `Delivery is ${formatDistance(remaining)} ${direction(location, destinationCoordinates)} of your last captured location (straight line).`}
         </p>
       )}
       <div className="inline-actions">

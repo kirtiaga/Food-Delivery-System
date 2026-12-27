@@ -362,6 +362,18 @@ def _checkout_state(order_id: int, customer_id: int):
         return None, None, _error("This order is not awaiting online payment.", 409)
     if payment.currency_code != "INR" or payment.amount != order.grand_total or payment.amount <= 0:
         return None, None, _error("The order payment amount is invalid.", 409)
+    from .payment_expiry import payment_deadline
+
+    if payment_deadline(order) <= utc_now():
+        return (
+            None,
+            None,
+            _error(
+                "The payment time for this order has expired. "
+                "Check the order status before ordering again.",
+                409,
+            ),
+        )
     return order, payment, None
 
 

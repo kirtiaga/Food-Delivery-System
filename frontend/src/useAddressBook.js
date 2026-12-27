@@ -100,7 +100,13 @@ export function useAddressBook({ cart, selectedCity, setBusy, setError }) {
 
   function selectMapLocation(nextLocation) {
     locationRequest.current += 1;
-    setLocation({ latitude: nextLocation.latitude, longitude: nextLocation.longitude });
+    setLocation({
+      latitude: nextLocation.latitude,
+      longitude: nextLocation.longitude,
+      ...(nextLocation.locationPrecision
+        ? { locationPrecision: nextLocation.locationPrecision }
+        : {}),
+    });
     setLocationSource('map');
     setError('');
   }
@@ -130,7 +136,13 @@ export function useAddressBook({ cart, selectedCity, setBusy, setError }) {
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         if (requestId === locationRequest.current) {
-          setLocation({ latitude: coords.latitude, longitude: coords.longitude });
+          setLocation({
+            latitude: coords.latitude,
+            longitude: coords.longitude,
+            ...(typeof coords.accuracy === 'number' && coords.accuracy > 300
+              ? { locationPrecision: 'APPROXIMATE' }
+              : {}),
+          });
           setLocationSource('device');
         }
       },
@@ -233,6 +245,28 @@ export function useAddressBook({ cart, selectedCity, setBusy, setError }) {
     }
   }
 
+  async function refreshAddressLocation(address) {
+    setBusy(true);
+    setError('');
+    try {
+      const response = await updateCustomerAddress(address.id, {
+        label: address.label,
+        addressText: address.addressText,
+        city: address.city,
+        stateProvince: address.stateProvince,
+        isDefault: Boolean(address.isDefault),
+        refreshLocation: true,
+      });
+      setAddresses((current) =>
+        current.map((entry) => (entry.id === address.id ? response.address : entry)),
+      );
+    } catch (refreshError) {
+      showAddressError(refreshError);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function removeAddress(address) {
     setBusy(true);
     setError('');
@@ -295,6 +329,7 @@ export function useAddressBook({ cart, selectedCity, setBusy, setError }) {
     editAddress,
     saveAddress,
     removeAddress,
+    refreshAddressLocation,
     makeDefaultAddress,
   };
 }

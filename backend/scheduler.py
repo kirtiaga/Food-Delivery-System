@@ -22,14 +22,27 @@ logger = logging.getLogger(__name__)
 def run_tasks(app, *, cleanup: bool) -> bool:
     """Run maintenance commands independently so one failure does not stop the others."""
     from .app import commands
+    from .app.email_outbox import purge_notification_emails, retry_notification_emails
     from .app.extensions import db
+    from .app.geocoding_store import purge_geocoding_cache
+    from .app.payment_expiry import cancel_expired_online_orders, retry_cancelled_order_refunds
 
     tasks = [
         (
             CLOSE_COMMAND,
             commands.close_expired_saver_trips,
             "Closed {} expired Saver trip(s).",
-        )
+        ),
+        (
+            "cancel-expired-online-orders",
+            cancel_expired_online_orders,
+            "Cancelled {} unpaid online order(s).",
+        ),
+        (
+            "retry-cancelled-order-refunds",
+            retry_cancelled_order_refunds,
+            "Refunded {} cancelled online order(s).",
+        ),
     ]
     if cleanup:
         tasks.extend(
@@ -44,8 +57,25 @@ def run_tasks(app, *, cleanup: bool) -> bool:
                     commands.purge_expired_auth_rate_limits,
                     "Purged {} expired authentication rate-limit row(s).",
                 ),
+                (
+                    "purge-expired-geocoding-cache",
+                    purge_geocoding_cache,
+                    "Purged {} expired address cache row(s).",
+                ),
+                (
+                    "purge-notification-emails",
+                    purge_notification_emails,
+                    "Purged {} old notification email(s).",
+                ),
             ]
         )
+    tasks.append(
+        (
+            "retry-notification-emails",
+            retry_notification_emails,
+            "Sent {} pending notification email(s).",
+        )
+    )
     success = True
     for command, task, message in tasks:
         try:
@@ -99,6 +129,10 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--once", action="store_true", help="Run all maintenance tasks once.")
     parser.add_argument(
+        "--require-database",
+        help="Run maintenance only when connected to this database.",
+    )
+    parser.add_argument(
         "--interval",
         type=positive_seconds,
         default=DEFAULT_INTERVAL_SECONDS,
@@ -123,6 +157,16 @@ def main(argv: list[str] | None = None) -> int:
     from .app import create_app
 
     app = create_app()
+    if args.require_database:
+        from .app.extensions import db
+
+        with app.app_context():
+            actual = None
+            if db.engine.dialect.name == "mssql":
+                actual = db.session.execute(db.text("SELECT DB_NAME()")).scalar_one()
+            if actual != args.require_database:
+                logger.error("Scheduler stopped because the connected database does not match.")
+                return 1
     if args.once:
         return 0 if run_tasks(app, cleanup=True) else 1
 

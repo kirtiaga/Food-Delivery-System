@@ -62,6 +62,18 @@ def _coordinate(value: object, *, minimum: Decimal, maximum: Decimal) -> Decimal
     return coordinate.quantize(COORDINATE_QUANTUM, rounding=ROUND_HALF_UP)
 
 
+def address_location_precision(address: CustomerAddress) -> str | None:
+    if address.latitude is None or address.longitude is None:
+        return "NONE"
+    return address.location_precision
+
+
+def order_location_precision(order) -> str | None:
+    if order.delivery_latitude is None or order.delivery_longitude is None:
+        return "NONE"
+    return order.delivery_location_precision
+
+
 def _address_payload(address: CustomerAddress, city: City) -> dict[str, Any]:
     return {
         "id": address.id,
@@ -70,6 +82,7 @@ def _address_payload(address: CustomerAddress, city: City) -> dict[str, Any]:
         "city": city.name,
         "stateProvince": city.state_province,
         "isDefault": address.is_default,
+        "locationPrecision": address_location_precision(address),
     }
 
 
@@ -101,7 +114,14 @@ def _address_fields(
     if not isinstance(is_default, bool):
         return None, "Default address selection must be true or false."
 
+    location_precision = "EXACT"
+    if "locationPrecision" in payload and not lookup_location:
+        location_precision = payload["locationPrecision"]
+        if location_precision not in ("EXACT", "APPROXIMATE"):
+            return None, "Location precision must be EXACT or APPROXIMATE."
+
     return {
+        "location_precision": location_precision,
         "label": label.strip(),
         "address_text": address_text.strip(),
         "city_name": city_name.strip(),

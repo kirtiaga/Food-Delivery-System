@@ -1,3 +1,4 @@
+import { LocationPrecision } from './LocationPrecision.jsx';
 import { ConfirmAction } from './ConfirmAction.jsx';
 import './saved-addresses.css';
 
@@ -10,6 +11,7 @@ export function SavedAddresses({
   onEdit,
   onMakeDefault,
   onDelete,
+  onRefreshLocation,
 }) {
   return (
     <fieldset className="saved-addresses">
@@ -58,6 +60,7 @@ export function SavedAddresses({
                 <span className="saved-address-city">
                   {[address.city, address.stateProvince].filter(Boolean).join(', ')}
                 </span>
+                <LocationPrecision precision={address.locationPrecision} />
               </span>
             </label>
             {selected && !editing && (
@@ -71,6 +74,17 @@ export function SavedAddresses({
                 >
                   Edit address
                 </button>
+                {onRefreshLocation && address.locationPrecision !== 'EXACT' && (
+                  <button
+                    aria-label={`Look up ${address.label} address again`}
+                    className="secondary-button"
+                    disabled={disabled}
+                    onClick={() => onRefreshLocation(address)}
+                    type="button"
+                  >
+                    Look up address again
+                  </button>
+                )}
                 {!address.isDefault && (
                   <button
                     className="secondary-button"

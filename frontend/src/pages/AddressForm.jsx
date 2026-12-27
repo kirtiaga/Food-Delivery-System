@@ -205,7 +205,10 @@ export function AddressForm({
   const disabled = busy || pending;
   const displayedLocation = location;
   let locationHint = '';
-  if (location) {
+  if (location?.locationPrecision === 'APPROXIMATE') {
+    locationHint =
+      'This map location is approximate. Move the pin to your delivery entrance or save to let the rider use your written address.';
+  } else if (location) {
     locationHint =
       locationSource === 'map'
         ? 'The pin on the map will be used for this delivery. You can add your house or flat number to the street address.'

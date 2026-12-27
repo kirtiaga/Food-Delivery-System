@@ -87,6 +87,12 @@ jobs:
               sqlcmd -S localhost,1433 -U sa -C -b -I -d "$database" -i "$migration"
             done
           done
+      - name: Check migration runner
+        run: |
+          DATABASE_URL=$(python -c 'import os; from sqlalchemy.engine import URL; print(URL.create("mssql+pyodbc", username="sa", password=os.environ["SQLCMDPASSWORD"], host="localhost", port=1433, database="FoodDelivery_CI_Scripts", query={"driver": "ODBC Driver 18 for SQL Server", "TrustServerCertificate": "yes"}).render_as_string(hide_password=False))')
+          export DATABASE_URL
+          python -m backend.migrate --apply --database FoodDelivery_CI_Scripts
+          sqlcmd -S localhost,1433 -U sa -C -b -I -d FoodDelivery_CI_Scripts -i database/migrations/016_location_precision_email_outbox_geocoding.sql
       - name: Load demo data and run database tests
         run: |
           for seed in database/seeds/*.sql; do

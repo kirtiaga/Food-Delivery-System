@@ -9,8 +9,11 @@ from backend.app import create_app
 from backend.app.extensions import db
 from backend.tests import test_account_notifications_payments as account
 from backend.tests import test_delivery_workflow_improvements as workflow
+from backend.tests import test_email_outbox as outbox
 from backend.tests import test_full_order_lifecycle as lifecycle
+from backend.tests import test_location_precision as precision
 from backend.tests import test_ordering as ordering
+from backend.tests import test_payment_expiry as expiry
 from backend.tests import test_rider_verification as verification
 
 world = workflow.world
@@ -66,6 +69,42 @@ test_rejected_bicycle_rider_can_resubmit_and_history_is_retained = (
 test_admin_history_includes_legacy_accounts_and_filters_roles = (
     verification.test_admin_history_includes_legacy_accounts_and_filters_roles
 )
+
+smtp = outbox.smtp
+service = precision.service
+test_failed_order_email_is_persisted_and_retried_once = (
+    outbox.test_failed_order_email_is_persisted_and_retried_once
+)
+test_claimed_email_is_recovered_after_worker_stops = (
+    outbox.test_claimed_email_is_recovered_after_worker_stops
+)
+test_unpaid_online_order_expires_and_releases_trip = (
+    expiry.test_unpaid_online_order_expires_and_releases_trip
+)
+test_expiry_preserves_paid_orders_with_or_without_webhook = (
+    expiry.test_expiry_preserves_paid_orders_with_or_without_webhook
+)
+test_approximate_locations_are_excluded_from_saver_batches = (
+    precision.test_approximate_locations_are_excluded_from_saver_batches
+)
+test_shared_rate_limit_waits_and_times_out = precision.test_shared_rate_limit_waits_and_times_out
+
+
+def test_sqlserver_shared_geocoding_cache(app):
+    from decimal import Decimal
+
+    from backend.app import geocoding_store
+
+    key = ("https://geocoder.example.test/search", "test address")
+    with app.app_context():
+        point = geocoding_store.Location(Decimal("26.910000"), Decimal("75.780000"), "APPROXIMATE")
+        geocoding_store.write_cache(key, point, 60)
+        found, cached = geocoding_store.read_cache(key)
+        assert found and cached == point
+        assert cached.precision == "APPROXIMATE"
+        geocoding_store.wait_for_request(key[0])
+        geocoding_store.wait_for_request(key[0])
+
 
 SQLSERVER_TEST_URL = os.environ.get("SQLSERVER_TEST_URL", "")
 

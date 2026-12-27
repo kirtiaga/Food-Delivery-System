@@ -135,3 +135,4 @@ Each dated entry is stored as a separate file under `changes/YYYY-MM-DD/`.
 - [01:43 +05:30 - Apply prepared order migration](changes/2026-12-28/0143-apply-prepared-order-migration.md)
 - [02:01 +05:30 - Publish prepared orders and tab sessions](changes/2026-12-28/0201-publish-prepared-orders-and-tab-sessions.md)
 - [02:10 +05:30 - Merge open pull requests into dev](changes/2026-12-28/0210-merge-open-prs-into-dev.md)
+- [02:30 +05:30 - Complete remaining delivery work](changes/2026-12-28/0230-complete-remaining-delivery-work.md)

@@ -1,4 +1,3 @@
-import logging
 import queue
 import smtplib
 import ssl
@@ -6,11 +5,11 @@ import threading
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from email.message import EmailMessage
 from functools import partial
 
 from flask import current_app, has_app_context
 from sqlalchemy import event, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from .models import CustomerOrder, OrderItem, Payment, Restaurant, User
@@ -272,24 +271,7 @@ def queue_order_emails(
     )
 
 
-def _deliver(logger: logging.Logger, settings: dict, emails: list[Email]) -> None:
-    try:
-        with smtp_connection(settings) as server:
-            for email in emails:
-                try:
-                    message = EmailMessage()
-                    message["Subject"] = email.subject
-                    message["From"] = settings["sender"]
-                    message["To"] = email.recipient
-                    message.set_content(email.body)
-                    server.send_message(message)
-                except smtplib.SMTPServerDisconnected:
-                    raise
-                except (smtplib.SMTPException, ValueError) as error:
-                    logger.error("Notification email could not be sent (%s).", type(error).__name__)
-    except (smtplib.SMTPException, OSError, ValueError) as error:
-        logger.error("Notification emails could not be sent (%s).", type(error).__name__)
-
+PERSISTED_EMAILS = "persisted_notification_emails"
 
 _jobs: queue.Queue = queue.Queue()
 _worker_lock = threading.Lock()
@@ -298,21 +280,28 @@ _worker: threading.Thread | None = None
 
 def _run_worker() -> None:
     while True:
-        logger, settings, emails = _jobs.get()
+        logger, engine, settings, email_ids = _jobs.get()
         try:
-            _deliver(logger, settings, emails)
+            from .email_outbox import deliver_outbox
+
+            deliver_outbox(engine, settings, email_ids)
         except Exception as error:
-            # Keep the worker alive; exception details may contain private email content.
+            # Persisted messages remain available for the maintenance worker.
             logger.error("Notification email worker failed (%s).", type(error).__name__)
         finally:
             _jobs.task_done()
 
 
-def _dispatch(settings: dict, emails: list[Email]) -> None:
+def _dispatch(engine, settings: dict, email_ids: list[int]) -> None:
     global _worker
+    from .email_outbox import deliver_outbox
+
     logger = current_app.logger
     if not current_app.config.get("NOTIFICATION_EMAIL_ASYNC", not current_app.testing):
-        _deliver(logger, settings, emails)
+        try:
+            deliver_outbox(engine, settings, email_ids)
+        except SQLAlchemyError as error:
+            logger.error("Notification email worker failed (%s).", type(error).__name__)
         return
     try:
         with _worker_lock:
@@ -321,7 +310,7 @@ def _dispatch(settings: dict, emails: list[Email]) -> None:
                     target=_run_worker, name="notification-email", daemon=True
                 )
                 _worker.start()
-            _jobs.put((logger, settings, emails))
+            _jobs.put((logger, engine, settings, email_ids))
     except RuntimeError as error:
         logger.error("Notification email worker could not start (%s).", type(error).__name__)
 
@@ -334,27 +323,31 @@ def prepare_notification_emails(session: Session) -> None:
     session.flush()
     builders = session.info.get(PENDING_EMAILS)
     if builders:
+        from .email_outbox import save_emails
+
         emails = [email for builder in builders for email in builder(session)]
-        session.info[PENDING_EMAILS] = [lambda _, emails=emails: emails]
+        rows = save_emails(session, emails)
+        session.info.setdefault(PERSISTED_EMAILS, []).extend(row.id for row in rows)
+        session.info.pop(PENDING_EMAILS, None)
 
 
 @event.listens_for(Session, "after_commit")
 def send_committed_notification_emails(session: Session) -> None:
     if session.in_nested_transaction():
         return
-    builders = session.info.pop(PENDING_EMAILS, None)
-    if not builders or not has_app_context():
+    email_ids = session.info.pop(PERSISTED_EMAILS, None)
+    if not email_ids or not has_app_context():
         return
     settings = smtp_settings()
     if settings is None:
         return
-    # Prepared messages are plain snapshots and do not query the database.
-    emails = [email for builder in builders for email in builder(session)]
-    if emails:
-        _dispatch(settings, emails)
+    from .extensions import db
+
+    _dispatch(db.engine, settings, email_ids)
 
 
 @event.listens_for(Session, "after_transaction_end")
 def clear_notification_emails(session: Session, transaction) -> None:
     if transaction.parent is None:
         session.info.pop(PENDING_EMAILS, None)
+        session.info.pop(PERSISTED_EMAILS, None)

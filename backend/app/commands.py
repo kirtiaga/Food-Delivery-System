@@ -101,3 +101,29 @@ def register_commands(app):
             raise click.ClickException("Expired Saver trips could not be closed.") from error
 
         click.echo(f"Closed {closed_count} expired Saver trip(s).")
+
+    from .email_outbox import purge_notification_emails, retry_notification_emails
+    from .geocoding_store import purge_geocoding_cache
+    from .payment_expiry import cancel_expired_online_orders, retry_cancelled_order_refunds
+    from .payments import PaymentProviderError
+
+    maintenance = (
+        ("cancel-expired-online-orders", cancel_expired_online_orders),
+        ("retry-cancelled-order-refunds", retry_cancelled_order_refunds),
+        ("retry-notification-emails", retry_notification_emails),
+        ("purge-notification-emails", purge_notification_emails),
+        ("purge-expired-geocoding-cache", purge_geocoding_cache),
+    )
+
+    def make_command(name, task):
+        @app.cli.command(name, help=f"Run the {name} maintenance task.")
+        def command():
+            try:
+                count = task()
+            except (SQLAlchemyError, PaymentProviderError) as error:
+                db.session.rollback()
+                raise click.ClickException(f"{name} could not be completed.") from error
+            click.echo(f"{name}: processed {count} record(s).")
+
+    for name, task in maintenance:
+        make_command(name, task)

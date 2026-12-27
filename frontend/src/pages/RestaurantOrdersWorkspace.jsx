@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { usePolling } from '../usePolling.js';
+import { LocationPrecision } from './LocationPrecision.jsx';
 import { ConfirmAction } from './ConfirmAction.jsx';
 import { RestaurantBatches } from './RestaurantBatches.jsx';
 import {
@@ -138,7 +139,10 @@ export function RestaurantOrdersWorkspace() {
                   </li>
                 ))}
               </ul>
-              <p className="restaurant-order-address">Deliver to: {order.deliveryAddress}</p>
+              <div>
+                <p className="restaurant-order-address">Deliver to: {order.deliveryAddress}</p>
+                <LocationPrecision precision={order.locationPrecision} />
+              </div>
               <div className="restaurant-order-footer">
                 <strong>
                   Total ₹{order.grandTotal} ·{' '}

@@ -22,7 +22,8 @@ from .models import (
     TripOrder,
     User,
 )
-from .order_support import _error
+from .order_support import _error, order_location_precision
+from .payment_expiry import payment_deadline
 from .payments import PaymentProviderError, cancel_order_payment, lock_payment
 from .time_utils import iso_utc, utc_now
 from .trip_matching import lock_trip_for_order, release_trip_without_remaining_orders
@@ -75,6 +76,15 @@ def _order_payload(details: _OrderDetails) -> dict[str, Any]:
         "placedAt": iso_utc(order.placed_at),
         "deliveryAddress": order.delivery_address_snapshot,
         "deliveryCity": order.delivery_city_snapshot,
+        "locationPrecision": order_location_precision(order),
+        "paymentExpiresAt": (
+            iso_utc(payment_deadline(order))
+            if payment is not None
+            and payment.payment_method == "ONLINE"
+            and payment.payment_status == "PENDING"
+            and order.order_status == "PLACED"
+            else None
+        ),
         "subtotal": f"{order.subtotal_amount:.2f}",
         "deliveryFee": f"{order.delivery_fee:.2f}",
         "grandTotal": f"{order.grand_total:.2f}",

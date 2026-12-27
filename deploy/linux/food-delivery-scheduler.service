@@ -1,0 +1,19 @@
+[Unit]
+Description=Food Delivery maintenance scheduler
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=fooddelivery
+WorkingDirectory=/opt/food-delivery
+EnvironmentFile=/opt/food-delivery/.env
+ExecStart=/opt/food-delivery/.venv/bin/python -m backend.scheduler
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=60
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

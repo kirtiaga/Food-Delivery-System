@@ -108,8 +108,9 @@ def find_saver_trip(
     longitude: Decimal | None,
     now: datetime,
     lock: bool = True,
+    precision: str | None = None,
 ) -> tuple[DeliveryTrip, int] | None:
-    if latitude is None or longitude is None:
+    if latitude is None or longitude is None or precision in {"APPROXIMATE", "NONE"}:
         return None
     query = (
         db.select(DeliveryTrip)
@@ -139,7 +140,19 @@ def find_saver_trip(
             .group_by(TripOrder.trip_id)
         )
     }
+    approximate_trips = set(
+        db.session.execute(
+            db.select(TripOrder.trip_id)
+            .join(CustomerOrder, CustomerOrder.id == TripOrder.order_id)
+            .where(
+                TripOrder.trip_id.in_([trip.id for trip in candidates]),
+                CustomerOrder.delivery_location_precision.in_(("APPROXIMATE", "NONE")),
+            )
+        ).scalars()
+    )
     for trip in candidates:
+        if trip.id in approximate_trips:
+            continue
         active_member_count = counts.get(trip.id, 0)
         if active_member_count >= SAVER_BATCH_LIMIT:
             continue
@@ -167,6 +180,7 @@ def trip_for_order(*, order: CustomerOrder, now: datetime) -> DeliveryTrip:
         latitude=order.delivery_latitude,
         longitude=order.delivery_longitude,
         now=now,
+        precision=order.delivery_location_precision,
     )
     if match is not None:
         trip, active_member_count = match

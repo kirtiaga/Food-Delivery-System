@@ -2,6 +2,7 @@ import { NewAccountTab } from './NewAccountTab.jsx';
 import { ThemeSelector } from './ThemeSelector.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
+import { LocationPrecision } from './LocationPrecision.jsx';
 import { OnlinePayment } from './OnlinePayment.jsx';
 import { CustomerOrderReviewForm } from './CustomerOrderReviewForm.jsx';
 import { ConfirmAction } from './ConfirmAction.jsx';
@@ -233,6 +234,7 @@ export function CustomerOrdersPage() {
                   <p>
                     {order.deliveryAddress}, {order.deliveryCity}
                   </p>
+                  <LocationPrecision precision={order.locationPrecision} />
                 </div>
                 <div>
                   <h3>Payment</h3>

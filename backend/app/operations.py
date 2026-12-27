@@ -20,6 +20,7 @@ from .models import (
     User,
 )
 from .operations_validation import menu_item_fields, menu_item_updates
+from .order_support import order_location_precision
 from .payments import (
     PaymentProviderError,
     cancel_order_payment,
@@ -62,6 +63,7 @@ def _order_payload(order: CustomerOrder, restaurant_name: str, items: list[Order
         "placedAt": order.placed_at.isoformat() + "Z",
         "deliveryAddress": order.delivery_address_snapshot,
         "deliveryCity": order.delivery_city_snapshot,
+        "locationPrecision": order_location_precision(order),
         "restaurant": restaurant_name,
         "subtotal": f"{order.subtotal_amount:.2f}",
         "deliveryFee": f"{order.delivery_fee:.2f}",
