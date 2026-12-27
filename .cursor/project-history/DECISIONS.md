@@ -904,3 +904,24 @@ a new sign-in.
 
 **Supersedes:** The replay response behavior in "Rotate refresh tokens on
 successful refresh" (2026-12-26).
+
+## 2026-12-27 - Index customer reviews by restaurant for rating summaries
+
+**Context:** Restaurant discovery groups and averages `CustomerReviews` by
+restaurant, and the table previously had only its primary key and unique order
+index.
+
+**Decision:** Add migration 009 with a nonclustered index on
+`CustomerReviews (RestaurantId) INCLUDE (Rating)`, as requested in PR #11.
+
+**Reason:** The index supports reading the columns used by the rating aggregate
+while keeping ratings calculated from current review data.
+
+**Alternatives rejected:** Stored aggregate columns would require
+synchronization; leaving the table without an index would require full scans.
+
+**Consequences:** Migration 009 must be applied during deployment. Review writes
+maintain one additional index. The index can be dropped to reverse the change.
+
+**Supersedes:** The earlier PR #11 decision that no schema migration was needed,
+only with respect to this index.

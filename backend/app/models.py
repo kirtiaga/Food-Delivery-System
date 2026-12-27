@@ -409,6 +409,11 @@ class CustomerReview(db.Model):
         db.CheckConstraint(
             f"Rating BETWEEN {MIN_RATING} AND {MAX_RATING}", name="CK_CustomerReviews_Rating"
         ),
+        db.Index(
+            "IX_CustomerReviews_RestaurantId",
+            "RestaurantId",
+            mssql_include=["Rating"],
+        ),
         {"schema": "dbo"},
     )
 

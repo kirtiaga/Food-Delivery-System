@@ -5,6 +5,7 @@ import pytest
 from flask_jwt_extended import create_access_token
 from sqlalchemy import true
 from sqlalchemy.dialects import mssql
+from sqlalchemy.schema import CreateIndex
 from werkzeug.security import generate_password_hash
 
 from backend.app.extensions import db
@@ -154,6 +155,20 @@ def test_restaurant_list_includes_current_rating_averages_and_review_counts(
     assert summaries[new_cafe_id]["reviewCount"] == 0
 
 
+def test_customer_review_restaurant_index_compiles_for_sql_server():
+    index = next(
+        index
+        for index in CustomerReview.__table__.indexes
+        if index.name == "IX_CustomerReviews_RestaurantId"
+    )
+    sql = " ".join(str(CreateIndex(index).compile(dialect=mssql.dialect())).split())
+
+    assert sql == (
+        "CREATE INDEX [IX_CustomerReviews_RestaurantId] "
+        "ON dbo.[CustomerReviews] ([RestaurantId]) INCLUDE ([Rating])"
+    )
+
+
 def test_catalog_active_filters_compile_for_sql_server_bit_columns():
     statement = (
         db.select(Restaurant, City, MenuItem)
@@ -252,6 +267,8 @@ def test_customer_menu_includes_active_items_and_availability(client, app):
 
     assert response.status_code == 200
     assert response.json["restaurant"]["name"] == "Curry Corner"
+    assert "averageRating" not in response.json["restaurant"]
+    assert "reviewCount" not in response.json["restaurant"]
     assert [item["name"] for item in response.json["items"]] == [
         "Paneer Bowl",
         "Sold Out Dosa",

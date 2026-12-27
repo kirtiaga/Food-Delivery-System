@@ -16,6 +16,7 @@ sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\006_customer_carts.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\007_jwt_token_revocation.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\008_auth_ordering_schema_compatibility.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\009_customer_reviews_restaurant_index.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\001_demo_data.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\002_indian_state_restaurants.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\003_indian_capitals_and_major_cities.sql
@@ -25,6 +26,7 @@ sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\002_i
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\003_indian_capitals_and_major_cities.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\006_customer_carts.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\008_auth_ordering_schema_compatibility.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\009_customer_reviews_restaurant_index.sql
 ```
 
 Replace `<server-instance>` with the SQL Server instance configured on your
@@ -57,6 +59,14 @@ For the legacy `FoodDelivery_Test` state where version 005 is recorded as
 `005_customer_carts` and both cart tables already exist, run migration 008
 directly after confirming that ledger and schema state. Do not rerun migration
 006 on that state because it would try to create the existing cart tables.
+
+Migration 009 adds the nonclustered index `IX_CustomerReviews_RestaurantId`
+on `dbo.CustomerReviews (RestaurantId) INCLUDE (Rating)` to support restaurant
+rating summaries. Apply it after migration 008. It does not change review data
+and skips safely if already applied. Creating the index can lock the reviews
+table, so apply it during a low-traffic period on large databases. To reverse
+it, drop `IX_CustomerReviews_RestaurantId` from `dbo.CustomerReviews` and delete
+version 9 from `dbo.SchemaMigrations` in one transaction.
 
 Migration 006 is required by the customer APIs under `/api/customer`: address
 list/create/update/deactivate, persistent cart read/add/update/remove/clear,

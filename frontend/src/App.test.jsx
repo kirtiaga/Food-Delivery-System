@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import App from './App.jsx';
@@ -768,6 +768,15 @@ describe('authentication screens', () => {
               averageRating: '4.50',
               reviewCount: 2,
             },
+            {
+              id: 8,
+              name: 'Dosa House',
+              address: '2 Dosa House Road',
+              city: 'Bengaluru',
+              stateProvince: 'Karnataka',
+              averageRating: '3.00',
+              reviewCount: 1,
+            },
           ],
           pagination: { limit: 20, offset: 0, hasMore: false },
         });
@@ -802,11 +811,14 @@ describe('authentication screens', () => {
     expect(await screen.findByRole('heading', { name: 'Explore restaurants' })).toBeVisible();
     expect(screen.queryByText('You are signed in')).not.toBeInTheDocument();
     expect(screen.queryByText('CUSTOMER')).not.toBeInTheDocument();
-    expect(await screen.findByText('Curry Corner')).toBeVisible();
+    const curryCorner = await screen.findByRole('heading', { name: 'Curry Corner' });
+    expect(curryCorner).toBeVisible();
+    const curryCornerCard = within(curryCorner.closest('article'));
+    expect(curryCorner.closest('article')).toHaveTextContent('Rated out of 5: 4.5 · 2 reviews');
     expect(
-      screen.getByText((_, element) => element?.className === 'restaurant-rating'),
-    ).toHaveTextContent('4.5 · 2 reviews');
-    fireEvent.click(screen.getByRole('link', { name: 'View menu' }));
+      screen.getByRole('heading', { name: 'Dosa House' }).closest('article'),
+    ).toHaveTextContent('Rated out of 5: 3.0 · 1 review');
+    fireEvent.click(curryCornerCard.getByRole('link', { name: 'View menu' }));
 
     expect(await screen.findByRole('heading', { name: 'Menu' })).toBeVisible();
     expect(await screen.findByText('Paneer Bowl')).toBeVisible();

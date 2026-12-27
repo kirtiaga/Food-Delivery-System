@@ -146,6 +146,7 @@ export function RestaurantCatalog({ selectedCity = '' }) {
                 {restaurant.reviewCount > 0 ? (
                   <p className="restaurant-rating">
                     <span aria-hidden="true">★</span>{' '}
+                    <span className="sr-only">Rated out of 5:</span>{' '}
                     <strong>{Number(restaurant.averageRating).toFixed(1)}</strong>
                     {' · '}
                     {restaurant.reviewCount} {restaurant.reviewCount === 1 ? 'review' : 'reviews'}
