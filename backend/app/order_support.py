@@ -73,7 +73,9 @@ def _address_payload(address: CustomerAddress, city: City) -> dict[str, Any]:
     }
 
 
-def _address_fields(payload: dict[str, Any]) -> tuple[dict[str, Any] | None, str | None]:
+def _address_fields(
+    payload: dict[str, Any], *, lookup_location: bool = False
+) -> tuple[dict[str, Any] | None, str | None]:
     label = payload.get("label")
     address_text = payload.get("addressText")
     city_name = payload.get("city")
@@ -92,7 +94,7 @@ def _address_fields(payload: dict[str, Any]) -> tuple[dict[str, Any] | None, str
         minimum=Decimal("-180"),
         maximum=Decimal("180"),
     )
-    if latitude is None or longitude is None:
+    if not lookup_location and (latitude is None or longitude is None):
         return None, "A valid delivery location is required to save this address."
 
     is_default = payload.get("isDefault", False)

@@ -51,6 +51,7 @@ export function CheckoutPage() {
     loadAddresses,
     clearAddressSelection,
     captureLocation,
+    clearLocation,
     closeAddressForm,
     openNewAddress,
     editAddress,
@@ -431,6 +432,7 @@ export function CheckoutPage() {
                 busy={busy}
                 onSubmit={saveAddress}
                 onCaptureLocation={captureLocation}
+                onClearLocation={clearLocation}
               />
             )}
             {configuration?.onlinePaymentsEnabled && (

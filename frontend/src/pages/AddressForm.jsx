@@ -7,6 +7,7 @@ export function AddressForm({
   busy,
   onSubmit,
   onCaptureLocation,
+  onClearLocation,
 }) {
   return (
     <form className="address-form" onSubmit={onSubmit}>
@@ -45,20 +46,22 @@ export function AddressForm({
         required
         value={form.stateProvince}
       />
-      {editingAddressId === null && !location && (
-        <p className="field-hint" id="address-location-hint">
-          Click <strong>Use my delivery location</strong> and allow location access to enable{' '}
-          <strong>Save address</strong>. Your location helps group nearby deliveries and plan the
-          rider's route.
-        </p>
-      )}
-      {editingAddressId !== null && !location && (
-        <p className="field-hint">
-          {editingLocationChanged
-            ? 'Capture a new delivery location because the address changed.'
-            : 'Your previously saved delivery location will be kept unless you capture a new one.'}
-        </p>
-      )}
+      <p className="field-hint" id="address-location-hint">
+        {location ? (
+          'Your current device location will be used for this delivery.'
+        ) : editingAddressId !== null && !editingLocationChanged ? (
+          'Your previously saved delivery location will be kept unless you change the address or capture a new location.'
+        ) : (
+          <>
+            When you save, OpenStreetMap will look up the address you entered. Include a street name
+            or nearby landmark. Address data ©{' '}
+            <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+              OpenStreetMap contributors
+            </a>
+            {'.'}
+          </>
+        )}
+      </p>
       <button
         className="secondary-button"
         disabled={busy}
@@ -67,12 +70,20 @@ export function AddressForm({
       >
         {location ? 'Delivery location captured' : 'Use my delivery location'}
       </button>
+      {location && (
+        <button
+          className="secondary-button"
+          disabled={busy}
+          onClick={onClearLocation}
+          type="button"
+        >
+          Use typed address instead
+        </button>
+      )}
       <button
         className="secondary-button"
-        aria-describedby={
-          editingAddressId === null && !location ? 'address-location-hint' : undefined
-        }
-        disabled={busy || (!location && (editingAddressId === null || editingLocationChanged))}
+        aria-describedby="address-location-hint"
+        disabled={busy}
         type="submit"
       >
         {busy ? 'Saving address...' : 'Save address'}

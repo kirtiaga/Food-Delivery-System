@@ -282,6 +282,9 @@ Requirements:
 - Cash on delivery remains the default. When Stripe is configured, customers
   can pay online before restaurant acceptance. Cancelling or rejecting a paid
   online order initiates a refund. Riders collect no cash for prepaid orders.
+- Customers can save a typed delivery address for themselves or another person.
+  When coordinates are omitted, the backend looks up the address through the
+  configured OpenStreetMap Nominatim service. Browser geolocation is optional.
 - Riders have a local delivery-location diagram and can copy the next address.
   Google Maps receives a destination only after the rider explicitly confirms.
 - Menu item names are unique among active items of the same restaurant.

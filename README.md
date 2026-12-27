@@ -206,10 +206,11 @@ Menu prices are returned as decimal strings to preserve SQL Server precision.
 Customer ordering endpoints (approved CUSTOMER session required):
 
 - `GET /api/customer/addresses` - list the customer's active saved addresses
-- `POST /api/customer/addresses` - save an address with browser-captured
-  latitude and longitude
+- `POST /api/customer/addresses` - save an address; omit latitude and longitude
+  to look up the typed address, or provide both browser-captured coordinates
 - `PUT /api/customer/addresses/<addressId>` - update an owned address; omit
-  coordinates to retain the saved location when the address itself is unchanged
+  coordinates to retain the saved location when the address itself is unchanged,
+  or to look up the new location when the address changes
 - `DELETE /api/customer/addresses/<addressId>` - deactivate an owned address
 - `GET /api/customer/cart` - read the persistent single-restaurant cart
 - `POST /api/customer/cart/items` - add a currently available menu item
@@ -266,9 +267,12 @@ orders on each eligible restaurant account, apply
 `database/seeds/004_restaurant_incoming_orders.sql` to `FoodDelivery_Test`
 after migrations 001–005 and seed 001.
 
-The browser requests location only when a customer saves a delivery address or a
-rider asks to show their location. Coordinates are not shown as editable fields. The application does not
-automatically send addresses or coordinates to a third party. Riders can view a
+The browser requests location only when a customer chooses to use their current
+location for a delivery address or a rider asks to show their location.
+Coordinates are not shown as editable fields. When a customer saves a new or
+changed address without device coordinates, the backend sends that address to
+the configured geocoding service. Rider navigation stays local unless the rider
+chooses to open an external map. Riders can view a
 local diagram of delivery locations, copy the next address, and optionally
 calculate distance and direction from their current location. If a rider chooses
 to open Google Maps and confirms, that destination is shared with Google. The
@@ -324,6 +328,25 @@ riders can update and resubmit their documents. Existing approved riders remain
 approved. The administrator page separates rider and restaurant applications
 into pending, approved, and rejected lists, and opens full details when an
 application is selected.
+
+## Delivery address lookup
+
+Customers can save a typed delivery address for themselves or another person
+without sharing their current location. When an address is saved without
+coordinates, the backend sends the street address, city, and state to
+OpenStreetMap Nominatim to find its location in India. Customers can optionally
+use their current device location instead.
+
+`GEOCODING_URL` defaults to `https://nominatim.openstreetmap.org/search`. Set it
+to another compatible Nominatim search endpoint, or leave it empty to disable
+lookup. Results are cached for 24 hours, and requests are limited to one per
+second within each backend process. For multiple backend workers or production
+traffic, use a self-hosted service or another provider and follow the
+[Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/).
+If the full address is not found, the lookup can fall back to the remaining
+comma-separated parts, such as the street or nearby landmark. The saved address
+text remains unchanged. If no suitable location is found, the address is not
+saved. Address data © OpenStreetMap contributors.
 
 ## Password reset, notifications, and online payments
 

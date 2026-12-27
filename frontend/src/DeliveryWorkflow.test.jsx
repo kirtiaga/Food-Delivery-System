@@ -82,6 +82,11 @@ function checkoutSetup(options = {}) {
       return jsonResponse({ addresses: state.addresses });
     }
     if (url === '/api/customer/addresses' && method === 'POST') {
+      if (state.addressError) {
+        const error = state.addressError;
+        state.addressError = null;
+        return jsonResponse({ error: error.message }, error.status);
+      }
       const address = { ...body, id: 3 };
       delete address.latitude;
       delete address.longitude;
@@ -207,20 +212,21 @@ describe('delivery workflow improvements', () => {
     expect(screen.getByLabelText('City')).toHaveValue('Jaipur');
     fireEvent.change(screen.getByLabelText('Label'), { target: { value: 'Friend' } });
     fireEvent.change(screen.getByLabelText('Street address'), { target: { value: '4 Lake Road' } });
-    expect(screen.getByRole('button', { name: 'Save address' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save address' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Save address' })).toHaveAccessibleDescription(
-      /Click Use my delivery location and allow location access to enable Save address/,
+      /OpenStreetMap will look up the address you entered/,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Use my delivery location' }));
-    expect(screen.getByRole('button', { name: 'Save address' })).toBeEnabled();
-    expect(screen.queryByText(/allow location access to enable/)).not.toBeInTheDocument();
+    expect(
+      screen.getByText('Your current device location will be used for this delivery.'),
+    ).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Save address' }));
     await waitFor(() => expect(screen.getByLabelText('Saved address')).toHaveValue('3'));
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit Friend address' }));
     expect(
       screen.getByText(
-        'Your previously saved delivery location will be kept unless you capture a new one.',
+        'Your previously saved delivery location will be kept unless you change the address or capture a new location.',
       ),
     ).toBeVisible();
     fireEvent.change(screen.getByLabelText('Label'), { target: { value: 'Family' } });
@@ -233,8 +239,15 @@ describe('delivery workflow improvements', () => {
     fireEvent.change(screen.getByLabelText('Street address'), {
       target: { value: '5 Lake Road' },
     });
-    expect(screen.getByRole('button', { name: 'Save address' })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel editing address' }));
+    expect(screen.getByRole('button', { name: 'Save address' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Save address' }));
+    await waitFor(() =>
+      expect(state.calls.filter((call) => call.method === 'PUT')).toHaveLength(2),
+    );
+    const changed = state.calls.filter((call) => call.method === 'PUT')[1];
+    expect(changed.body.addressText).toBe('5 Lake Road');
+    expect(changed.body).not.toHaveProperty('latitude');
+    await waitFor(() => expect(screen.queryByLabelText('Street address')).not.toBeInTheDocument());
 
     fireEvent.click(screen.getByRole('button', { name: 'Set as default' }));
     expect(await screen.findByText('Default address')).toBeVisible();
@@ -243,6 +256,67 @@ describe('delivery workflow improvements', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Yes, delete address' }));
     await waitFor(() => expect(screen.getByLabelText('Saved address')).toHaveValue('1'));
     expect(state.addresses.map((address) => address.label)).toEqual(['Home', 'Office']);
+  });
+
+  it('saves a typed address for another person without using the device location', async () => {
+    const state = checkoutSetup();
+    const getCurrentPosition = vi.fn((success) =>
+      success({ coords: { latitude: 26.9, longitude: 75.8 } }),
+    );
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: { getCurrentPosition },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Add address' }));
+    fireEvent.change(screen.getByLabelText('Label'), { target: { value: 'Friend' } });
+    fireEvent.change(screen.getByLabelText('Street address'), {
+      target: { value: 'Unknown place' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Use my delivery location' }));
+    expect(screen.getByRole('button', { name: 'Delivery location captured' })).toBeVisible();
+
+    fireEvent.change(screen.getByLabelText('Street address'), {
+      target: { value: '4 Lake Road' },
+    });
+    expect(screen.getByRole('button', { name: 'Use my delivery location' })).toBeVisible();
+
+    state.addressError = {
+      status: 400,
+      message:
+        'We could not find this delivery address. Add a street name or nearby landmark and try again.',
+    };
+    fireEvent.click(screen.getByRole('button', { name: 'Save address' }));
+    expect(
+      (await screen.findAllByText(/We could not find this delivery address/))[0],
+    ).toBeVisible();
+    expect(screen.getByLabelText('Street address')).toHaveValue('4 Lake Road');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Use my delivery location' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Use typed address instead' }));
+    state.addressError = {
+      status: 503,
+      message: 'Address lookup is currently unavailable. Please try again later.',
+    };
+    fireEvent.click(screen.getByRole('button', { name: 'Save address' }));
+    expect(
+      (
+        await screen.findAllByText(
+          'Address lookup is currently unavailable. Please try again later.',
+        )
+      )[0],
+    ).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save address' }));
+    await waitFor(() => expect(screen.getByLabelText('Saved address')).toHaveValue('3'));
+    const saves = state.calls.filter(
+      (call) => call.url === '/api/customer/addresses' && call.method === 'POST',
+    );
+    expect(saves).toHaveLength(3);
+    for (const save of saves) {
+      expect(save.body).not.toHaveProperty('latitude');
+      expect(save.body).not.toHaveProperty('longitude');
+      expect(save.body.addressText).toBe('4 Lake Road');
+    }
   });
 
   it('searches restaurants and keeps the search across result pages', async () => {

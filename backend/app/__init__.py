@@ -58,6 +58,7 @@ def create_app(test_config: Mapping[str, object] | None = None) -> Flask:
         SMTP_PASSWORD=os.environ.get("SMTP_PASSWORD", ""),
         SMTP_FROM=os.environ.get("SMTP_FROM", ""),
         SMTP_SECURITY=os.environ.get("SMTP_SECURITY", "starttls"),
+        GEOCODING_URL=os.environ.get("GEOCODING_URL", "https://nominatim.openstreetmap.org/search"),
         STRIPE_SECRET_KEY=os.environ.get("STRIPE_SECRET_KEY", ""),
         STRIPE_WEBHOOK_SECRET=os.environ.get("STRIPE_WEBHOOK_SECRET", ""),
     )

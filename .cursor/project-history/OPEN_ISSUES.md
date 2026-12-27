@@ -201,3 +201,12 @@ temporary limitations.
 - Update 2026-12-27: Applied to local `FoodDelivery_Test` after taking a verified backup, and restarted the local backend.
 - Needed next step: Apply database/migrations/013_rider_verification_review_history.sql to other deployment databases before releasing this version.
 - Workaround: None
+
+## Public address lookup service limits
+
+- Status: open
+- Added: 2026-12-27
+- Affected area: Customer delivery addresses
+- Reason: The default public OpenStreetMap Nominatim service has usage limits and advises against submitting personal data. Its results can be approximate, and the rate limit and cache apply separately to each backend process.
+- Needed next step: Configure a self-hosted or dedicated Nominatim-compatible service through GEOCODING_URL before production use or when running multiple backend workers.
+- Workaround: Customers can optionally use their current device location when they are at the delivery address.

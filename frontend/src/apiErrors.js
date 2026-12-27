@@ -84,6 +84,7 @@ const USER_MESSAGES = new Map([
 ]);
 
 const SAFE_UNAVAILABLE_MESSAGES = new Set([
+  'Address lookup is currently unavailable. Please try again later.',
   'Online payments are currently unavailable.',
   'Password reset is currently unavailable because email is not configured.',
   'The payment provider is unavailable. Please try again.',

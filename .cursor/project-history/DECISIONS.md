@@ -1134,3 +1134,17 @@ and Stripe to enable those optional features.
 **Consequences:** No database migration is required. Emails remain optional until SMTP is configured. Failed or interrupted background emails are not retried.
 
 **Supersedes:** None
+
+## 2026-12-27 - Look up typed delivery addresses with OpenStreetMap
+
+**Context:** Customers ordering for someone else could not save the recipient's address without capturing their own device location.
+
+**Decision:** When a customer saves a new or changed address without coordinates, the backend looks up the typed address through OpenStreetMap Nominatim. Browser geolocation remains optional.
+
+**Reason:** The user selected automatic OpenStreetMap lookup while keeping current location optional.
+
+**Alternatives rejected:** Requiring browser geolocation prevents convenient ordering for another person. Manual coordinate entry was previously rejected.
+
+**Consequences:** The typed street address, city, and state are sent to OpenStreetMap when saving. The form discloses this and shows attribution. Lookups are cached and rate-limited, and GEOCODING_URL is configurable. Existing saved addresses retain their coordinates.
+
+**Supersedes:** 2026-12-22 - Capture delivery location with browser geolocation, regarding the requirement to use browser location and the restriction on geocoding providers.

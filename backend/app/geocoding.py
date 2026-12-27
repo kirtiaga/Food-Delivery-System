@@ -1,0 +1,162 @@
+import json
+import threading
+import time
+from collections import OrderedDict
+from decimal import Decimal, InvalidOperation
+from http.client import HTTPException
+from urllib.parse import urlencode, urlsplit
+from urllib.request import Request, urlopen
+
+from flask import current_app
+
+DEFAULT_GEOCODING_URL = "https://nominatim.openstreetmap.org/search"
+UNAVAILABLE_MESSAGE = "Address lookup is currently unavailable. Please try again later."
+NOT_FOUND_MESSAGE = (
+    "We could not find this delivery address. Add a street name or nearby landmark and try again."
+)
+CACHE_LIMIT = 512
+CACHE_SECONDS = 24 * 60 * 60
+BROAD_TYPES = {
+    "continent",
+    "country",
+    "state",
+    "region",
+    "province",
+    "state_district",
+    "county",
+    "district",
+    "city",
+    "town",
+    "municipality",
+    "postcode",
+}
+
+_lock = threading.Lock()
+_last_request = 0.0
+_cache: OrderedDict[tuple[str, str], tuple[float, tuple[Decimal, Decimal] | None]] = OrderedDict()
+
+
+class GeocodingError(Exception):
+    def __init__(self, message: str, status: int):
+        super().__init__(message)
+        self.message = message
+        self.status = status
+
+
+def _normalize(value: object) -> str:
+    return " ".join(str(value).casefold().split())
+
+
+def _request(url: str, query: str) -> list:
+    global _last_request
+    parsed = urlsplit(url)
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        raise GeocodingError(UNAVAILABLE_MESSAGE, 503)
+
+    if not _lock.acquire(timeout=15):
+        raise GeocodingError(UNAVAILABLE_MESSAGE, 503)
+    try:
+        wait = 1.0 - (time.monotonic() - _last_request)
+        if wait > 0:
+            time.sleep(wait)
+        _last_request = time.monotonic()
+        params = urlencode(
+            {
+                "q": query,
+                "format": "jsonv2",
+                "addressdetails": 1,
+                "limit": 5,
+                "countrycodes": "in",
+            }
+        )
+        separator = "&" if parsed.query else "?"
+        request = Request(
+            f"{url}{separator}{params}",
+            headers={
+                "User-Agent": "FoodDeliverySystem/1.0 (customer delivery address lookup)",
+                "Accept": "application/json",
+            },
+        )
+        with urlopen(request, timeout=8) as response:
+            data = json.loads(response.read(1_000_000))
+        if not isinstance(data, list):
+            raise ValueError("Unexpected geocoding response.")
+        return data
+    except (OSError, HTTPException, ValueError) as error:
+        current_app.logger.warning("Address lookup failed (%s).", type(error).__name__)
+        raise GeocodingError(UNAVAILABLE_MESSAGE, 503) from None
+    finally:
+        _lock.release()
+
+
+def _coordinates(results: list, city: str, state: str) -> tuple[Decimal, Decimal] | None:
+    expected_city = _normalize(city)
+    expected_state = _normalize(state)
+    for result in results:
+        if not isinstance(result, dict):
+            continue
+        if result.get("addresstype") in BROAD_TYPES or result.get("type") in BROAD_TYPES:
+            continue
+        rank = result.get("place_rank")
+        if isinstance(rank, int) and rank < 19:
+            continue
+        address = result.get("address")
+        if not isinstance(address, dict):
+            continue
+        returned_state = address.get("state")
+        if returned_state and _normalize(returned_state) != expected_state:
+            continue
+        places = {_normalize(value) for value in address.values() if isinstance(value, str)}
+        places.update(_normalize(part) for part in str(result.get("display_name") or "").split(","))
+        if expected_city not in places:
+            continue
+        try:
+            latitude = Decimal(str(result["lat"]))
+            longitude = Decimal(str(result["lon"]))
+        except (KeyError, InvalidOperation, ValueError):
+            continue
+        if (
+            latitude.is_finite()
+            and longitude.is_finite()
+            and -90 <= latitude <= 90
+            and -180 <= longitude <= 180
+        ):
+            return latitude, longitude
+    return None
+
+
+def geocode_address(address: str, city: str, state: str) -> tuple[Decimal, Decimal]:
+    url = str(current_app.config.get("GEOCODING_URL") or "").strip()
+    if not url:
+        raise GeocodingError(UNAVAILABLE_MESSAGE, 503)
+
+    key = (url, _normalize(f"{address}\n{city}\n{state}"))
+    now = time.monotonic()
+    cached = _cache.get(key)
+    if cached is not None:
+        if now - cached[0] < CACHE_SECONDS:
+            _cache.move_to_end(key)
+            if cached[1] is None:
+                raise GeocodingError(NOT_FOUND_MESSAGE, 400)
+            return cached[1]
+        _cache.pop(key, None)
+
+    parts = [part.strip() for part in address.split(",") if part.strip()]
+    found = None
+    broad_parts = {_normalize(city), _normalize(state), "india"}
+    for index in range(min(len(parts), 3)):
+        remaining = parts[index:]
+        if all(_normalize(part) in broad_parts for part in remaining):
+            break
+        query = ", ".join([", ".join(remaining), city, state])
+        found = _coordinates(_request(url, query), city, state)
+        if found is not None:
+            break
+
+    _cache[key] = (time.monotonic(), found)
+    _cache.move_to_end(key)
+    while len(_cache) > CACHE_LIMIT:
+        _cache.popitem(last=False)
+    if found is None:
+        raise GeocodingError(NOT_FOUND_MESSAGE, 400)
+    return found

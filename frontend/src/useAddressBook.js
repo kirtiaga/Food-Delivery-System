@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   createCustomerAddress,
   deleteCustomerAddress,
@@ -59,18 +59,44 @@ export function useAddressBook({ cart, selectedCity, setBusy, setError }) {
     });
   }, []);
 
+  const locationRequest = useRef(0);
+
+  function clearLocation() {
+    locationRequest.current += 1;
+    setLocation(null);
+  }
+
+  function changeForm(nextForm) {
+    const changed = ['addressText', 'city', 'stateProvince'].some(
+      (field) => (form[field] || '') !== (nextForm[field] || ''),
+    );
+    if (changed) clearLocation();
+    setForm(nextForm);
+  }
+
   function captureLocation() {
     setError('');
     if (!navigator.geolocation) {
-      setError('This browser cannot capture a delivery location.');
+      setError(
+        'This browser cannot capture a location. Save the address to look up the typed address.',
+      );
       return;
     }
+    locationRequest.current += 1;
+    const requestId = locationRequest.current;
     navigator.geolocation.getCurrentPosition(
-      ({ coords }) => setLocation({ latitude: coords.latitude, longitude: coords.longitude }),
-      () =>
-        setError(
-          'Location access is needed to save a delivery address. Allow location access and try again.',
-        ),
+      ({ coords }) => {
+        if (requestId === locationRequest.current) {
+          setLocation({ latitude: coords.latitude, longitude: coords.longitude });
+        }
+      },
+      () => {
+        if (requestId === locationRequest.current) {
+          setError(
+            'Your current location could not be captured. You can still save the typed address.',
+          );
+        }
+      },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
     );
   }
@@ -79,7 +105,7 @@ export function useAddressBook({ cart, selectedCity, setBusy, setError }) {
     setIsAddressFormOpen(false);
     setEditingAddressId(null);
     setForm(EMPTY_ADDRESS_FORM);
-    setLocation(null);
+    clearLocation();
   }
 
   function openNewAddress() {
@@ -89,7 +115,7 @@ export function useAddressBook({ cart, selectedCity, setBusy, setError }) {
       city: cart?.restaurant?.city || selectedCity,
       stateProvince: cart?.restaurant?.stateProvince || '',
     });
-    setLocation(null);
+    clearLocation();
     setIsAddressFormOpen(true);
   }
 
@@ -101,7 +127,7 @@ export function useAddressBook({ cart, selectedCity, setBusy, setError }) {
       city: address.city,
       stateProvince: address.stateProvince || '',
     });
-    setLocation(null);
+    clearLocation();
     setIsAddressFormOpen(true);
     setError('');
   }
@@ -125,11 +151,6 @@ export function useAddressBook({ cart, selectedCity, setBusy, setError }) {
   async function saveAddress(event) {
     event.preventDefault();
     const editing = addresses.find((address) => address.id === editingAddressId);
-    const locationChanged = addressLocationChanged(editing, form);
-    if (!location && (!editing || locationChanged)) {
-      setError('Capture your delivery location before saving the address.');
-      return;
-    }
     setBusy(true);
     try {
       const payload = {
@@ -200,8 +221,9 @@ export function useAddressBook({ cart, selectedCity, setBusy, setError }) {
     selectedAddress,
     cityMismatch,
     form,
-    setForm,
+    setForm: changeForm,
     location,
+    clearLocation,
     isAddressFormOpen,
     editingAddressId,
     editingLocationChanged,

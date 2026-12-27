@@ -1,4 +1,5 @@
 from backend.app.extensions import db
+from backend.app.geocoding import NOT_FOUND_MESSAGE, GeocodingError
 from backend.app.models import CustomerAddress
 from backend.tests.test_ordering import (
     _create_address,
@@ -9,7 +10,7 @@ from backend.tests.test_ordering import (
 )
 
 
-def test_address_update_preserves_location_only_for_unchanged_address(app, client):
+def test_address_update_preserves_location_only_for_unchanged_address(app, client, monkeypatch):
     _create_restaurant(app)
     customer = _create_user(app)
     address_id = _create_address(app, customer)
@@ -33,6 +34,10 @@ def test_address_update_preserves_location_only_for_unchanged_address(app, clien
     assert response.json["address"]["isDefault"] is True
     assert "latitude" not in response.json["address"]
 
+    def not_found(address, city, state):
+        raise GeocodingError(NOT_FOUND_MESSAGE, 400)
+
+    monkeypatch.setattr("backend.app.customer_addresses.geocode_address", not_found)
     changed = {**payload, "addressText": "99 Different Road"}
     response = client.put(path, json=changed, headers=_csrf_headers(client))
     assert response.status_code == 400

@@ -1,13 +1,17 @@
+from decimal import Decimal
+
 from flask import Blueprint, jsonify
 from sqlalchemy import func, true
 from sqlalchemy.exc import IntegrityError
 
 from .authorization import customer_required
 from .extensions import db
+from .geocoding import GeocodingError, geocode_address
 from .models import City, CustomerAddress, User
 from .order_support import (
     _address_fields,
     _address_payload,
+    _coordinate,
     _error,
     _json_object,
     _set_default_address,
@@ -15,6 +19,18 @@ from .order_support import (
 )
 
 customer_addresses_blueprint = Blueprint("customer_addresses", __name__)
+
+
+def _needs_lookup(payload: dict) -> bool:
+    return "latitude" not in payload and "longitude" not in payload
+
+
+def _locate_address(fields: dict) -> None:
+    latitude, longitude = geocode_address(
+        fields["address_text"], fields["city_name"], fields["state_province"]
+    )
+    fields["latitude"] = _coordinate(latitude, minimum=Decimal("-90"), maximum=Decimal("90"))
+    fields["longitude"] = _coordinate(longitude, minimum=Decimal("-180"), maximum=Decimal("180"))
 
 
 @customer_addresses_blueprint.get("/addresses")
@@ -38,19 +54,30 @@ def create_customer_address(customer: User):
     payload = _json_object()
     if payload is None:
         return _error("A JSON object is required.", 400)
-    fields, error = _address_fields(payload)
+    lookup = _needs_lookup(payload)
+    fields, error = _address_fields(payload, lookup_location=lookup)
     if error is not None:
         return _error(error, 400)
     assert fields is not None
 
-    existing = db.session.execute(
-        db.select(CustomerAddress).where(
-            CustomerAddress.customer_user_id == customer.id,
-            func.lower(CustomerAddress.label) == fields["label"].lower(),
-        )
-    ).scalar_one_or_none()
+    existing_query = db.select(CustomerAddress).where(
+        CustomerAddress.customer_user_id == customer.id,
+        func.lower(CustomerAddress.label) == fields["label"].lower(),
+    )
+    existing = db.session.execute(existing_query).scalar_one_or_none()
     if existing is not None and existing.is_active:
         return _error("An active address already uses that label.", 409)
+
+    if lookup:
+        # Release the database transaction while contacting the address service.
+        db.session.rollback()
+        try:
+            _locate_address(fields)
+        except GeocodingError as lookup_error:
+            return _error(lookup_error.message, lookup_error.status)
+        existing = db.session.execute(existing_query).scalar_one_or_none()
+        if existing is not None and existing.is_active:
+            return _error("An active address already uses that label.", 409)
 
     try:
         city = get_or_create_customer_city(fields["city_name"], fields["state_province"])
@@ -123,22 +150,38 @@ def update_customer_address(address_id: int, customer: User):
             and isinstance(state_province, str)
             and state_province.strip().casefold() == existing_city.state_province.strip().casefold()
         )
-        if not unchanged:
-            return _error(
-                "Capture a new delivery location because the address changed.",
-                400,
-            )
-        payload = {
-            **payload,
-            "latitude": address.latitude,
-            "longitude": address.longitude,
-        }
+        if unchanged:
+            payload = {
+                **payload,
+                "latitude": address.latitude,
+                "longitude": address.longitude,
+            }
         if "isDefault" not in payload:
             payload["isDefault"] = bool(address.is_default)
-    fields, error = _address_fields(payload)
+    lookup = _needs_lookup(payload)
+    fields, error = _address_fields(payload, lookup_location=lookup)
     if error is not None:
         return _error(error, 400)
     assert fields is not None
+
+    if lookup:
+        db.session.rollback()
+        try:
+            _locate_address(fields)
+        except GeocodingError as lookup_error:
+            return _error(lookup_error.message, lookup_error.status)
+        address = db.session.execute(
+            db.select(CustomerAddress)
+            .where(
+                CustomerAddress.id == address_id,
+                CustomerAddress.customer_user_id == customer.id,
+                CustomerAddress.is_active == true(),
+            )
+            .with_hint(CustomerAddress, "WITH (UPDLOCK, HOLDLOCK)", dialect_name="mssql")
+            .execution_options(populate_existing=True)
+        ).scalar_one_or_none()
+        if address is None:
+            return _error("Address not found.", 404)
 
     duplicate = db.session.execute(
         db.select(CustomerAddress.id).where(

@@ -17,6 +17,7 @@ def app():
             "JWT_COOKIE_SECURE": False,
             "SMTP_HOST": "",
             "SMTP_FROM": "",
+            "GEOCODING_URL": "",
         }
     )
     with application.app_context():
