@@ -14,6 +14,8 @@ temporary limitations.
   not identify the production host or its scheduler service.
 - Needed next step: Configure the selected production scheduler to invoke
   `flask --app backend.app close-expired-saver-trips` every 30 seconds.
+- Update 2026-12-27: Alternatively, run the new standalone worker
+  `python -m backend.scheduler` on the deployment host.
 - Workaround: Order placement and rider availability requests still close
   expired trips when they run.
 
@@ -26,6 +28,8 @@ temporary limitations.
   periodic cleanup to keep the blocklist table bounded.
 - Needed next step: Schedule
   `flask --app backend.app purge-expired-revoked-jwts` on the deployment host.
+- Update 2026-12-27: Alternatively, run the new standalone worker
+  `python -m backend.scheduler` on the deployment host.
 - Workaround: Expired rows do not authorize tokens, but remain stored until
   the cleanup command runs.
 
@@ -38,6 +42,8 @@ temporary limitations.
   scheduler service are not specified in this repository.
 - Needed next step: Schedule
   `flask --app backend.app purge-expired-auth-rate-limits` to run periodically.
+- Update 2026-12-27: Alternatively, run the new standalone worker
+  `python -m backend.scheduler` on the deployment host.
 - Workaround: Expired rows no longer affect throttling decisions, but remain
   stored until the cleanup command runs.
 
@@ -107,3 +113,39 @@ temporary limitations.
   through Flask; the order item, payment, and trip records were present during
   the check. Removed the uniquely identified verification user's linked order
   fixture afterward and confirmed no verification user or order remained.
+
+## Deploy delivery workflow migrations 009, 010, and 011
+
+- Status: open
+- Added: 2026-12-27
+- Affected area: SQL Server deployment
+- Reason: Restaurant rating summaries, Saver capacity, and exclusive rider
+  assignments depend on these migrations.
+- Needed next step: Apply migrations 009, 010, and 011 in order to each
+  deployment database before releasing the corresponding application.
+- Workaround: None
+
+## Split the remaining frontend application file
+
+- Status: deferred
+- Added: 2026-12-27
+- Affected area: `frontend/src/App.jsx`
+- Reason: Confirmation, history, restaurant batch, and delivery preview
+  components were extracted. Moving the remaining workspaces would create a
+  large refactor alongside the functional changes.
+- Needed next step: Extract the remaining role workspaces in a separate
+  refactoring change.
+- Workaround: None
+
+## Optional features requiring external services
+
+- Status: deferred
+- Added: 2026-12-27
+- Affected area: Password recovery, notifications, online payments
+- Reason: These optional features require selecting and configuring email,
+  notification, or payment providers. The approved payment method is cash on
+  delivery.
+- Needed next step: Choose providers and approve requirements before
+  implementing these features.
+- Workaround: Customers and operators can use the existing sign-in, polling,
+  and cash-on-delivery flows.

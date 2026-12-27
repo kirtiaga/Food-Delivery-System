@@ -282,6 +282,8 @@ class DeliveryTrip(db.Model):
     opened_at = db.Column("OpenedAt", db.DateTime, nullable=False)
     closes_at = db.Column("ClosesAt", db.DateTime, nullable=False)
     closed_at = db.Column("ClosedAt", db.DateTime)
+    assigned_at = db.Column("AssignedAt", db.DateTime)
+    completed_at = db.Column("CompletedAt", db.DateTime)
 
 
 class CustomerOrder(db.Model):
@@ -355,6 +357,8 @@ class CustomerOrder(db.Model):
         nullable=False,
         default=lambda: datetime.now(UTC).replace(tzinfo=None),
     )
+    cancelled_at = db.Column("CancelledAt", db.DateTime)
+    cancellation_reason = db.Column("CancellationReason", db.Unicode(250))
 
 
 class OrderItem(db.Model):

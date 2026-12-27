@@ -31,6 +31,7 @@ def list_customer_addresses(customer: User):
     ).all()
     return jsonify(addresses=[_address_payload(address, city) for address, city in rows])
 
+
 @customer_addresses_blueprint.post("/addresses")
 @customer_required
 def create_customer_address(customer: User):
@@ -90,6 +91,7 @@ def create_customer_address(customer: User):
 
     return jsonify(address=_address_payload(address, city)), 201
 
+
 @customer_addresses_blueprint.put("/addresses/<int:address_id>")
 @customer_required
 def update_customer_address(address_id: int, customer: User):
@@ -107,6 +109,32 @@ def update_customer_address(address_id: int, customer: User):
     payload = _json_object()
     if payload is None:
         return _error("A JSON object is required.", 400)
+    if "latitude" not in payload and "longitude" not in payload:
+        existing_city = db.session.get(City, address.city_id)
+        city_name = payload.get("city")
+        state_province = payload.get("stateProvince")
+        address_text = payload.get("addressText")
+        unchanged = (
+            isinstance(address_text, str)
+            and address_text.strip() == address.address_text
+            and existing_city is not None
+            and isinstance(city_name, str)
+            and city_name.strip().casefold() == existing_city.name.strip().casefold()
+            and isinstance(state_province, str)
+            and state_province.strip().casefold() == existing_city.state_province.strip().casefold()
+        )
+        if not unchanged:
+            return _error(
+                "Capture a new delivery location because the address changed.",
+                400,
+            )
+        payload = {
+            **payload,
+            "latitude": address.latitude,
+            "longitude": address.longitude,
+        }
+        if "isDefault" not in payload:
+            payload["isDefault"] = bool(address.is_default)
     fields, error = _address_fields(payload)
     if error is not None:
         return _error(error, 400)
@@ -142,6 +170,7 @@ def update_customer_address(address_id: int, customer: User):
             409,
         )
     return jsonify(address=_address_payload(address, city))
+
 
 @customer_addresses_blueprint.delete("/addresses/<int:address_id>")
 @customer_required

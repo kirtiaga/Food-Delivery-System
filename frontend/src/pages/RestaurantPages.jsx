@@ -14,6 +14,9 @@ export function RestaurantCatalog({ selectedCity = '' }) {
   const [restaurants, setRestaurants] = useState([]);
   const [cityFilter, setCityFilter] = useState(selectedCity);
   const [appliedCity, setAppliedCity] = useState(selectedCity);
+  const [search, setSearch] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState('');
+  const requestId = useRef(0);
   const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -29,40 +32,51 @@ export function RestaurantCatalog({ selectedCity = '' }) {
   }, []);
 
   const requestRestaurants = useCallback(
-    async (nextOffset = 0, city = '') => {
+    async (nextOffset = 0, city = '', query = '') => {
+      const currentRequest = ++requestId.current;
       try {
-        const response = await getRestaurants({ limit: 20, offset: nextOffset, city });
+        const response = await getRestaurants({
+          limit: 20,
+          offset: nextOffset,
+          city,
+          ...(query ? { q: query } : {}),
+        });
+        if (currentRequest !== requestId.current) return;
         applyRestaurantPage(response, nextOffset);
         setError('');
       } catch (loadError) {
-        setError(loadError.message);
+        if (currentRequest === requestId.current) setError(loadError.message);
       } finally {
-        setLoading(false);
-        setLoadingMore(false);
+        if (currentRequest === requestId.current) {
+          setLoading(false);
+          setLoadingMore(false);
+        }
       }
     },
     [applyRestaurantPage],
   );
 
   const loadRestaurants = useCallback(
-    (nextOffset = 0, city = '') => {
+    (nextOffset = 0, city = '', query = '') => {
       const append = nextOffset > 0;
       setLoading(!append);
       setLoadingMore(append);
       setError('');
-      return requestRestaurants(nextOffset, city);
+      return requestRestaurants(nextOffset, city, query);
     },
     [requestRestaurants],
   );
 
-  const applyCity = useCallback(
-    (city) => {
+  const applyFilters = useCallback(
+    (city, query) => {
       const normalizedCity = city.trim();
+      const normalizedQuery = query.trim();
       setAppliedCity(normalizedCity);
+      setAppliedSearch(normalizedQuery);
       setRestaurants([]);
       setOffset(0);
       setHasMore(false);
-      loadRestaurants(0, normalizedCity);
+      loadRestaurants(0, normalizedCity, normalizedQuery);
     },
     [loadRestaurants],
   );
@@ -70,6 +84,8 @@ export function RestaurantCatalog({ selectedCity = '' }) {
   useEffect(() => {
     Promise.resolve().then(() => requestRestaurants(0, selectedCity));
   }, [requestRestaurants, selectedCity]);
+
+  const retryOffset = restaurants.length > 0 ? offset : 0;
 
   return (
     <section aria-labelledby="restaurant-catalog-heading" className="catalog-section">
@@ -87,7 +103,7 @@ export function RestaurantCatalog({ selectedCity = '' }) {
           <button
             className="secondary-button"
             disabled={loading || loadingMore}
-            onClick={() => loadRestaurants(offset, appliedCity)}
+            onClick={() => loadRestaurants(retryOffset, appliedCity, appliedSearch)}
             type="button"
           >
             Retry
@@ -98,9 +114,18 @@ export function RestaurantCatalog({ selectedCity = '' }) {
         className="catalog-filter"
         onSubmit={(event) => {
           event.preventDefault();
-          applyCity(cityFilter);
+          applyFilters(cityFilter, search);
         }}
       >
+        <label htmlFor="restaurant-search">Search restaurants or dishes</label>
+        <input
+          id="restaurant-search"
+          maxLength="100"
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="For example, paneer or pizza"
+          type="search"
+          value={search}
+        />
         <label htmlFor="restaurant-city-filter">Filter by city</label>
         <input
           autoComplete="address-level2"
@@ -113,13 +138,14 @@ export function RestaurantCatalog({ selectedCity = '' }) {
         <button className="secondary-button" disabled={loading || loadingMore} type="submit">
           Search
         </button>
-        {(cityFilter || appliedCity) && (
+        {(cityFilter || appliedCity || search || appliedSearch) && (
           <button
             className="secondary-button"
             disabled={loading || loadingMore}
             onClick={() => {
               setCityFilter('');
-              applyCity('');
+              setSearch('');
+              applyFilters('', '');
             }}
             type="button"
           >
@@ -127,13 +153,22 @@ export function RestaurantCatalog({ selectedCity = '' }) {
           </button>
         )}
       </form>
-      {appliedCity && <p className="catalog-result-context">Restaurants in {appliedCity}</p>}
+      {(appliedCity || appliedSearch) && (
+        <p className="catalog-result-context">
+          Restaurants{appliedCity ? ` in ${appliedCity}` : ''}
+          {appliedSearch ? ` matching “${appliedSearch}”` : ''}
+        </p>
+      )}
       {loading ? (
         <p className="catalog-status" role="status">
           Loading restaurants...
         </p>
       ) : restaurants.length === 0 && !error ? (
-        <p className="empty-state">No restaurants are currently available.</p>
+        <p className="empty-state">
+          {appliedSearch
+            ? 'No restaurants or dishes match your search. Try a different search.'
+            : 'No restaurants are currently available.'}
+        </p>
       ) : (
         <>
           <div className="restaurant-grid">
@@ -165,7 +200,7 @@ export function RestaurantCatalog({ selectedCity = '' }) {
             <button
               className="secondary-button load-more-button"
               disabled={loadingMore}
-              onClick={() => loadRestaurants(offset, appliedCity)}
+              onClick={() => loadRestaurants(offset, appliedCity, appliedSearch)}
               type="button"
             >
               {loadingMore ? 'Loading...' : 'Load more restaurants'}

@@ -14,8 +14,19 @@ import {
 } from './pages/RestaurantPages.jsx';
 import { AdminApplicationsPage } from './pages/AdminApplicationsPage.jsx';
 import { CustomerOrderReviewForm } from './pages/CustomerOrderReviewForm.jsx';
+import { ConfirmAction } from './pages/ConfirmAction.jsx';
+import { DeliveryPreview, EstimatedDelivery } from './pages/DeliveryPreview.jsx';
+import { HistoryPanel } from './pages/HistoryPanel.jsx';
+import { RestaurantBatches } from './pages/RestaurantBatches.jsx';
 
 import {
+  SESSION_EXPIRED_EVENT,
+  checkDeliveryBatch,
+  deleteCustomerAddress,
+  deleteRestaurantMenuItem,
+  updateCustomerAddress,
+  updateRestaurantMenuItem,
+  updateRestaurantTripStatus,
   clearCustomerCart,
   createCustomerAddress,
   getCustomerAddresses,
@@ -96,8 +107,18 @@ function AuthProvider({ children }) {
     };
   }, []);
 
+  useEffect(() => {
+    function expireSession() {
+      setUser(null);
+      setSessionError('Your session has expired. Please sign in again.');
+    }
+    window.addEventListener(SESSION_EXPIRED_EVENT, expireSession);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, expireSession);
+  }, []);
+
   async function signIn(credentials) {
     const response = await login(credentials);
+    setSessionError('');
     setUser(response.user);
   }
 
@@ -125,7 +146,14 @@ function useAuth() {
   return useContext(AuthContext);
 }
 
-function LoadingState() {
+function LoadingState({ message }) {
+  if (message) {
+    return (
+      <div className="loading-state loading-state-inline" role="status">
+        {message}
+      </div>
+    );
+  }
   return (
     <main className="loading-state" aria-live="polite">
       Restoring your session...
@@ -198,7 +226,9 @@ function LoginPage() {
       <form className="auth-form" onSubmit={handleSubmit}>
         {sessionError && (
           <p className="form-error" role="alert">
-            Could not restore your previous session: {sessionError}
+            {sessionError === 'Your session has expired. Please sign in again.'
+              ? sessionError
+              : `Could not restore your previous session: ${sessionError}`}
           </p>
         )}
         <label htmlFor="login-email">Email address</label>
@@ -309,7 +339,9 @@ function RegisterPage() {
       <form className="auth-form" onSubmit={handleSubmit}>
         {sessionError && (
           <p className="form-error" role="alert">
-            Could not restore your previous session: {sessionError}
+            {sessionError === 'Your session has expired. Please sign in again.'
+              ? sessionError
+              : `Could not restore your previous session: ${sessionError}`}
           </p>
         )}
         <label htmlFor="register-name">Full name</label>
@@ -497,6 +529,7 @@ function HomePage() {
       ) : user.role === 'RESTAURANT' ? (
         <>
           <RestaurantOrdersWorkspace />
+          <HistoryPanel role="RESTAURANT" />
           <RestaurantMenuWorkspace />
         </>
       ) : user.role === 'RIDER' ? (
@@ -523,6 +556,8 @@ function RiderWorkspace() {
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
   const [error, setError] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [completedTrip, setCompletedTrip] = useState(null);
   const loadRequestId = useRef(0);
 
   const loadTrips = useCallback(async () => {
@@ -558,20 +593,47 @@ function RiderWorkspace() {
   async function runAction(action) {
     setUpdating(true);
     setError('');
+    setActionError('');
     try {
       await action();
       await loadTrips();
-    } catch {
-      setError('We couldn’t update this delivery. Refresh and try again.');
+    } catch (updateError) {
+      setActionError(
+        updateError instanceof Error && updateError.message
+          ? updateError.message
+          : 'We couldn’t update this delivery. Refresh and try again.',
+      );
     } finally {
       setUpdating(false);
     }
   }
 
+  function deliverNextDrop() {
+    const trip = currentTrip;
+    const drop = pendingDrop;
+    return runAction(async () => {
+      const response = await deliverRiderOrder(trip.id, drop.id);
+      const remaining = trip.orders.filter(
+        (order) => order.status === 'OUT_FOR_DELIVERY' && order.id !== drop.id,
+      );
+      if (response?.trip?.status === 'COMPLETED' || remaining.length === 0) {
+        const delivered = trip.orders.filter(
+          (order) => order.status === 'DELIVERED' || order.id === drop.id,
+        );
+        setCompletedTrip({
+          id: trip.id,
+          restaurant: trip.restaurant,
+          count: delivered.length,
+          cash: delivered.reduce((sum, order) => sum + Number(order.grandTotal), 0).toFixed(2),
+        });
+      }
+    });
+  }
+
   const pendingDrop = currentTrip?.orders.find((order) => order.status === 'OUT_FOR_DELIVERY');
   const pickupReady =
     currentTrip?.status === 'ASSIGNED' &&
-    currentTrip.orders.length > 0 &&
+    currentTrip.orders.some((order) => order.status === 'PREPARING') &&
     currentTrip.orders.every((order) => ['PREPARING', 'CANCELLED'].includes(order.status));
 
   return (
@@ -586,12 +648,33 @@ function RiderWorkspace() {
           aria-pressed={available}
           className={available ? 'secondary-button' : 'primary-button'}
           disabled={loading || updating || Boolean(currentTrip)}
-          onClick={() => runAction(() => setRiderAvailability(!available))}
+          onClick={() => {
+            setCompletedTrip(null);
+            runAction(() => setRiderAvailability(!available));
+          }}
           type="button"
         >
           {available ? 'Go offline' : 'Go available'}
         </button>
       </div>
+      {actionError && (
+        <div className="rider-feedback" role="alert">
+          <p>{actionError}</p>
+          <button className="secondary-button" onClick={() => setActionError('')} type="button">
+            Dismiss
+          </button>
+        </div>
+      )}
+      {completedTrip && (
+        <section className="rider-trip-card trip-completion" aria-label="Trip completed">
+          <h2>Trip #{completedTrip.id} completed</h2>
+          <p>
+            {completedTrip.count} {completedTrip.count === 1 ? 'order' : 'orders'} delivered from{' '}
+            {completedTrip.restaurant}. Cash collected: ₹{completedTrip.cash}.
+          </p>
+          <p>Go available when you are ready for another delivery.</p>
+        </section>
+      )}
       {error && (
         <div className="rider-feedback" role="alert">
           <p>{error}</p>
@@ -601,13 +684,19 @@ function RiderWorkspace() {
         </div>
       )}
       {loading ? (
-        <LoadingState />
+        <LoadingState message="Loading delivery trips..." />
       ) : currentTrip ? (
         <article className="rider-trip-card">
           <header className="rider-trip-header">
             <div>
               <p className="eyebrow">{currentTrip.deliveryType} delivery</p>
               <h2>{currentTrip.restaurant}</h2>
+              {currentTrip.restaurantAddress && (
+                <p className="restaurant-order-meta">
+                  Pickup: {currentTrip.restaurantAddress}
+                  {currentTrip.restaurantCity ? `, ${currentTrip.restaurantCity}` : ''}
+                </p>
+              )}
               <p className="restaurant-order-meta">Trip #{currentTrip.id}</p>
             </div>
             <span className={`order-status status-${currentTrip.status.toLowerCase()}`}>
@@ -643,14 +732,16 @@ function RiderWorkspace() {
               </button>
             )}
             {currentTrip.status === 'IN_PROGRESS' && pendingDrop && (
-              <button
+              <ConfirmAction
+                key={pendingDrop.id}
                 className="primary-button"
                 disabled={updating}
-                onClick={() => runAction(() => deliverRiderOrder(currentTrip.id, pendingDrop.id))}
-                type="button"
+                message={`Confirm delivery of order ${pendingDrop.orderNumber} and collection of ₹${pendingDrop.grandTotal} in cash?`}
+                confirmLabel="Confirm delivery and cash"
+                onConfirm={deliverNextDrop}
               >
                 Deliver next order · collect ₹{pendingDrop.grandTotal}
-              </button>
+              </ConfirmAction>
             )}
           </div>
         </article>
@@ -661,9 +752,19 @@ function RiderWorkspace() {
               <header className="rider-trip-header">
                 <div>
                   <p className="eyebrow">
-                    {trip.deliveryType} delivery · {trip.orders.length} drops
+                    {trip.deliveryType} delivery ·{' '}
+                    {trip.orders.filter((order) => order.status !== 'CANCELLED').length}{' '}
+                    {trip.orders.filter((order) => order.status !== 'CANCELLED').length === 1
+                      ? 'drop'
+                      : 'drops'}
                   </p>
                   <h2>{trip.restaurant}</h2>
+                  {trip.restaurantAddress && (
+                    <p className="restaurant-order-meta">
+                      Pickup: {trip.restaurantAddress}
+                      {trip.restaurantCity ? `, ${trip.restaurantCity}` : ''}
+                    </p>
+                  )}
                 </div>
                 <button
                   className="primary-button"
@@ -675,14 +776,16 @@ function RiderWorkspace() {
                 </button>
               </header>
               <ul className="rider-trip-preview">
-                {trip.orders.map((order) => (
-                  <li key={order.id}>
-                    <span>
-                      {order.deliveryAddress}, {order.deliveryCity}
-                    </span>
-                    <span>₹{order.grandTotal}</span>
-                  </li>
-                ))}
+                {trip.orders
+                  .filter((order) => order.status !== 'CANCELLED')
+                  .map((order) => (
+                    <li key={order.id}>
+                      <span>
+                        {order.deliveryAddress}, {order.deliveryCity}
+                      </span>
+                      <span>₹{order.grandTotal}</span>
+                    </li>
+                  ))}
               </ul>
             </article>
           ))}
@@ -697,6 +800,7 @@ function RiderWorkspace() {
           </p>
         </div>
       )}
+      <HistoryPanel role="RIDER" />
     </section>
   );
 }
@@ -705,6 +809,7 @@ function RestaurantOrdersWorkspace() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [actionError, setActionError] = useState('');
   const [updatingId, setUpdatingId] = useState(null);
   const loadRequestId = useRef(0);
 
@@ -735,11 +840,29 @@ function RestaurantOrdersWorkspace() {
   async function changeStatus(orderId, status) {
     setUpdatingId(orderId);
     setError('');
+    setActionError('');
     try {
       await updateRestaurantOrderStatus(orderId, status);
       await loadOrders();
-    } catch {
-      setError('We couldn’t update this order. Please refresh and try again.');
+    } catch (updateError) {
+      setActionError(
+        updateError?.message || 'We couldn’t update this order. Please refresh and try again.',
+      );
+    } finally {
+      setUpdatingId(null);
+    }
+  }
+
+  async function changeTripStatus(tripId, status) {
+    setUpdatingId(`trip-${tripId}`);
+    setActionError('');
+    try {
+      await updateRestaurantTripStatus(tripId, status);
+      await loadOrders();
+    } catch (updateError) {
+      setActionError(
+        updateError?.message || 'We couldn’t update this batch. Please refresh and try again.',
+      );
     } finally {
       setUpdatingId(null);
     }
@@ -759,13 +882,24 @@ function RestaurantOrdersWorkspace() {
           Refresh orders
         </button>
       </div>
+      {actionError && (
+        <div className="form-error" role="alert">
+          <p>{actionError}</p>
+          <button className="secondary-button" onClick={() => setActionError('')} type="button">
+            Dismiss
+          </button>
+        </div>
+      )}
       {error && orders.length > 0 && (
         <p className="form-error" role="alert">
           {error}
         </p>
       )}
+      {!loading && (
+        <RestaurantBatches orders={orders} updatingId={updatingId} onChange={changeTripStatus} />
+      )}
       {loading ? (
-        <LoadingState />
+        <LoadingState message="Loading orders..." />
       ) : error && orders.length === 0 ? (
         <div className="restaurant-orders-empty" role="alert">
           <h2>Orders couldn’t load</h2>
@@ -812,14 +946,15 @@ function RestaurantOrdersWorkspace() {
                 <div className="restaurant-order-actions">
                   {order.status === 'PLACED' && (
                     <>
-                      <button
+                      <ConfirmAction
                         className="secondary-button reject-button"
                         disabled={updatingId === order.id}
-                        onClick={() => changeStatus(order.id, 'CANCELLED')}
-                        type="button"
+                        message={`Reject order ${order.orderNumber}? The customer’s order will be cancelled.`}
+                        confirmLabel="Confirm rejection"
+                        onConfirm={() => changeStatus(order.id, 'CANCELLED')}
                       >
                         Reject
-                      </button>
+                      </ConfirmAction>
                       <button
                         className="primary-button"
                         disabled={updatingId === order.id}
@@ -854,23 +989,33 @@ function RestaurantMenuWorkspace() {
   const [restaurants, setRestaurants] = useState([]);
   const [restaurantId, setRestaurantId] = useState('');
   const [prices, setPrices] = useState({});
+  const savedPrices = useRef({});
+  const [editingItem, setEditingItem] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const loadMenus = useCallback(async () => {
+  const loadMenus = useCallback(async (savedItemId = null) => {
     setError('');
     try {
       const response = await getRestaurantMenus();
       setRestaurants(response.restaurants);
-      setPrices(
+      const previous = savedPrices.current;
+      const items = response.restaurants.flatMap((restaurant) => restaurant.items);
+      setPrices((current) =>
         Object.fromEntries(
-          response.restaurants.flatMap((restaurant) =>
-            restaurant.items.map((item) => [item.id, item.price]),
-          ),
+          items.map((item) => {
+            const hasDraft =
+              item.id !== savedItemId &&
+              current[item.id] !== undefined &&
+              previous[item.id] !== undefined &&
+              String(current[item.id]) !== String(previous[item.id]);
+            return [item.id, hasDraft ? current[item.id] : item.price];
+          }),
         ),
       );
+      savedPrices.current = Object.fromEntries(items.map((item) => [item.id, item.price]));
       setRestaurantId((current) => current || String(response.restaurants[0]?.id || ''));
     } catch {
       setError('We couldn’t load your menu. Please try again.');
@@ -916,7 +1061,7 @@ function RestaurantMenuWorkspace() {
     try {
       await updateRestaurantMenuItemPrice(menuItemId, prices[menuItemId]);
       setNotice('Menu price updated.');
-      await loadMenus();
+      await loadMenus(menuItemId);
     } catch (saveError) {
       setError(
         saveError instanceof Error ? saveError.message : 'The menu price could not be updated.',
@@ -924,6 +1069,39 @@ function RestaurantMenuWorkspace() {
     } finally {
       setSaving(false);
     }
+  }
+
+  async function changeMenuItem(action, successMessage, closeEditorFor = null) {
+    setSaving(true);
+    setError('');
+    setNotice('');
+    try {
+      await action();
+      setNotice(successMessage);
+      if (closeEditorFor !== null) {
+        setEditingItem((current) => (current?.id === closeEditorFor ? null : current));
+      }
+      await loadMenus();
+    } catch (saveError) {
+      setError(
+        saveError instanceof Error ? saveError.message : 'We couldn’t update this menu item.',
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function saveItemDetails(event) {
+    event.preventDefault();
+    changeMenuItem(
+      () =>
+        updateRestaurantMenuItem(editingItem.id, {
+          name: editingItem.name.trim(),
+          description: editingItem.description.trim(),
+        }),
+      'Menu item updated.',
+      editingItem.id,
+    );
   }
 
   return (
@@ -948,7 +1126,7 @@ function RestaurantMenuWorkspace() {
         </p>
       )}
       {loading ? (
-        <LoadingState />
+        <LoadingState message="Loading menu..." />
       ) : (
         <>
           <form className="restaurant-menu-add-form" onSubmit={addMenuItem}>
@@ -1000,6 +1178,102 @@ function RestaurantMenuWorkspace() {
                       <div className="restaurant-managed-menu-details">
                         <strong>{item.name}</strong>
                         {item.description && <span>{item.description}</span>}
+                        {item.available === false && (
+                          <span className="unavailable-label">Currently unavailable</span>
+                        )}
+                        {editingItem?.id === item.id && (
+                          <form className="menu-item-edit-form" onSubmit={saveItemDetails}>
+                            <label>
+                              Item name
+                              <input
+                                maxLength="150"
+                                required
+                                value={editingItem.name}
+                                onChange={(event) =>
+                                  setEditingItem({ ...editingItem, name: event.target.value })
+                                }
+                              />
+                            </label>
+                            <label>
+                              Description
+                              <input
+                                maxLength="500"
+                                value={editingItem.description}
+                                onChange={(event) =>
+                                  setEditingItem({
+                                    ...editingItem,
+                                    description: event.target.value,
+                                  })
+                                }
+                              />
+                            </label>
+                            <div className="inline-actions">
+                              <button className="primary-button" disabled={saving} type="submit">
+                                Save details
+                              </button>
+                              <button
+                                className="secondary-button"
+                                disabled={saving}
+                                onClick={() => setEditingItem(null)}
+                                type="button"
+                              >
+                                Cancel editing
+                              </button>
+                            </div>
+                          </form>
+                        )}
+                        <div className="inline-actions menu-item-actions">
+                          <button
+                            className="secondary-button"
+                            disabled={saving}
+                            aria-label={`${item.available === false ? 'Mark available' : 'Mark sold out'}: ${item.name}`}
+                            onClick={() =>
+                              changeMenuItem(
+                                () =>
+                                  updateRestaurantMenuItem(item.id, {
+                                    available: item.available === false,
+                                  }),
+                                item.available === false
+                                  ? 'Menu item marked available.'
+                                  : 'Menu item marked sold out.',
+                              )
+                            }
+                            type="button"
+                          >
+                            {item.available === false ? 'Mark available' : 'Mark sold out'}
+                          </button>
+                          <button
+                            className="secondary-button"
+                            disabled={saving}
+                            aria-label={`Edit details: ${item.name}`}
+                            onClick={() =>
+                              setEditingItem({
+                                id: item.id,
+                                name: item.name,
+                                description: item.description || '',
+                              })
+                            }
+                            type="button"
+                          >
+                            Edit details
+                          </button>
+                          <ConfirmAction
+                            className="secondary-button reject-button"
+                            disabled={saving}
+                            ariaLabel={`Remove: ${item.name}`}
+                            message={`Remove ${item.name} from the menu?`}
+                            confirmLabel="Remove item"
+                            onConfirm={() =>
+                              changeMenuItem(
+                                () => deleteRestaurantMenuItem(item.id),
+                                'Menu item removed.',
+                                item.id,
+                              )
+                            }
+                          >
+                            Remove
+                          </ConfirmAction>
+                        </div>
                       </div>
                       <div className="restaurant-menu-price-editor">
                         <label htmlFor={`menu-price-${item.id}`}>Price</label>
@@ -1022,6 +1296,7 @@ function RestaurantMenuWorkspace() {
                         </div>
                       </div>
                       <button
+                        aria-label={`Save price: ${item.name}`}
                         className="secondary-button save-menu-price-button"
                         disabled={saving || String(prices[item.id] ?? item.price) === item.price}
                         onClick={() => savePrice(item.id)}
@@ -1041,6 +1316,20 @@ function RestaurantMenuWorkspace() {
   );
 }
 
+function sameCity(address, restaurant) {
+  const normalize = (value) =>
+    String(value || '')
+      .trim()
+      .toLowerCase();
+  if (normalize(address.city) !== normalize(restaurant.city)) return false;
+  if (address.stateProvince && restaurant.stateProvince) {
+    return normalize(address.stateProvince) === normalize(restaurant.stateProvince);
+  }
+  return true;
+}
+
+const EMPTY_ADDRESS_FORM = { label: '', addressText: '', city: '', stateProvince: '' };
+
 function CheckoutPage() {
   const { user, loading: sessionLoading } = useAuth();
   const { selectedCity } = useCity();
@@ -1056,9 +1345,16 @@ function CheckoutPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [order, setOrder] = useState(null);
+  const [configuration, setConfiguration] = useState(null);
+  const [loadError, setLoadError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
+  const [editingAddressId, setEditingAddressId] = useState(null);
+  const [priceNotice, setPriceNotice] = useState('');
+  const [batchPreview, setBatchPreview] = useState(null);
+  const [placingOrder, setPlacingOrder] = useState(false);
   const cartUpdateRef = useRef(false);
-  const maxItemQuantity = cart?.configuration?.maxItemQuantity ?? 99;
-  const deliveryFees = cart?.configuration?.deliveryFees ?? { EXPRESS: '40.00', SAVER: '20.00' };
+  const maxItemQuantity = configuration?.maxItemQuantity ?? 99;
+  const deliveryFees = configuration?.deliveryFees ?? { EXPRESS: '40.00', SAVER: '20.00' };
 
   useEffect(() => {
     if (user?.role !== 'CUSTOMER') return undefined;
@@ -1068,19 +1364,25 @@ function CheckoutPage() {
       .then(([cartResponse, addressResponse]) => {
         if (!active) return;
         setCart(cartResponse.cart);
+        setConfiguration(cartResponse.configuration || cartResponse.cart?.configuration || null);
         setAddresses(addressResponse.addresses);
-        setAddressId(
-          (current) =>
-            current ||
-            String(
-              addressResponse.addresses.find((address) => address.isDefault)?.id ||
-                addressResponse.addresses[0]?.id ||
-                '',
-            ),
-        );
+        setLoadError('');
+        setAddressId((current) => {
+          if (current && addressResponse.addresses.some((a) => String(a.id) === current)) {
+            return current;
+          }
+          const restaurant = cartResponse.cart?.restaurant;
+          const matching = restaurant
+            ? addressResponse.addresses.filter((address) => sameCity(address, restaurant))
+            : addressResponse.addresses;
+          const candidates = matching.length > 0 ? matching : addressResponse.addresses;
+          return String(
+            candidates.find((address) => address.isDefault)?.id || candidates[0]?.id || '',
+          );
+        });
       })
-      .catch((loadError) => {
-        if (active) setError(loadError.message);
+      .catch((failure) => {
+        if (active) setLoadError(failure.message || 'We couldn’t load your checkout.');
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -1089,7 +1391,39 @@ function CheckoutPage() {
     return () => {
       active = false;
     };
-  }, [user]);
+  }, [user, reloadKey]);
+
+  const selectedAddress = addresses.find((address) => String(address.id) === String(addressId));
+  const cityMismatch = Boolean(
+    cart && selectedAddress && cart.restaurant.city && !sameCity(selectedAddress, cart.restaurant),
+  );
+  const hasUnavailableItems = Boolean(cart?.items.some((item) => item.available === false));
+  const cartId = cart?.restaurant?.id;
+  const editingAddress = addresses.find((address) => address.id === editingAddressId);
+  const editingLocationChanged = Boolean(
+    editingAddress &&
+    (form.addressText.trim() !== editingAddress.addressText ||
+      (form.city || '').trim() !== editingAddress.city ||
+      form.stateProvince.trim() !== (editingAddress.stateProvince || '')),
+  );
+
+  useEffect(() => {
+    if (user?.role !== 'CUSTOMER' || !cartId || !addressId || cityMismatch) return undefined;
+    let active = true;
+    const timer = window.setTimeout(() => {
+      checkDeliveryBatch(Number(addressId))
+        .then((response) => {
+          if (active) setBatchPreview({ addressId, data: response });
+        })
+        .catch(() => {
+          if (active) setBatchPreview({ addressId, error: true });
+        });
+    }, 0);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [user, cartId, addressId, cityMismatch, selectedAddress]);
 
   if (sessionLoading) return <LoadingState />;
   if (!user) return <Navigate to="/login" replace />;
@@ -1111,25 +1445,83 @@ function CheckoutPage() {
     );
   }
 
+  function closeAddressForm() {
+    setIsAddressFormOpen(false);
+    setEditingAddressId(null);
+    setForm(EMPTY_ADDRESS_FORM);
+    setLocation(null);
+  }
+
+  function openNewAddress() {
+    setEditingAddressId(null);
+    setForm({
+      ...EMPTY_ADDRESS_FORM,
+      city: cart?.restaurant?.city || selectedCity,
+      stateProvince: cart?.restaurant?.stateProvince || '',
+    });
+    setLocation(null);
+    setIsAddressFormOpen(true);
+  }
+
+  function editAddress(address) {
+    setEditingAddressId(address.id);
+    setForm({
+      label: address.label,
+      addressText: address.addressText,
+      city: address.city,
+      stateProvince: address.stateProvince || '',
+    });
+    setLocation(null);
+    setIsAddressFormOpen(true);
+    setError('');
+  }
+
+  async function refreshAddresses(preferredId) {
+    const response = await getCustomerAddresses();
+    setAddresses(response.addresses);
+    const preferred = response.addresses.find(
+      (address) => String(address.id) === String(preferredId),
+    );
+    setAddressId(
+      String(
+        preferred?.id ||
+          response.addresses.find((address) => address.isDefault)?.id ||
+          response.addresses[0]?.id ||
+          '',
+      ),
+    );
+  }
+
   async function saveAddress(event) {
     event.preventDefault();
-    if (!location) {
+    const editing = addresses.find((address) => address.id === editingAddressId);
+    const locationChanged =
+      editing &&
+      (form.addressText.trim() !== editing.addressText ||
+        form.city.trim() !== editing.city ||
+        form.stateProvince.trim() !== (editing.stateProvince || ''));
+    if (!location && (!editing || locationChanged)) {
       setError('Capture your delivery location before saving the address.');
       return;
     }
     setBusy(true);
     try {
-      const response = await createCustomerAddress({
+      const payload = {
         ...form,
-        city: selectedCity,
-        ...location,
-        isDefault: addresses.length === 0,
-      });
-      setAddresses((current) => [...current, response.address]);
+        city: form.city || cart?.restaurant?.city || selectedCity,
+        ...(location || {}),
+        isDefault: editing ? Boolean(editing.isDefault) : addresses.length === 0,
+      };
+      const response = editing
+        ? await updateCustomerAddress(editing.id, payload)
+        : await createCustomerAddress(payload);
+      setAddresses((current) =>
+        editing
+          ? current.map((address) => (address.id === editing.id ? response.address : address))
+          : [...current, response.address],
+      );
       setAddressId(String(response.address.id));
-      setForm({ label: '', addressText: '', stateProvince: '' });
-      setLocation(null);
-      setIsAddressFormOpen(false);
+      closeAddressForm();
       setError('');
     } catch (saveError) {
       setError(saveError.message);
@@ -1138,17 +1530,73 @@ function CheckoutPage() {
     }
   }
 
-  async function checkout() {
+  async function removeAddress(address) {
     setBusy(true);
     setError('');
     try {
-      const response = await placeCustomerOrder(Number(addressId), deliveryType);
+      await deleteCustomerAddress(address.id);
+      await refreshAddresses(null);
+      if (editingAddressId === address.id) closeAddressForm();
+    } catch (removeError) {
+      setError(removeError.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function makeDefaultAddress(address) {
+    setBusy(true);
+    setError('');
+    try {
+      await updateCustomerAddress(address.id, {
+        label: address.label,
+        addressText: address.addressText,
+        city: address.city,
+        stateProvince: address.stateProvince,
+        isDefault: true,
+      });
+      await refreshAddresses(address.id);
+    } catch (defaultError) {
+      setError(defaultError.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function checkout() {
+    setBusy(true);
+    setPlacingOrder(true);
+    setError('');
+    setPriceNotice('');
+    try {
+      const expectedTotal = (Number(cart.subtotal) + fee).toFixed(2);
+      const response = await placeCustomerOrder(Number(addressId), deliveryType, expectedTotal);
       setOrder(response.order);
       setCart(null);
     } catch (checkoutError) {
       setError(checkoutError.message);
+      if (checkoutError?.status === 409) {
+        try {
+          const refreshed = await getCustomerCart();
+          if (refreshed.configuration) setConfiguration(refreshed.configuration);
+          if (refreshed.cart) {
+            const oldTotal = Number(cart.subtotal) + fee;
+            const newFees = refreshed.configuration?.deliveryFees || deliveryFees;
+            const newTotal = Number(refreshed.cart.subtotal) + Number(newFees[deliveryType]);
+            if (Math.abs(oldTotal - newTotal) >= 0.005) {
+              setPriceNotice(
+                `The total changed from ₹${oldTotal.toFixed(2)} to ₹${newTotal.toFixed(2)}. Review the updated total and place your order again.`,
+              );
+            }
+          }
+          setCart(refreshed.cart);
+        } catch {
+          // Keep the original checkout error visible.
+        }
+      }
     } finally {
       setBusy(false);
+      setPlacingOrder(false);
     }
   }
 
@@ -1218,11 +1666,30 @@ function CheckoutPage() {
               {order.deliveryType} · ₹{order.grandTotal} · Cash on delivery
             </p>
             <p>Status: {order.status}</p>
+            <EstimatedDelivery order={order} />
             <Link className="primary-button button-link" to={`/orders/${order.id}`}>
               Track this order
             </Link>
             <button className="primary-button" onClick={() => navigate('/')}>
               Back to restaurants
+            </button>
+          </div>
+        ) : loadError ? (
+          <div className="restaurant-orders-empty">
+            <h2>Checkout couldn’t load</h2>
+            <p className="form-error" role="alert">
+              {loadError}
+            </p>
+            <button
+              className="secondary-button"
+              onClick={() => {
+                setLoading(true);
+                setLoadError('');
+                setReloadKey((key) => key + 1);
+              }}
+              type="button"
+            >
+              Try again
             </button>
           </div>
         ) : !cart ? (
@@ -1233,14 +1700,14 @@ function CheckoutPage() {
           <>
             <div className="restaurant-orders-heading">
               <h2>{cart.restaurant.name}</h2>
-              <button
-                className="secondary-button"
+              <ConfirmAction
+                confirmLabel="Yes, clear cart"
                 disabled={busy}
-                onClick={clearCart}
-                type="button"
+                message="Remove all items from your cart?"
+                onConfirm={clearCart}
               >
                 Clear cart
-              </button>
+              </ConfirmAction>
             </div>
             <div className="checkout-cart-items">
               {cart.items.map((item) => (
@@ -1248,6 +1715,20 @@ function CheckoutPage() {
                   <div>
                     <strong>{item.name}</strong>
                     <span>₹{item.price} each</span>
+                    {item.available === false && (
+                      <>
+                        <span className="unavailable-label">Currently unavailable</span>
+                        <button
+                          aria-label={`Remove ${item.name} from cart`}
+                          className="secondary-button"
+                          disabled={busy}
+                          onClick={() => changeCartItem(item.menuItemId, 0)}
+                          type="button"
+                        >
+                          Remove item
+                        </button>
+                      </>
+                    )}
                   </div>
                   <div className="quantity-control" aria-label={`${item.name} quantity`}>
                     <button
@@ -1261,7 +1742,9 @@ function CheckoutPage() {
                     <span aria-live="polite">{item.quantity}</span>
                     <button
                       aria-label={`Increase ${item.name} quantity`}
-                      disabled={busy || item.quantity >= maxItemQuantity}
+                      disabled={
+                        busy || item.quantity >= maxItemQuantity || item.available === false
+                      }
                       onClick={() => changeCartItem(item.menuItemId, item.quantity + 1)}
                       type="button"
                     >
@@ -1292,12 +1775,28 @@ function CheckoutPage() {
                 Saver · ₹{Number(deliveryFees.SAVER).toFixed(2)}
               </label>
             </fieldset>
+            {hasUnavailableItems && (
+              <p className="form-error" role="alert">
+                Some items are no longer available. Remove them before placing your order.
+              </p>
+            )}
+            {priceNotice && (
+              <p className="checkout-notice" role="status">
+                {priceNotice}
+              </p>
+            )}
+            <DeliveryPreview
+              deliveryType={deliveryType}
+              preview={!cityMismatch && batchPreview?.addressId === addressId ? batchPreview : null}
+              estimates={configuration?.deliveryEstimates}
+            />
             <h2>Delivery address</h2>
             {addresses.length > 0 && (
               <label className="checkout-address-select">
                 Saved address
                 <select
                   aria-label="Saved address"
+                  disabled={busy || isAddressFormOpen}
                   onChange={(event) => setAddressId(event.target.value)}
                   value={addressId}
                 >
@@ -1309,24 +1808,70 @@ function CheckoutPage() {
                 </select>
               </label>
             )}
+            {cityMismatch && (
+              <p className="form-error" role="alert">
+                This restaurant only delivers within {cart.restaurant.city}. Choose or add a
+                delivery address in that city.
+              </p>
+            )}
             <div className="address-actions">
               <button
                 className="secondary-button"
-                onClick={() => setIsAddressFormOpen((open) => !open)}
+                disabled={busy}
+                onClick={isAddressFormOpen ? closeAddressForm : openNewAddress}
                 type="button"
               >
-                {isAddressFormOpen ? 'Cancel adding address' : 'Add address'}
+                {isAddressFormOpen
+                  ? editingAddressId !== null
+                    ? 'Cancel editing address'
+                    : 'Cancel adding address'
+                  : 'Add address'}
               </button>
+              {selectedAddress && !isAddressFormOpen && (
+                <>
+                  <button
+                    aria-label={`Edit ${selectedAddress.label} address`}
+                    className="secondary-button"
+                    disabled={busy}
+                    onClick={() => editAddress(selectedAddress)}
+                    type="button"
+                  >
+                    Edit address
+                  </button>
+                  {selectedAddress.isDefault ? (
+                    <span className="field-hint">Default address</span>
+                  ) : (
+                    <button
+                      className="secondary-button"
+                      disabled={busy}
+                      onClick={() => makeDefaultAddress(selectedAddress)}
+                      type="button"
+                    >
+                      Set as default
+                    </button>
+                  )}
+                  <ConfirmAction
+                    ariaLabel={`Delete ${selectedAddress.label} address`}
+                    className="secondary-button reject-button"
+                    confirmLabel="Yes, delete address"
+                    disabled={busy}
+                    key={selectedAddress.id}
+                    message={`Delete the ${selectedAddress.label} address?`}
+                    onConfirm={() => removeAddress(selectedAddress)}
+                  >
+                    Delete address
+                  </ConfirmAction>
+                </>
+              )}
               {addresses.length === 0 && (
                 <p className="field-hint">Add a delivery address to place your order.</p>
               )}
             </div>
             {isAddressFormOpen && (
               <form className="address-form" onSubmit={saveAddress}>
-                <h3>Add a delivery address</h3>
-                <p>
-                  City: <strong>{selectedCity}</strong>
-                </p>
+                <h3>
+                  {editingAddressId !== null ? 'Edit delivery address' : 'Add a delivery address'}
+                </h3>
                 <label htmlFor="address-label">Label</label>
                 <input
                   id="address-label"
@@ -1344,6 +1889,15 @@ function CheckoutPage() {
                   required
                   value={form.addressText}
                 />
+                <label htmlFor="address-city">City</label>
+                <input
+                  autoComplete="address-level2"
+                  id="address-city"
+                  maxLength="100"
+                  onChange={(event) => setForm({ ...form, city: event.target.value })}
+                  required
+                  value={form.city || ''}
+                />
                 <label htmlFor="address-state">State / province</label>
                 <input
                   id="address-state"
@@ -1352,10 +1906,28 @@ function CheckoutPage() {
                   required
                   value={form.stateProvince}
                 />
-                <button className="secondary-button" onClick={captureLocation} type="button">
+                {editingAddressId !== null && !location && (
+                  <p className="field-hint">
+                    {editingLocationChanged
+                      ? 'Capture a new delivery location because the address changed.'
+                      : 'Your previously saved delivery location will be kept unless you capture a new one.'}
+                  </p>
+                )}
+                <button
+                  className="secondary-button"
+                  disabled={busy}
+                  onClick={captureLocation}
+                  type="button"
+                >
                   {location ? 'Delivery location captured' : 'Use my delivery location'}
                 </button>
-                <button className="secondary-button" disabled={busy || !location} type="submit">
+                <button
+                  className="secondary-button"
+                  disabled={
+                    busy || (!location && (editingAddressId === null || editingLocationChanged))
+                  }
+                  type="submit"
+                >
                   {busy ? 'Saving address...' : 'Save address'}
                 </button>
               </form>
@@ -1370,8 +1942,20 @@ function CheckoutPage() {
               <p className="grand-total">
                 Total <strong>₹{(Number(cart.subtotal) + fee).toFixed(2)}</strong>
               </p>
-              <button className="primary-button" disabled={busy || !addressId} onClick={checkout}>
-                {busy ? 'Placing order...' : 'Place COD order'}
+              <button
+                className="primary-button"
+                disabled={
+                  busy ||
+                  !selectedAddress ||
+                  cityMismatch ||
+                  hasUnavailableItems ||
+                  cart.items.length === 0 ||
+                  isAddressFormOpen
+                }
+                onClick={checkout}
+                type="button"
+              >
+                {placingOrder ? 'Placing order...' : 'Place COD order'}
               </button>
             </div>
           </>
@@ -1380,6 +1964,8 @@ function CheckoutPage() {
     </main>
   );
 }
+
+const CUSTOMER_ORDERS_PAGE_SIZE = 20;
 
 function CustomerOrdersPage() {
   const { orderId } = useParams();
@@ -1391,7 +1977,11 @@ function CustomerOrdersPage() {
   const [error, setError] = useState('');
   const [now, setNow] = useState(0);
   const [loadedView, setLoadedView] = useState(null);
+  const [orderOffset, setOrderOffset] = useState(0);
+  const [hasMoreOrders, setHasMoreOrders] = useState(false);
+  const [cancelError, setCancelError] = useState('');
   const loadRequestId = useRef(0);
+  const currentView = orderId || `list-${orderOffset}`;
 
   const load = useCallback(async () => {
     const requestId = ++loadRequestId.current;
@@ -1402,11 +1992,15 @@ function CustomerOrdersPage() {
         if (requestId !== loadRequestId.current) return;
         setOrder(response.order);
       } else {
-        const response = await getCustomerOrders();
+        const response = await getCustomerOrders({
+          limit: CUSTOMER_ORDERS_PAGE_SIZE,
+          offset: orderOffset,
+        });
         if (requestId !== loadRequestId.current) return;
         setOrders(response.orders);
+        setHasMoreOrders(Boolean(response.pagination?.hasMore));
       }
-      setLoadedView(orderId || 'list');
+      setLoadedView(orderId || `list-${orderOffset}`);
     } catch {
       if (requestId !== loadRequestId.current) return;
       setError(
@@ -1417,7 +2011,7 @@ function CustomerOrdersPage() {
     } finally {
       if (requestId === loadRequestId.current) setLoading(false);
     }
-  }, [orderId]);
+  }, [orderId, orderOffset]);
 
   useEffect(() => {
     const initialLoad = window.setTimeout(() => {
@@ -1447,15 +2041,21 @@ function CustomerOrdersPage() {
   async function cancelOrder() {
     if (!order) return;
     setBusy(true);
-    setError('');
+    setCancelError('');
     try {
       await cancelCustomerOrder(order.id);
       await load();
     } catch {
-      setError('This order can no longer be cancelled. Refresh its status and try again.');
+      setCancelError('This order can no longer be cancelled. Refresh its status and try again.');
     } finally {
       setBusy(false);
     }
+  }
+
+  function changeOrderPage(nextOffset) {
+    setLoading(true);
+    setError('');
+    setOrderOffset(nextOffset);
   }
 
   function tripCountdown() {
@@ -1496,16 +2096,21 @@ function CustomerOrdersPage() {
             <p className="form-error" role="alert">
               {error}
             </p>
-            {!loading && loadedView === (orderId || 'list') && (
+            {!loading && loadedView === currentView && (
               <button className="secondary-button" onClick={load} type="button">
                 Try again
               </button>
             )}
           </>
         )}
+        {orderId && cancelError && (
+          <p className="form-error" role="alert">
+            {cancelError}
+          </p>
+        )}
         {loading ? (
-          <LoadingState />
-        ) : error && loadedView !== (orderId || 'list') ? (
+          <LoadingState message="Loading orders..." />
+        ) : error && loadedView !== currentView ? (
           <div className="restaurant-orders-empty">
             <h2>Orders couldn’t load</h2>
             <button className="secondary-button" onClick={load} type="button">
@@ -1529,6 +2134,7 @@ function CustomerOrdersPage() {
                   {order.status.replaceAll('_', ' ')}
                 </span>
               </header>
+              <EstimatedDelivery order={order} />
               <ol aria-label="Order status history" className="customer-order-timeline">
                 {order.history.map((entry, index) => (
                   <li key={`${entry.changedAt}-${index}`}>
@@ -1601,14 +2207,16 @@ function CustomerOrdersPage() {
                   All orders
                 </Link>
                 {order.cancellationAllowed && (
-                  <button
+                  <ConfirmAction
                     className="secondary-button reject-button"
+                    confirmLabel="Yes, cancel order"
                     disabled={busy}
-                    onClick={cancelOrder}
-                    type="button"
+                    key={order.id}
+                    message="Cancel this order? This cannot be undone."
+                    onConfirm={cancelOrder}
                   >
                     {busy ? 'Cancelling...' : 'Cancel order'}
-                  </button>
+                  </ConfirmAction>
                 )}
               </div>
             </article>
@@ -1629,6 +2237,7 @@ function CustomerOrdersPage() {
                   <small>
                     Order {entry.orderNumber} · {entry.deliveryType}
                   </small>
+                  {entry.placedAt && <small>{new Date(entry.placedAt).toLocaleString()}</small>}
                 </span>
                 <span className={`order-status status-${entry.status.toLowerCase()}`}>
                   {entry.status.replaceAll('_', ' ')}
@@ -1639,12 +2248,43 @@ function CustomerOrdersPage() {
           </div>
         ) : (
           <div className="restaurant-orders-empty">
-            <h2>No orders yet</h2>
+            <h2>{orderOffset > 0 ? 'No more orders' : 'No orders yet'}</h2>
             <p>Your orders will appear here after checkout.</p>
             <Link className="primary-button button-link" to="/">
               Explore restaurants
             </Link>
           </div>
+        )}
+        {!orderId &&
+          !loading &&
+          loadedView === currentView &&
+          (orderOffset > 0 || hasMoreOrders) && (
+            <nav className="pagination-controls" aria-label="Order history pages">
+              <button
+                className="secondary-button"
+                disabled={orderOffset === 0}
+                onClick={() =>
+                  changeOrderPage(Math.max(0, orderOffset - CUSTOMER_ORDERS_PAGE_SIZE))
+                }
+                type="button"
+              >
+                Newer orders
+              </button>
+              <span>Page {Math.floor(orderOffset / CUSTOMER_ORDERS_PAGE_SIZE) + 1}</span>
+              <button
+                className="secondary-button"
+                disabled={!hasMoreOrders}
+                onClick={() => changeOrderPage(orderOffset + CUSTOMER_ORDERS_PAGE_SIZE)}
+                type="button"
+              >
+                Older orders
+              </button>
+            </nav>
+          )}
+        {!orderId && !loading && error && loadedView !== currentView && orderOffset > 0 && (
+          <button className="secondary-button" onClick={() => changeOrderPage(0)} type="button">
+            Back to newest orders
+          </button>
         )}
       </section>
     </main>

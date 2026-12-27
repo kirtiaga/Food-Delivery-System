@@ -123,15 +123,11 @@ def test_customer_can_page_through_active_restaurants(client, app):
         query_string={"city": "curry corner city", "limit": 1},
     )
 
-    assert [restaurant["name"] for restaurant in city_page.json["restaurants"]] == [
-        "Curry Corner"
-    ]
+    assert [restaurant["name"] for restaurant in city_page.json["restaurants"]] == ["Curry Corner"]
     assert city_page.json["pagination"]["hasMore"] is False
 
 
-def test_restaurant_list_includes_current_rating_averages_and_review_counts(
-    client, app
-):
+def test_restaurant_list_includes_current_rating_averages_and_review_counts(client, app):
     customer_id = _create_user(app)
     _login(client)
     curry_corner_id = _create_restaurant(app, "Curry Corner")
@@ -144,9 +140,7 @@ def test_restaurant_list_includes_current_rating_averages_and_review_counts(
     response = client.get("/api/restaurants")
 
     assert response.status_code == 200
-    summaries = {
-        restaurant["id"]: restaurant for restaurant in response.json["restaurants"]
-    }
+    summaries = {restaurant["id"]: restaurant for restaurant in response.json["restaurants"]}
     assert summaries[curry_corner_id]["averageRating"] == "4.50"
     assert summaries[curry_corner_id]["reviewCount"] == 2
     assert summaries[green_bowl_id]["averageRating"] == "3.00"
@@ -295,13 +289,8 @@ def test_menu_is_not_exposed_for_missing_or_inactive_restaurants(client, app):
     )
 
     assert client.get("/api/restaurants/999/menu").status_code == 404
-    assert (
-        client.get(f"/api/restaurants/{inactive_restaurant_id}/menu").status_code == 404
-    )
-    assert (
-        client.get(f"/api/restaurants/{inactive_city_restaurant_id}/menu").status_code
-        == 404
-    )
+    assert client.get(f"/api/restaurants/{inactive_restaurant_id}/menu").status_code == 404
+    assert client.get(f"/api/restaurants/{inactive_city_restaurant_id}/menu").status_code == 404
 
 
 def test_menu_requires_customer_authentication(client, app):

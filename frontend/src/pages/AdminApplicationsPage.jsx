@@ -103,6 +103,10 @@ export function AdminApplicationsPage({ signOut }) {
         )}
         {loading ? (
           <p role="status">Loading applications...</p>
+        ) : applications.length === 0 && error ? (
+          <button className="secondary-button" onClick={() => loadApplications()} type="button">
+            Try again
+          </button>
         ) : applications.length === 0 ? (
           <p className="empty-state">There are no pending applications.</p>
         ) : (

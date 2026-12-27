@@ -111,7 +111,8 @@ Customer restaurant discovery endpoints:
 
 - `GET /api/restaurants?limit=20&offset=0&city=Bengaluru` - list active
   restaurants in active cities, with optional case-insensitive exact city
-  filtering and pagination (approved CUSTOMER only); includes the average
+  filtering and pagination (approved CUSTOMER only); optional `q` searches
+  restaurant names and active menu items; includes the average
   review rating and review count, with a null average and zero count for
   restaurants without reviews
 - `GET /api/restaurants/<restaurantId>/menu` - list active menu items and their
@@ -119,7 +120,8 @@ Customer restaurant discovery endpoints:
 
 Customer order tracking endpoints:
 
-- `GET /api/orders` - list the signed-in customer's orders
+- `GET /api/orders?limit=20&offset=0` - list the signed-in customer's orders,
+  newest first; the web application shows 20 orders per page
 - `GET /api/orders/<orderId>` - view status history, items, payment, and trip
   details for an owned order
 - `POST /api/orders/<orderId>/review` - leave a one-time 1–5 rating and optional
@@ -140,6 +142,7 @@ Rider delivery endpoints:
   out-for-delivery
 - `POST /api/trips/<tripId>/deliver` - deliver the next drop and mark its COD
   payment paid
+- `GET /api/rider/trips/history` - list the rider's 50 most recent completed trips
 
 Expired Saver trip scheduler:
 
@@ -162,6 +165,24 @@ Authentication rate-limit cleanup:
   default settings, that window is one hour.
 - The command is safe to rerun and does not run during authentication requests.
 
+## Maintenance worker
+
+Run one maintenance worker instead of scheduling the individual commands:
+
+```powershell
+.venv\Scripts\python.exe -m backend.scheduler
+```
+
+The worker closes expired Saver trips every 30 seconds and removes expired JWT
+revocations and authentication rate-limit rows every hour. It reads the
+repository's `.env` file without overriding existing environment variables.
+Use `--once` to run all tasks once, or `--interval` and `--cleanup-interval` to
+change the intervals in seconds. Run the worker under the deployment host's
+service manager so it starts with the host and restarts after an unexpected
+exit. The individual commands are safe to rerun.
+
+## Customer and restaurant workflows
+
 The customer home screen lists restaurants and links to each menu. Customers
 can open My orders from the home page, track status and Saver batch timing, and
 cancel eligible orders. Unavailable
@@ -174,14 +195,22 @@ Customer ordering endpoints (approved CUSTOMER session required):
 - `GET /api/customer/addresses` - list the customer's active saved addresses
 - `POST /api/customer/addresses` - save an address with browser-captured
   latitude and longitude
-- `PUT /api/customer/addresses/<addressId>` - update an owned address
+- `PUT /api/customer/addresses/<addressId>` - update an owned address; omit
+  coordinates to retain the saved location when the address itself is unchanged
 - `DELETE /api/customer/addresses/<addressId>` - deactivate an owned address
 - `GET /api/customer/cart` - read the persistent single-restaurant cart
 - `POST /api/customer/cart/items` - add a currently available menu item
 - `PUT /api/customer/cart/items/<menuItemId>` - update item quantity
 - `DELETE /api/customer/cart/items/<menuItemId>` - remove a cart item
 - `DELETE /api/customer/cart` - clear the cart
-- `POST /api/orders` - place an Express or Saver COD order
+- `POST /api/batches/check` - preview Saver batching and server-calculated
+  delivery estimates for an owned address
+- `POST /api/orders` - place an Express or Saver COD order; the delivery address
+  must be in the restaurant's city. If optional `expectedTotal` differs from
+  the current total, the server returns 409 so the customer can review the change
+
+Delivery estimates assume 30–45 minutes for Express delivery. Saver estimates
+allow up to 10 additional minutes for the batch to close.
 
 Restaurant order operations (approved RESTAURANT session with an active
 restaurant membership required):
@@ -192,6 +221,10 @@ restaurant membership required):
 - `PATCH /api/orders/<orderId>/status` - accept (`PLACED` to `ACCEPTED`),
   reject (`PLACED` to `CANCELLED`), or start preparation (`ACCEPTED` to
   `PREPARING`); rejection cancels the pending COD payment
+- `PATCH /api/restaurant/trips/<tripId>/status` - atomically accept or start
+  preparing all active orders in an owned trip
+- `GET /api/restaurant/orders/history` - list the restaurant's 50 most recent
+  out-for-delivery, delivered, or cancelled orders
 
 The restaurant workspace refreshes automatically every 10 seconds and also
 provides a manual refresh action.
@@ -204,7 +237,10 @@ restaurant membership required):
 - `POST /api/restaurant/menu` - add a named menu item, optional description,
   and price to an associated restaurant
 - `PUT /api/restaurant/menu-items/<menuItemId>` - update an active menu item's
-  price for an associated restaurant
+  name, description, price, or availability for an associated restaurant;
+  `PUT /api/menu-items/<menuItemId>` provides the same operation
+- `DELETE /api/restaurant/menu-items/<menuItemId>` - remove a menu item while
+  preserving existing order records
 
 Menu prices are validated and stored by Flask. Price changes apply to future
 orders; existing orders keep their saved item-price snapshots.
@@ -231,7 +267,8 @@ use plus/minus controls.
 The browser sends the CSRF cookie value in `X-CSRF-TOKEN` for refresh and
 logout. Customer registration activates immediately. Rider and restaurant
 registration creates a pending application that requires administrator
-approval; restaurant applicants type a city and state/province, and new Indian
+approval; applicants resubmitting a rejected application must use their original
+password. Restaurant applicants type a city and state/province, and new Indian
 cities are added automatically. Restaurant coordinates are not collected or
 stored. Rider applicants must choose a vehicle type. Admin accounts are
 provisioned by a trusted operator with the Flask `create-admin` command and are
@@ -286,7 +323,13 @@ a PR targeting `dev`. Do not push directly to `dev` or `main`, or merge a PR
 without separate approval. This standing authorization does not apply to the
 already active Flask foundation work.
 
-## Next setup
+## Continuous integration
 
-- Implement the remaining Saver batching and rider operations
-- Add end-to-end coverage across the authenticated customer journeys
+GitHub Actions runs backend and frontend checks for pull requests and for pushes
+to `dev` and `main`. The workflow is defined in `.github/workflows/ci.yml`.
+Backend tests use an isolated test database; apply and verify SQL Server
+migrations separately using [database/README.md](database/README.md).
+
+`backend/tests/test_full_order_lifecycle.py` verifies Express and Saver orders
+from customer checkout through restaurant preparation, rider delivery, cash
+payment, and customer review.

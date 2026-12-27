@@ -55,6 +55,14 @@ async function refreshOrRecover() {
   }
 }
 
+export const SESSION_EXPIRED_EVENT = 'food-delivery:session-expired';
+
+function notifySessionExpired() {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+  }
+}
+
 function readCookie(name) {
   const cookie = document.cookie.split('; ').find((part) => part.startsWith(`${name}=`));
 
@@ -66,8 +74,14 @@ async function request(path, options = {}, retryAfterRefresh = true) {
   const headers = new Headers(options.headers);
 
   if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
-    const cookieName = path.endsWith('/refresh') ? 'csrf_refresh_token' : 'csrf_access_token';
-    const csrfToken = readCookie(cookieName);
+    let csrfToken;
+    if (path.endsWith('/refresh')) {
+      csrfToken = readCookie('csrf_refresh_token');
+    } else if (path.endsWith('/logout')) {
+      csrfToken = readCookie('csrf_access_token') || readCookie('csrf_refresh_token');
+    } else {
+      csrfToken = readCookie('csrf_access_token');
+    }
     if (csrfToken) {
       headers.set('X-CSRF-TOKEN', csrfToken);
     }
@@ -89,9 +103,24 @@ async function request(path, options = {}, retryAfterRefresh = true) {
     if (response.status === 401 && retryAfterRefresh && !path.startsWith('/api/auth/')) {
       try {
         await refreshOrRecover();
+      } catch (refreshError) {
+        if (refreshError instanceof ApiError && refreshError.status === 401) {
+          notifySessionExpired();
+        }
+        // Preserve the original authentication error when refreshing fails.
+        throw new ApiError(
+          payload?.error || payload?.msg || `The request failed with status ${response.status}.`,
+          response.status,
+          payload?.code || null,
+        );
+      }
+      try {
         return await request(path, options, false);
-      } catch {
-        // Preserve the original authentication error when refreshing or retrying fails.
+      } catch (retryError) {
+        if (retryError instanceof ApiError && retryError.status === 401) {
+          notifySessionExpired();
+        }
+        // Preserve the original authentication error when retrying fails.
       }
     }
     throw new ApiError(
@@ -134,10 +163,13 @@ export function decideApplication(userId, decision) {
   });
 }
 
-export function getRestaurants({ limit = 20, offset = 0, city = '' } = {}) {
+export function getRestaurants({ limit = 20, offset = 0, city = '', q = '' } = {}) {
   const query = new URLSearchParams({ limit: String(limit), offset: String(offset) });
   if (city) {
     query.set('city', city);
+  }
+  if (q) {
+    query.set('q', q);
   }
   return request(`/api/restaurants?${query}`);
 }
@@ -185,15 +217,32 @@ export function createCustomerAddress(address) {
   });
 }
 
-export function placeCustomerOrder(addressId, deliveryType) {
-  return request('/api/orders', {
-    method: 'POST',
-    body: JSON.stringify({ addressId, deliveryType, paymentMethod: 'COD' }),
-  });
+function jsonRequest(path, method, body) {
+  return request(path, { method, body: JSON.stringify(body) });
 }
 
-export function getCustomerOrders() {
-  return request('/api/orders');
+export function updateCustomerAddress(addressId, address) {
+  return jsonRequest(`/api/customer/addresses/${encodeURIComponent(addressId)}`, 'PUT', address);
+}
+
+export function deleteCustomerAddress(addressId) {
+  return request(`/api/customer/addresses/${encodeURIComponent(addressId)}`, { method: 'DELETE' });
+}
+
+export function checkDeliveryBatch(addressId) {
+  return jsonRequest('/api/batches/check', 'POST', { addressId });
+}
+
+export function placeCustomerOrder(addressId, deliveryType, expectedTotal) {
+  const body = { addressId, deliveryType, paymentMethod: 'COD' };
+  if (expectedTotal !== undefined) body.expectedTotal = expectedTotal;
+  return jsonRequest('/api/orders', 'POST', body);
+}
+
+export function getCustomerOrders({ limit, offset = 0 } = {}) {
+  if (limit === undefined) return request('/api/orders');
+  const query = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  return request(`/api/orders?${query}`);
 }
 
 export function getCustomerOrder(orderId) {
@@ -238,6 +287,34 @@ export function updateRestaurantMenuItemPrice(menuItemId, price) {
     method: 'PUT',
     body: JSON.stringify({ price }),
   });
+}
+
+export function updateRestaurantMenuItem(menuItemId, changes) {
+  return jsonRequest(
+    `/api/restaurant/menu-items/${encodeURIComponent(menuItemId)}`,
+    'PUT',
+    changes,
+  );
+}
+
+export function deleteRestaurantMenuItem(menuItemId) {
+  return request(`/api/restaurant/menu-items/${encodeURIComponent(menuItemId)}`, {
+    method: 'DELETE',
+  });
+}
+
+export function updateRestaurantTripStatus(tripId, status) {
+  return jsonRequest(`/api/restaurant/trips/${encodeURIComponent(tripId)}/status`, 'PATCH', {
+    status,
+  });
+}
+
+export function getRestaurantOrderHistory() {
+  return request('/api/restaurant/orders/history');
+}
+
+export function getRiderTripHistory() {
+  return request('/api/rider/trips/history');
 }
 
 export function getRiderAvailability() {

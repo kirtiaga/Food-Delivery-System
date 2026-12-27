@@ -31,21 +31,25 @@ def _distance_meters(
     return 2 * EARTH_RADIUS_METERS * math.asin(math.sqrt(min(1.0, haversine)))
 
 
-def close_expired_saver_trips(now: datetime | None = None) -> int:
+REMAINING_ORDER_STATUSES = ("PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY")
+
+
+def close_expired_saver_trips(
+    now: datetime | None = None, *, restaurant_id: int | None = None
+) -> int:
     current_time = now or utc_now()
-    trips = (
-        db.session.execute(
-            db.select(DeliveryTrip)
-            .where(
-                DeliveryTrip.delivery_type == "SAVER",
-                DeliveryTrip.trip_status == "OPEN",
-                DeliveryTrip.closes_at <= current_time,
-            )
-            .with_hint(DeliveryTrip, "WITH (UPDLOCK, HOLDLOCK)", dialect_name="mssql")
+    query = (
+        db.select(DeliveryTrip)
+        .where(
+            DeliveryTrip.delivery_type == "SAVER",
+            DeliveryTrip.trip_status == "OPEN",
+            DeliveryTrip.closes_at <= current_time,
         )
-        .scalars()
-        .all()
+        .with_hint(DeliveryTrip, "WITH (UPDLOCK, HOLDLOCK)", dialect_name="mssql")
     )
+    if restaurant_id is not None:
+        query = query.where(DeliveryTrip.restaurant_id == restaurant_id)
+    trips = db.session.execute(query).scalars().all()
     for trip in trips:
         trip.trip_status = "CLOSED"
         trip.closed_at = trip.closes_at
@@ -95,59 +99,123 @@ def _add_to_trip(
     return trip
 
 
-def trip_for_order(*, order: CustomerOrder, now: datetime) -> DeliveryTrip:
-    close_expired_saver_trips(now)
-    if order.delivery_type == "EXPRESS":
-        trip = _open_trip(order=order, now=now, status="CLOSED")
-        return _add_to_trip(trip, order, drop_sequence=1, now=now)
-
-    candidates = (
-        db.session.execute(
-            db.select(DeliveryTrip)
-            .where(
-                DeliveryTrip.restaurant_id == order.restaurant_id,
-                DeliveryTrip.delivery_type == "SAVER",
-                DeliveryTrip.trip_status == "OPEN",
-                DeliveryTrip.closes_at > now,
-            )
-            .order_by(DeliveryTrip.opened_at, DeliveryTrip.id)
-            .with_hint(DeliveryTrip, "WITH (UPDLOCK, HOLDLOCK)", dialect_name="mssql")
+def find_saver_trip(
+    *,
+    restaurant_id: int,
+    latitude: Decimal,
+    longitude: Decimal,
+    now: datetime,
+    lock: bool = True,
+) -> tuple[DeliveryTrip, int] | None:
+    query = (
+        db.select(DeliveryTrip)
+        .where(
+            DeliveryTrip.restaurant_id == restaurant_id,
+            DeliveryTrip.delivery_type == "SAVER",
+            DeliveryTrip.trip_status == "OPEN",
+            DeliveryTrip.closes_at > now,
         )
-        .scalars()
-        .all()
+        .order_by(DeliveryTrip.opened_at, DeliveryTrip.id)
     )
-    for trip in candidates:
-        active_member_count = db.session.execute(
-            db.select(func.count())
-            .select_from(TripOrder)
+    if lock:
+        query = query.with_hint(DeliveryTrip, "WITH (UPDLOCK, HOLDLOCK)", dialect_name="mssql")
+    candidates = db.session.execute(query).scalars().all()
+    if not candidates:
+        return None
+
+    counts = {
+        trip_id: count
+        for trip_id, count in db.session.execute(
+            db.select(TripOrder.trip_id, func.count())
             .join(CustomerOrder, CustomerOrder.id == TripOrder.order_id)
             .where(
-                TripOrder.trip_id == trip.id,
+                TripOrder.trip_id.in_([trip.id for trip in candidates]),
                 CustomerOrder.order_status != "CANCELLED",
             )
-        ).scalar_one()
+            .group_by(TripOrder.trip_id)
+        )
+    }
+    for trip in candidates:
+        active_member_count = counts.get(trip.id, 0)
         if active_member_count >= SAVER_BATCH_LIMIT:
             continue
-        highest_sequence = db.session.execute(
-            db.select(func.max(TripOrder.drop_sequence)).where(TripOrder.trip_id == trip.id)
-        ).scalar_one()
-        available_sequence = (highest_sequence or 0) + 1
         if trip.anchor_latitude is None or trip.anchor_longitude is None:
             continue
         distance = _distance_meters(
             trip.anchor_latitude,
             trip.anchor_longitude,
-            order.delivery_latitude,
-            order.delivery_longitude,
+            latitude,
+            longitude,
         )
         if distance <= SAVER_RADIUS_METERS:
-            return _add_to_trip(
-                trip,
-                order,
-                drop_sequence=available_sequence,
-                now=now,
-                close_when_full=active_member_count + 1 >= SAVER_BATCH_LIMIT,
-            )
+            return trip, active_member_count
+    return None
+
+
+def trip_for_order(*, order: CustomerOrder, now: datetime) -> DeliveryTrip:
+    close_expired_saver_trips(now, restaurant_id=order.restaurant_id)
+    if order.delivery_type == "EXPRESS":
+        trip = _open_trip(order=order, now=now, status="CLOSED")
+        return _add_to_trip(trip, order, drop_sequence=1, now=now)
+
+    match = find_saver_trip(
+        restaurant_id=order.restaurant_id,
+        latitude=order.delivery_latitude,
+        longitude=order.delivery_longitude,
+        now=now,
+    )
+    if match is not None:
+        trip, active_member_count = match
+        highest_sequence = db.session.execute(
+            db.select(func.max(TripOrder.drop_sequence)).where(TripOrder.trip_id == trip.id)
+        ).scalar_one()
+        return _add_to_trip(
+            trip,
+            order,
+            drop_sequence=(highest_sequence or 0) + 1,
+            now=now,
+            close_when_full=active_member_count + 1 >= SAVER_BATCH_LIMIT,
+        )
 
     trip = _open_trip(order=order, now=now, status="OPEN")
     return _add_to_trip(trip, order, drop_sequence=1, now=now)
+
+
+def lock_trip_for_order(order_id: int) -> DeliveryTrip | None:
+    trip_id = db.session.execute(
+        db.select(TripOrder.trip_id).where(TripOrder.order_id == order_id)
+    ).scalar_one_or_none()
+    if trip_id is None:
+        return None
+    return db.session.execute(
+        db.select(DeliveryTrip)
+        .where(DeliveryTrip.id == trip_id)
+        .with_for_update()
+        .with_hint(DeliveryTrip, "WITH (UPDLOCK, HOLDLOCK)", dialect_name="mssql")
+        .execution_options(populate_existing=True)
+    ).scalar_one_or_none()
+
+
+def release_trip_without_remaining_orders(trip: DeliveryTrip, now: datetime) -> bool:
+    if trip.trip_status in {"COMPLETED", "CANCELLED"}:
+        return False
+    db.session.flush()
+    statuses = (
+        db.session.execute(
+            db.select(CustomerOrder.order_status)
+            .join(TripOrder, TripOrder.order_id == CustomerOrder.id)
+            .where(TripOrder.trip_id == trip.id)
+        )
+        .scalars()
+        .all()
+    )
+    if any(status in REMAINING_ORDER_STATUSES for status in statuses):
+        return False
+    if "DELIVERED" in statuses:
+        trip.trip_status = "COMPLETED"
+        trip.completed_at = now
+    else:
+        trip.trip_status = "CANCELLED"
+    if trip.closed_at is None:
+        trip.closed_at = now
+    return True

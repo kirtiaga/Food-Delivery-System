@@ -3,11 +3,13 @@ from math import asin, cos, radians, sin, sqrt
 
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required
-from sqlalchemy import true, update
+from sqlalchemy import func, true, update
+from sqlalchemy.exc import IntegrityError
 
 from .auth import current_user_from_token
 from .extensions import db
 from .models import (
+    City,
     CustomerOrder,
     DeliveryTrip,
     OrderStatusHistory,
@@ -17,6 +19,7 @@ from .models import (
     TripOrder,
     User,
 )
+from .trip_matching import release_trip_without_remaining_orders
 
 rider_blueprint = Blueprint("rider", __name__)
 ACTIVE_ORDER_STATUSES = ("PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY")
@@ -30,19 +33,39 @@ def _rider_user() -> User | None:
 
 def _rider_profile(user: User) -> RiderProfile | None:
     return db.session.execute(
-        db.select(RiderProfile).where(RiderProfile.user_id == user.id).with_for_update()
-    ).scalar_one_or_none()
-
-
-def _active_trip_for_rider(user_id: int) -> DeliveryTrip | None:
-    return db.session.execute(
-        db.select(DeliveryTrip)
-        .where(
-            DeliveryTrip.rider_user_id == user_id,
-            DeliveryTrip.trip_status.in_(ACTIVE_TRIP_STATUSES),
-        )
+        db.select(RiderProfile)
+        .where(RiderProfile.user_id == user.id)
         .with_for_update()
+        .with_hint(RiderProfile, "WITH (UPDLOCK, HOLDLOCK)", dialect_name="mssql")
+        .execution_options(populate_existing=True)
     ).scalar_one_or_none()
+
+
+def _active_trip_for_rider(user_id: int) -> tuple[DeliveryTrip | None, bool]:
+    trips = (
+        db.session.execute(
+            db.select(DeliveryTrip)
+            .where(
+                DeliveryTrip.rider_user_id == user_id,
+                DeliveryTrip.trip_status.in_(ACTIVE_TRIP_STATUSES),
+            )
+            .order_by(DeliveryTrip.id)
+            .with_for_update()
+            .with_hint(DeliveryTrip, "WITH (UPDLOCK, HOLDLOCK)", dialect_name="mssql")
+            .execution_options(populate_existing=True)
+        )
+        .scalars()
+        .all()
+    )
+    now = datetime.now(UTC).replace(tzinfo=None)
+    remaining = []
+    released = False
+    for trip in trips:
+        if release_trip_without_remaining_orders(trip, now):
+            released = True
+        else:
+            remaining.append(trip)
+    return (remaining[0] if remaining else None), released
 
 
 def _distance_from_anchor(trip: DeliveryTrip, order: CustomerOrder) -> float:
@@ -71,11 +94,18 @@ def _trip_orders(trip: DeliveryTrip) -> list[tuple[TripOrder, CustomerOrder]]:
     )
 
 
-def _trip_payload(trip: DeliveryTrip, rows: list[tuple[TripOrder, CustomerOrder]]) -> dict:
+def _trip_payload(
+    trip: DeliveryTrip,
+    rows: list[tuple[TripOrder, CustomerOrder]],
+    restaurant: Restaurant,
+    city_name: str,
+) -> dict:
     return {
         "id": trip.id,
         "restaurantId": trip.restaurant_id,
-        "restaurant": db.session.get(Restaurant, trip.restaurant_id).name,
+        "restaurant": restaurant.name,
+        "restaurantAddress": restaurant.address_text,
+        "restaurantCity": city_name,
         "deliveryType": trip.delivery_type,
         "status": trip.trip_status,
         "orders": [
@@ -95,16 +125,56 @@ def _trip_payload(trip: DeliveryTrip, rows: list[tuple[TripOrder, CustomerOrder]
     }
 
 
+def _trip_payloads(trips: list[DeliveryTrip]) -> list[dict]:
+    if not trips:
+        return []
+    # Stay below SQL Server's limit on parameters per statement.
+    chunk_size = 1000
+    restaurant_ids = list({trip.restaurant_id for trip in trips})
+    restaurants: dict[int, tuple[Restaurant, str]] = {}
+    for start in range(0, len(restaurant_ids), chunk_size):
+        for restaurant, city_name in db.session.execute(
+            db.select(Restaurant, City.name)
+            .join(City, City.id == Restaurant.city_id)
+            .where(Restaurant.id.in_(restaurant_ids[start : start + chunk_size]))
+        ):
+            restaurants[restaurant.id] = (restaurant, city_name)
+
+    rows_by_trip: dict[int, list[tuple[TripOrder, CustomerOrder]]] = {trip.id: [] for trip in trips}
+    trip_ids = list(rows_by_trip)
+    for start in range(0, len(trip_ids), chunk_size):
+        for membership, order in db.session.execute(
+            db.select(TripOrder, CustomerOrder)
+            .join(CustomerOrder, CustomerOrder.id == TripOrder.order_id)
+            .where(TripOrder.trip_id.in_(trip_ids[start : start + chunk_size]))
+        ):
+            rows_by_trip[membership.trip_id].append((membership, order))
+
+    payloads = []
+    for trip in trips:
+        rows = sorted(
+            rows_by_trip[trip.id],
+            key=lambda row: (_distance_from_anchor(trip, row[1]), row[0].drop_sequence),
+        )
+        restaurant, city_name = restaurants[trip.restaurant_id]
+        payloads.append(_trip_payload(trip, rows, restaurant, city_name))
+    return payloads
+
+
 @rider_blueprint.get("/rider/availability")
 @jwt_required()
 def get_rider_availability():
     user = _rider_user()
     if user is None:
         return jsonify(error="Approved rider access is required."), 403
-    profile = db.session.get(RiderProfile, user.id)
+    profile = _rider_profile(user)
     if profile is None:
         return jsonify(error="Rider profile not found."), 404
-    return jsonify(available=profile.is_available)
+    _, released = _active_trip_for_rider(user.id)
+    available = profile.is_available
+    if released:
+        db.session.commit()
+    return jsonify(available=available)
 
 
 @rider_blueprint.put("/rider/availability")
@@ -121,8 +191,10 @@ def update_rider_availability():
     profile = _rider_profile(user)
     if profile is None:
         return jsonify(error="Rider profile not found."), 404
-    active_trip = _active_trip_for_rider(user.id)
+    active_trip, _ = _active_trip_for_rider(user.id)
     if available and active_trip is not None:
+        # Any released legacy trips can be persisted together with this response.
+        db.session.commit()
         return jsonify(error="Finish your current trip before going available."), 409
 
     profile.is_available = available
@@ -144,8 +216,14 @@ def list_available_trips():
         .execution_options(synchronize_session=False)
     )
     db.session.commit()
-    profile = db.session.get(RiderProfile, user.id)
-    if profile is None or not profile.is_available or _active_trip_for_rider(user.id):
+    profile = _rider_profile(user)
+    if profile is None:
+        return jsonify(trips=[])
+    active_trip, released = _active_trip_for_rider(user.id)
+    is_available = profile.is_available
+    if released:
+        db.session.commit()
+    if not is_available or active_trip is not None:
         return jsonify(trips=[])
 
     trips = (
@@ -169,7 +247,7 @@ def list_available_trips():
         .scalars()
         .all()
     )
-    return jsonify(trips=[_trip_payload(trip, _trip_orders(trip)) for trip in trips])
+    return jsonify(trips=_trip_payloads(list(trips)))
 
 
 @rider_blueprint.get("/trips/current")
@@ -178,13 +256,41 @@ def get_current_rider_trip():
     user = _rider_user()
     if user is None:
         return jsonify(error="Approved rider access is required."), 403
-    trip = db.session.execute(
-        db.select(DeliveryTrip).where(
-            DeliveryTrip.rider_user_id == user.id,
-            DeliveryTrip.trip_status.in_(ACTIVE_TRIP_STATUSES),
+    _rider_profile(user)
+    trip, released = _active_trip_for_rider(user.id)
+    payload = _trip_payloads([trip])[0] if trip is not None else None
+    if released:
+        db.session.commit()
+    return jsonify(trip=payload)
+
+
+@rider_blueprint.get("/rider/trips/history")
+@jwt_required()
+def get_rider_trip_history():
+    user = _rider_user()
+    if user is None:
+        return jsonify(error="Approved rider access is required."), 403
+    trips = (
+        db.session.execute(
+            db.select(DeliveryTrip)
+            .where(
+                DeliveryTrip.rider_user_id == user.id,
+                DeliveryTrip.trip_status == "COMPLETED",
+            )
+            .order_by(
+                func.coalesce(
+                    DeliveryTrip.completed_at,
+                    DeliveryTrip.closed_at,
+                    DeliveryTrip.opened_at,
+                ).desc(),
+                DeliveryTrip.id.desc(),
+            )
+            .limit(50)
         )
-    ).scalar_one_or_none()
-    return jsonify(trip=_trip_payload(trip, _trip_orders(trip))) if trip else jsonify(trip=None)
+        .scalars()
+        .all()
+    )
+    return jsonify(trips=_trip_payloads(list(trips)))
 
 
 @rider_blueprint.post("/trips/<int:trip_id>/accept")
@@ -196,26 +302,58 @@ def accept_rider_trip(trip_id: int):
     profile = _rider_profile(user)
     if profile is None:
         return jsonify(error="Rider profile not found."), 404
+    active_trip, released = _active_trip_for_rider(user.id)
+
+    def conflict(message: str, status: int = 409):
+        if released:
+            db.session.commit()
+        else:
+            db.session.rollback()
+        return jsonify(error=message), status
+
     if not profile.is_available:
-        return jsonify(error="Go available before accepting a delivery."), 409
-    if _active_trip_for_rider(user.id) is not None:
-        return jsonify(error="Finish your current trip before accepting another."), 409
+        return conflict("Go available before accepting a delivery.")
+    if active_trip is not None:
+        return conflict("Finish your current trip before accepting another.")
 
     trip = db.session.execute(
         db.select(DeliveryTrip)
         .where(DeliveryTrip.id == trip_id)
         .with_for_update()
         .with_hint(DeliveryTrip, "WITH (UPDLOCK, HOLDLOCK)", dialect_name="mssql")
+        .execution_options(populate_existing=True)
     ).scalar_one_or_none()
     if trip is None:
-        return jsonify(error="Trip not found."), 404
+        return conflict("Trip not found.", 404)
+    if trip.trip_status == "CANCELLED":
+        return conflict("This trip has no active orders.")
     if trip.trip_status != "CLOSED" or trip.rider_user_id is not None:
-        return jsonify(error="This trip has already been accepted or is no longer available."), 409
+        return conflict("This trip has already been accepted or is no longer available.")
 
+    active_order = db.session.execute(
+        db.select(TripOrder.order_id)
+        .join(CustomerOrder, CustomerOrder.id == TripOrder.order_id)
+        .where(
+            TripOrder.trip_id == trip.id,
+            CustomerOrder.order_status.in_(ACTIVE_ORDER_STATUSES),
+        )
+        .limit(1)
+    ).first()
+    if active_order is None:
+        return conflict("This trip has no active orders.")
+
+    if released:
+        # Release previous trips before assigning another under the unique rider index.
+        db.session.flush()
     trip.rider_user_id = user.id
     trip.trip_status = "ASSIGNED"
+    trip.assigned_at = datetime.now(UTC).replace(tzinfo=None)
     profile.is_available = False
-    db.session.commit()
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify(error="This trip could not be accepted. Refresh and try again."), 409
     return jsonify(trip={"id": trip.id, "status": trip.trip_status})
 
 
@@ -230,7 +368,7 @@ def get_rider_trip(trip_id: int):
         return jsonify(error="Trip not found."), 404
     if trip.rider_user_id != user.id:
         return jsonify(error="This trip belongs to another rider."), 403
-    return jsonify(trip=_trip_payload(trip, _trip_orders(trip)))
+    return jsonify(trip=_trip_payloads([trip])[0])
 
 
 @rider_blueprint.post("/trips/<int:trip_id>/pickup")
@@ -322,6 +460,7 @@ def deliver_rider_order(trip_id: int):
     )
     if all(order.order_status in {"DELIVERED", "CANCELLED"} for _, order in rows):
         trip.trip_status = "COMPLETED"
+        trip.completed_at = now
     db.session.commit()
     return jsonify(
         order={"id": next_drop.id, "status": next_drop.order_status},

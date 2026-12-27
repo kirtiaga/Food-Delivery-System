@@ -17,6 +17,8 @@ sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\007_jwt_token_revocation.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\008_auth_ordering_schema_compatibility.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\009_customer_reviews_restaurant_index.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\010_saver_active_capacity.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\011_rider_single_active_trip.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\001_demo_data.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\002_indian_state_restaurants.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\003_indian_capitals_and_major_cities.sql
@@ -27,6 +29,7 @@ sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\003_i
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\006_customer_carts.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\008_auth_ordering_schema_compatibility.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\009_customer_reviews_restaurant_index.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\010_saver_active_capacity.sql
 ```
 
 Replace `<server-instance>` with the SQL Server instance configured on your
@@ -67,6 +70,21 @@ and skips safely if already applied. Creating the index can lock the reviews
 table, so apply it during a low-traffic period on large databases. To reverse
 it, drop `IX_CustomerReviews_RestaurantId` from `dbo.CustomerReviews` and delete
 version 9 from `dbo.SchemaMigrations` in one transaction.
+
+Apply migrations 010 and 011 before deploying the corresponding application
+version.
+
+Migration 010 replaces `TR_TripOrders_ValidateMembership` so trip capacity counts
+only orders that are not cancelled. It preserves the other membership rules.
+Do not rerun migration 002 afterward, because that would restore the earlier trigger.
+To reverse migration 010, restore the trigger from 002 and delete version 10 from
+`dbo.SchemaMigrations`.
+
+Migration 011 adds the filtered unique index `UX_DeliveryTrips_Rider_Active`,
+which allows each rider at most one `ASSIGNED` or `IN_PROGRESS` trip. If existing
+data contains duplicates, the migration stops without changing data. Resolve the
+duplicates and rerun it. Apply both migrations during a low-traffic period on
+large databases.
 
 Migration 006 is required by the customer APIs under `/api/customer`: address
 list/create/update/deactivate, persistent cart read/add/update/remove/clear,
@@ -117,7 +135,7 @@ The migrations add primary/foreign keys, unique constraints, status and
 delivery-coordinate checks, indexes, computed totals, order-time address/item
 snapshots, and a trip-membership guard. `TripOrders` constraints ensure each
 order belongs to at most one trip and that a trip cannot mix restaurants or
-delivery types. The trigger rejects more than four Saver orders or more than
+delivery types. The trigger rejects more than four non-cancelled Saver orders or more than
 one Express order per trip, and rejects adding to expired or closed trips.
 
 Saver matching by restaurant, Haversine distance, and the fixed 10-minute

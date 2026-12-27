@@ -92,3 +92,4 @@ Each dated entry is stored as a separate file under `changes/YYYY-MM-DD/`.
 - [11:22 +05:30 - Resolve PR 9 refresh token review comments](changes/2026-12-27/1122-resolve-pr-9-refresh-token-comments.md)
 - [11:43 +05:30 - Resolve PR 10 customer review comments](changes/2026-12-27/1143-resolve-pr-10-customer-review-comments.md)
 - [12:11 +05:30 - Resolve PR 11 restaurant rating comments](changes/2026-12-27/1211-resolve-pr-11-restaurant-rating-comments.md)
+- [12:37 +05:30 - Complete delivery workflow improvements](changes/2026-12-27/1237-complete-delivery-workflow-improvements.md)

@@ -358,6 +358,8 @@ def register():
         and existing_user.approval_status == "REJECTED"
         and role in PENDING_ROLES
     )
+    if reapplication and not check_password_hash(existing_user.password_hash, password):
+        reapplication = False
     if existing_user is not None and not reapplication:
         return jsonify(error="An account with that email or phone already exists."), 409
 

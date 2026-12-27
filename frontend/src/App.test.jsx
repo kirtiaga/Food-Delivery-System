@@ -156,6 +156,10 @@ describe('authentication screens', () => {
     expect(screen.getByText('2 of 4')).toBeVisible();
     expect(screen.getByText(/Paneer Bowl/)).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel order' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Go back' }));
+    expect(globalThis.fetch.mock.calls.some(([url]) => url.endsWith('/cancel'))).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel order' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, cancel order' }));
     expect(await screen.findByText('CANCELLED', { selector: '.order-status' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Cancel order' })).not.toBeInTheDocument();
   });
@@ -1184,6 +1188,8 @@ describe('authentication screens', () => {
     render(<App />);
     expect(await screen.findByText('Paneer Bowl')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Clear cart' }));
+    expect(screen.getByText('Paneer Bowl')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, clear cart' }));
 
     expect(await screen.findByText(/Your cart is empty/)).toBeVisible();
   });
@@ -1226,7 +1232,7 @@ describe('authentication screens', () => {
 
     expect(await screen.findByText('Masala Dosa')).toBeVisible();
     fireEvent.change(screen.getByLabelText('Price'), { target: { value: '99.00' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save price' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save price: Masala Dosa' }));
     expect(await screen.findByText('Menu price updated.')).toBeVisible();
     expect(items[0].price).toBe('99.00');
 

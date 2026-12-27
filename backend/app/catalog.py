@@ -2,7 +2,7 @@ from decimal import Decimal
 
 from flask import Blueprint, Response, jsonify, request
 from flask_jwt_extended import jwt_required
-from sqlalchemy import Numeric, cast, func, true
+from sqlalchemy import Numeric, cast, func, or_, true
 
 from .auth import current_user_from_token
 from .extensions import db
@@ -12,9 +12,9 @@ catalog_blueprint = Blueprint("catalog", __name__)
 DEFAULT_PAGE_SIZE = 20
 MAX_PAGE_SIZE = 100
 MAX_CITY_FILTER_LENGTH = 100
-PAGINATION_ERROR = (
-    "Limit must be between 1 and {maximum} and offset cannot be negative."
-)
+MAX_SEARCH_LENGTH = 100
+LIKE_ESCAPE = "!"
+PAGINATION_ERROR = "Limit must be between 1 and {maximum} and offset cannot be negative."
 
 
 def _customer_access_error() -> tuple[Response, int] | None:
@@ -119,11 +119,14 @@ def list_restaurants():
     city_filter = request.args.get("city", "").strip()
     if len(city_filter) > MAX_CITY_FILTER_LENGTH:
         return (
-            jsonify(
-                error=f"City must be {MAX_CITY_FILTER_LENGTH} characters or fewer."
-            ),
+            jsonify(error=f"City must be {MAX_CITY_FILTER_LENGTH} characters or fewer."),
             400,
         )
+
+    search = request.args.get("q", "")
+    if len(search) > MAX_SEARCH_LENGTH:
+        return jsonify(error=f"Search must be {MAX_SEARCH_LENGTH} characters or fewer."), 400
+    search = search.strip().lower()
 
     review_summary = _review_summary_subquery()
     statement = (
@@ -136,10 +139,28 @@ def list_restaurants():
     )
     if city_filter:
         statement = statement.where(func.lower(City.name) == city_filter.lower())
-    rows = db.session.execute(
-        statement.order_by(
-            func.lower(City.name), func.lower(Restaurant.name), Restaurant.id
+    if search:
+        escaped = search
+        for character in (LIKE_ESCAPE, "%", "_", "["):
+            escaped = escaped.replace(character, LIKE_ESCAPE + character)
+        pattern = f"%{escaped}%"
+        matching_menu_item = (
+            db.select(MenuItem.id)
+            .where(
+                MenuItem.restaurant_id == Restaurant.id,
+                MenuItem.is_active == true(),
+                func.lower(MenuItem.name).like(pattern, escape=LIKE_ESCAPE),
+            )
+            .exists()
         )
+        statement = statement.where(
+            or_(
+                func.lower(Restaurant.name).like(pattern, escape=LIKE_ESCAPE),
+                matching_menu_item,
+            )
+        )
+    rows = db.session.execute(
+        statement.order_by(func.lower(City.name), func.lower(Restaurant.name), Restaurant.id)
         .offset(offset)
         .limit(limit + 1)
     ).all()

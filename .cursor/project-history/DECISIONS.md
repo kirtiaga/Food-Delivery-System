@@ -925,3 +925,51 @@ maintain one additional index. The index can be dropped to reverse the change.
 
 **Supersedes:** The earlier PR #11 decision that no schema migration was needed,
 only with respect to this index.
+
+## 2026-12-27 - Improve delivery workflow consistency and checkout validation
+
+**Context:** The user authorized the assistant to choose and implement the fixes
+and improvements identified during the project review.
+
+**Decision:** Count only non-cancelled orders toward Saver capacity, cancel a
+trip and release its rider when every order is cancelled, and enforce one active
+trip per rider with SQL Server locks and a filtered unique index. Restrict
+delivery to the restaurant's city. Reject checkout when the submitted expected
+total differs from the current server total. Require the original password when
+resubmitting a rejected application. Soft-delete menu items and addresses to
+preserve order history.
+
+**Reason:** These rules keep application behavior consistent with SQL Server,
+prevent riders from becoming stuck, and protect customers from unexpected
+charges or deliveries to the wrong city.
+
+**Alternatives rejected:** Changing only the frontend would leave the API and
+database inconsistent. Hard deletion would break historical order references.
+Sending coordinates to an external mapping service would conflict with the
+project's location privacy rule.
+
+**Consequences:** Apply migrations 010 and 011 before deploying this version.
+Delivery estimates are server-provided ranges because restaurants do not store
+coordinates. Riders see pickup addresses without third-party navigation links.
+
+**Supersedes:** None
+
+## 2026-12-27 - Run maintenance tasks in a standalone worker
+
+**Context:** Saver expiry, revoked JWT cleanup, and authentication rate-limit
+cleanup each required separate scheduling.
+
+**Decision:** Provide `python -m backend.scheduler`, which closes expired Saver
+trips every 30 seconds and runs authentication cleanup hourly. Retain the
+individual Flask commands.
+
+**Reason:** One worker simplifies deployment and keeps maintenance independent
+of web requests.
+
+**Alternatives rejected:** Running a scheduler inside every web process could
+duplicate work across multiple workers.
+
+**Consequences:** The deployment host must run the worker under a service
+manager.
+
+**Supersedes:** None

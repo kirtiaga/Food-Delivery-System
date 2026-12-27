@@ -5,6 +5,7 @@ from flask import Response, jsonify, request
 from sqlalchemy import true, update
 
 from .city_services import get_or_create_city
+from .delivery_estimates import delivery_estimates
 from .extensions import db
 from .models import City, CustomerAddress, CustomerCart, CustomerCartItem, MenuItem, Restaurant
 
@@ -139,6 +140,7 @@ def _cart_payload(cart: CustomerCart | None) -> dict[str, Any]:
             "EXPRESS": f"{EXPRESS_FEE:.2f}",
             "SAVER": f"{SAVER_FEE:.2f}",
         },
+        "deliveryEstimates": delivery_estimates(),
     }
     if cart is None:
         return {"cart": None, "configuration": configuration}

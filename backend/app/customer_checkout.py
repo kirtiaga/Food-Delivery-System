@@ -1,12 +1,13 @@
 import uuid
 from datetime import datetime
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from flask import Blueprint, jsonify
 from sqlalchemy import delete, true
 from sqlalchemy.exc import IntegrityError
 
 from .authorization import customer_required
+from .delivery_estimates import estimated_delivery, same_delivery_city
 from .extensions import db
 from .models import (
     City,
@@ -35,6 +36,31 @@ from .time_utils import utc_now
 from .trip_matching import trip_for_order
 
 orders_blueprint = Blueprint("orders", __name__)
+MAX_ORDER_AMOUNT = Decimal("9999999999.99")
+
+
+def delivery_city_error(address_city: City, restaurant: Restaurant) -> str | None:
+    restaurant_city = db.session.get(City, restaurant.city_id)
+    if same_delivery_city(address_city, restaurant_city):
+        return None
+    if restaurant_city is not None:
+        return (
+            f"This restaurant only delivers within {restaurant_city.name}. "
+            "Choose a delivery address in that city."
+        )
+    return "Choose a delivery address in the same city as the restaurant."
+
+
+def _expected_total(value: object) -> Decimal | None:
+    if isinstance(value, bool) or not isinstance(value, (str, int, float, Decimal)):
+        return None
+    try:
+        amount = Decimal(str(value).strip())
+    except (InvalidOperation, ValueError):
+        return None
+    if not amount.is_finite() or amount < 0:
+        return None
+    return amount
 
 
 def _load_customer_address(
@@ -182,6 +208,7 @@ def _order_payload(
         "paymentMethod": "COD",
         "paymentStatus": "PENDING",
         "tripStatus": trip_status,
+        "estimatedDelivery": estimated_delivery(order),
     }
 
 
@@ -200,6 +227,11 @@ def place_customer_order(customer: User):
     payment_method = payload.get("paymentMethod", "COD")
     if payment_method != "COD":
         return _error("Only cash on delivery is currently supported.", 400)
+    expected_total = None
+    if "expectedTotal" in payload:
+        expected_total = _expected_total(payload["expectedTotal"])
+        if expected_total is None:
+            return _error("Expected total must be a valid non-negative amount.", 400)
 
     address_data = _load_customer_address(customer.id, address_id)
     if address_data is None:
@@ -213,6 +245,9 @@ def place_customer_order(customer: User):
         return _error("The restaurant is no longer available.", 409)
     if not cart_entries:
         return _error("Add items to your cart before placing an order.", 409)
+    city_error = delivery_city_error(city, restaurant)
+    if city_error is not None:
+        return _error(city_error, 409)
     if any(
         cart_item.restaurant_id != restaurant.id
         or not menu_item.is_active
@@ -222,6 +257,17 @@ def place_customer_order(customer: User):
         return _error("One or more cart items are unavailable. Update your cart and retry.", 409)
 
     subtotal, delivery_fee, grand_total = _checkout_totals(cart_entries, delivery_type)
+    if subtotal > MAX_ORDER_AMOUNT or grand_total > MAX_ORDER_AMOUNT:
+        return _error(
+            f"Order total cannot exceed {MAX_ORDER_AMOUNT:.2f}. Reduce your cart and retry.",
+            400,
+        )
+    if expected_total is not None and expected_total != grand_total:
+        return _error(
+            f"Prices have changed. The current total is {grand_total:.2f}. "
+            "Review your order and retry.",
+            409,
+        )
     now = utc_now()
     order, trip = _create_order_records(
         customer=customer,

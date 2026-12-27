@@ -743,7 +743,9 @@ def test_customer_can_track_and_cancel_open_saver_order(client, app):
         )
         assert order.order_status == "CANCELLED"
         assert payment.payment_status == "CANCELLED"
-        assert trip.trip_status == "CLOSED"
+        assert trip.trip_status == "CANCELLED"
+        assert order.cancelled_at == history.changed_at
+        assert order.cancellation_reason == "Customer cancelled the order."
         assert history.to_status == "CANCELLED"
 
 

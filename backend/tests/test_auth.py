@@ -833,7 +833,7 @@ def test_rejected_rider_can_reapply(client, app):
         role="RIDER",
         vehicleType="BICYCLE",
         fullName="Taylor Reapplicant",
-        password="new-correct-horse-8",
+        password="correct-horse-7",
     )
 
     assert reapplied.status_code == 202
@@ -843,7 +843,7 @@ def test_rejected_rider_can_reapply(client, app):
         assert user.approval_status == "PENDING"
         assert user.is_active is False
         assert user.full_name == "Taylor Reapplicant"
-        assert check_password_hash(user.password_hash, "new-correct-horse-8")
+        assert check_password_hash(user.password_hash, "correct-horse-7")
         assert rider.vehicle_type == "BICYCLE"
         assert rider.is_available is False
         assert db.session.get(User, admin_id) is not None

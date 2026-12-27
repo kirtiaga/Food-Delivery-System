@@ -7,6 +7,7 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 
 from .authorization import customer_required
+from .delivery_estimates import estimated_delivery
 from .extensions import db
 from .models import (
     MAX_COMMENT_LENGTH,
@@ -24,8 +25,12 @@ from .models import (
 )
 from .order_support import _error
 from .time_utils import utc_now
+from .trip_matching import lock_trip_for_order, release_trip_without_remaining_orders
 
 customer_orders_blueprint = Blueprint("customer_orders", __name__)
+DEFAULT_ORDER_PAGE_SIZE = 20
+MAX_ORDER_PAGE_SIZE = 100
+MAX_ORDER_OFFSET = 2_147_483_647
 
 
 def _iso_utc(value: datetime | None) -> str | None:
@@ -79,6 +84,7 @@ def _order_payload(details: _OrderDetails) -> dict[str, Any]:
         "paymentMethod": payment.payment_method if payment else None,
         "paymentStatus": payment.payment_status if payment else None,
         "cancellationAllowed": cancellation_allowed,
+        "estimatedDelivery": estimated_delivery(order),
         "review": _review_payload(review) if review else None,
         "items": [
             {
@@ -113,7 +119,13 @@ def _order_payload(details: _OrderDetails) -> dict[str, Any]:
     }
 
 
-def _customer_order_payloads(customer_id: int, order_id: int | None = None) -> list[dict[str, Any]]:
+def _customer_order_payloads(
+    customer_id: int,
+    order_id: int | None = None,
+    *,
+    limit: int | None = None,
+    offset: int = 0,
+) -> tuple[list[dict[str, Any]], bool]:
     query = (
         db.select(CustomerOrder, Restaurant.name)
         .join(Restaurant, Restaurant.id == CustomerOrder.restaurant_id)
@@ -122,9 +134,14 @@ def _customer_order_payloads(customer_id: int, order_id: int | None = None) -> l
     )
     if order_id is not None:
         query = query.where(CustomerOrder.id == order_id)
+    if limit is not None:
+        query = query.offset(offset).limit(limit + 1)
     order_rows = db.session.execute(query).all()
+    has_more = limit is not None and len(order_rows) > limit
+    if has_more:
+        order_rows = order_rows[:limit]
     if not order_rows:
-        return []
+        return [], False
 
     order_ids = [order.id for order, _ in order_rows]
     item_rows = (
@@ -180,12 +197,16 @@ def _customer_order_payloads(customer_id: int, order_id: int | None = None) -> l
     if trip_ids:
         for trip_id, count in db.session.execute(
             db.select(TripOrder.trip_id, func.count())
-            .where(TripOrder.trip_id.in_(trip_ids))
+            .join(CustomerOrder, CustomerOrder.id == TripOrder.order_id)
+            .where(
+                TripOrder.trip_id.in_(trip_ids),
+                CustomerOrder.order_status != "CANCELLED",
+            )
             .group_by(TripOrder.trip_id)
         ):
             trip_order_counts[trip_id] = count
 
-    return [
+    payloads = [
         _order_payload(
             _OrderDetails(
                 order=order,
@@ -204,18 +225,38 @@ def _customer_order_payloads(customer_id: int, order_id: int | None = None) -> l
         )
         for order, restaurant_name in order_rows
     ]
+    return payloads, has_more
 
 
 @customer_orders_blueprint.get("")
 @customer_required
 def list_customer_orders(customer: User):
-    return jsonify(orders=_customer_order_payloads(customer.id))
+    paginated = "limit" in request.args or "offset" in request.args
+    default_limit = DEFAULT_ORDER_PAGE_SIZE if paginated else MAX_ORDER_PAGE_SIZE
+    try:
+        if len(request.args.getlist("limit")) > 1 or len(request.args.getlist("offset")) > 1:
+            raise ValueError
+        limit = int(request.args.get("limit", str(default_limit)))
+        offset = int(request.args.get("offset", "0"))
+    except ValueError:
+        return _error("Limit and offset must be integers.", 400)
+    if not 1 <= limit <= MAX_ORDER_PAGE_SIZE or not 0 <= offset <= MAX_ORDER_OFFSET:
+        return _error(
+            f"Limit must be between 1 and {MAX_ORDER_PAGE_SIZE} and offset must be between "
+            f"0 and {MAX_ORDER_OFFSET}.",
+            400,
+        )
+    orders, has_more = _customer_order_payloads(customer.id, limit=limit, offset=offset)
+    return jsonify(
+        orders=orders,
+        pagination={"limit": limit, "offset": offset, "hasMore": has_more},
+    )
 
 
 @customer_orders_blueprint.get("/<int:order_id>")
 @customer_required
 def get_customer_order(customer: User, order_id: int):
-    orders = _customer_order_payloads(customer.id, order_id)
+    orders, _ = _customer_order_payloads(customer.id, order_id)
     if not orders:
         return _error("Order not found.", 404)
     return jsonify(order=orders[0])
@@ -256,6 +297,7 @@ def _lock_owned_order(order_id: int, customer_id: int) -> CustomerOrder | None:
         .where(CustomerOrder.id == order_id, CustomerOrder.customer_user_id == customer_id)
         .with_for_update()
         .with_hint(CustomerOrder, "WITH (UPDLOCK, HOLDLOCK)", dialect_name="mssql")
+        .execution_options(populate_existing=True)
     ).scalar_one_or_none()
 
 
@@ -299,25 +341,21 @@ def create_customer_order_review(customer: User, order_id: int):
 @customer_orders_blueprint.post("/<int:order_id>/cancel")
 @customer_required
 def cancel_customer_order(customer: User, order_id: int):
+    owned_order_id = db.session.execute(
+        db.select(CustomerOrder.id).where(
+            CustomerOrder.id == order_id, CustomerOrder.customer_user_id == customer.id
+        )
+    ).scalar_one_or_none()
+    if owned_order_id is None:
+        return _error("Order not found.", 404)
+    # Lock the trip before its orders, matching rider and restaurant operations.
+    trip = lock_trip_for_order(order_id)
     order = _lock_owned_order(order_id, customer.id)
     if order is None:
         return _error("Order not found.", 404)
     if order.order_status != "PLACED":
         return _error("Only placed orders can be cancelled.", 409)
 
-    trip_order = db.session.execute(
-        db.select(TripOrder).where(TripOrder.order_id == order.id)
-    ).scalar_one_or_none()
-    trip = (
-        db.session.execute(
-            db.select(DeliveryTrip)
-            .where(DeliveryTrip.id == trip_order.trip_id)
-            .with_for_update()
-            .with_hint(DeliveryTrip, "WITH (UPDLOCK, HOLDLOCK)", dialect_name="mssql")
-        ).scalar_one_or_none()
-        if trip_order is not None
-        else None
-    )
     now = utc_now()
     if order.delivery_type == "SAVER" and (
         trip is None or trip.trip_status != "OPEN" or trip.closes_at <= now
@@ -330,6 +368,8 @@ def cancel_customer_order(customer: User, order_id: int):
     if payment is not None and payment.payment_status == "PENDING":
         payment.payment_status = "CANCELLED"
     order.order_status = "CANCELLED"
+    order.cancelled_at = now
+    order.cancellation_reason = "Customer cancelled the order."
     db.session.add(
         OrderStatusHistory(
             order_id=order.id,
@@ -340,18 +380,7 @@ def cancel_customer_order(customer: User, order_id: int):
             note="Customer cancelled the order.",
         )
     )
-    if trip is not None and trip.trip_status == "OPEN":
-        active_count = db.session.execute(
-            db.select(func.count())
-            .select_from(TripOrder)
-            .join(CustomerOrder, CustomerOrder.id == TripOrder.order_id)
-            .where(
-                TripOrder.trip_id == trip.id,
-                CustomerOrder.order_status != "CANCELLED",
-            )
-        ).scalar_one()
-        if active_count == 0:
-            trip.trip_status = "CLOSED"
-            trip.closed_at = now
+    if trip is not None:
+        release_trip_without_remaining_orders(trip, now)
     db.session.commit()
     return jsonify(order={"id": order.id, "status": order.order_status})

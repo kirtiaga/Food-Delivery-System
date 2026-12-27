@@ -45,3 +45,45 @@ def menu_item_fields(
         return None, "Enter a valid price with up to two decimal places."
     fields.update(name=name.strip(), description=description.strip() or None, price=price)
     return fields, None
+
+
+def _utf16_length(value: str) -> int | None:
+    try:
+        return len(value.encode("utf-16-le")) // 2
+    except UnicodeEncodeError:
+        return None
+
+
+def menu_item_updates(payload: dict[str, Any]) -> tuple[dict[str, Any] | None, str | None]:
+    allowed = {"price", "name", "description", "available"}
+    if not payload:
+        return None, "Provide at least one menu item field to update."
+    if set(payload) - allowed:
+        return None, "Only price, name, description, and available can be updated."
+
+    fields: dict[str, Any] = {}
+    if "price" in payload:
+        price = menu_price(payload["price"])
+        if price is None:
+            return None, "Enter a valid price with up to two decimal places."
+        fields["current_price"] = price
+    if "name" in payload:
+        name = payload["name"]
+        length = _utf16_length(name.strip()) if isinstance(name, str) else None
+        if length is None or not 1 <= length <= 150:
+            return None, "Menu item name must be between 1 and 150 characters."
+        fields["name"] = name.strip()
+    if "description" in payload:
+        description = payload["description"]
+        if description is None:
+            description = ""
+        length = _utf16_length(description.strip()) if isinstance(description, str) else None
+        if length is None or length > 500:
+            return None, "Menu item description must be 500 characters or fewer."
+        fields["description"] = description.strip() or None
+    if "available" in payload:
+        available = payload["available"]
+        if not isinstance(available, bool):
+            return None, "Menu item availability must be true or false."
+        fields["is_available"] = available
+    return fields, None

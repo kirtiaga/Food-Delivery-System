@@ -5,13 +5,18 @@ from datetime import timedelta
 from flask import Flask, g, jsonify
 
 from .auth import auth_blueprint, is_token_revoked
+from .batch_preview import batch_preview_blueprint
 from .catalog import catalog_blueprint
 from .commands import register_commands
 from .customer_checkout import orders_blueprint
 from .customer_orders import customer_orders_blueprint
 from .extensions import db, jwt
 from .health import health_blueprint
-from .operations import restaurant_operations_blueprint, restaurant_orders_blueprint
+from .operations import (
+    menu_items_blueprint,
+    restaurant_operations_blueprint,
+    restaurant_orders_blueprint,
+)
 from .ordering import ordering_blueprint
 from .rider import rider_blueprint
 
@@ -74,7 +79,16 @@ def create_app(test_config: Mapping[str, object] | None = None) -> Flask:
             payload["code"] = "refresh_reused"
         return jsonify(payload), 401
 
+    @app.after_request
+    def add_security_headers(response):
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        return response
+
     register_commands(app)
+    app.register_blueprint(batch_preview_blueprint, url_prefix="/api/batches")
+    app.register_blueprint(menu_items_blueprint, url_prefix="/api/menu-items")
     app.register_blueprint(auth_blueprint, url_prefix="/api/auth")
     app.register_blueprint(catalog_blueprint, url_prefix="/api/restaurants")
     app.register_blueprint(ordering_blueprint, url_prefix="/api/customer")
