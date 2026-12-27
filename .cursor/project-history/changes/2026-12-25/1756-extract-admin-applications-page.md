@@ -56,9 +56,8 @@ part of the frontend suite.
 
 - Commit: `a9e20bc` - `refactor(frontend): extract admin applications page`
 - Push: `origin/feature/admin-application-pages`
-- Pull request: not created because GitHub write tools and the `gh` CLI were
-  unavailable in this session. The pushed branch is ready for a PR targeting
-  `feature/auth-rate-limit-cleanup`.
+- Pull request: [#8](https://github.com/kirtiaga/Food-Delivery-System/pull/8),
+  open against `feature/auth-rate-limit-cleanup` and awaiting review.
 
 **Follow-up:** Configure production schedulers for Saver expiry, JWT cleanup,
 and auth rate-limit cleanup.

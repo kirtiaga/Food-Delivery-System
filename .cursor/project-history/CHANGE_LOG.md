@@ -86,6 +86,7 @@ Each dated entry is stored as a separate file under `changes/YYYY-MM-DD/`.
 - [01:20 +05:30 - Add delivered customer order reviews](changes/2026-12-26/0120-customer-order-reviews.md)
 - [01:32 +05:30 - Show restaurant rating summaries](changes/2026-12-26/0132-restaurant-rating-summary.md)
 - [02:57 +05:30 - Fix customer experience review findings](changes/2026-12-26/0257-qa-customer-experience-fixes.md)
+- [15:35 +05:30 - Resolve PR 8 administrator review comments](changes/2026-12-26/1535-resolve-pr-8-admin-review-comments.md)
 
 ### 2026-12-27
 
