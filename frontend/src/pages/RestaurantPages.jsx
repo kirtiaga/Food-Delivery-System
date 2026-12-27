@@ -1,3 +1,4 @@
+import { ThemeSelector } from './ThemeSelector.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 
@@ -324,6 +325,7 @@ export function RestaurantMenuPage({ user, sessionLoading, selectedCity = '', ch
           <Link className="secondary-button button-link" to="/">
             All restaurants
           </Link>
+          <ThemeSelector />
         </div>
       </header>
       <section aria-labelledby="restaurant-menu-heading" className="menu-panel">

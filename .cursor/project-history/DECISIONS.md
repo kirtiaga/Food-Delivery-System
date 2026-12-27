@@ -1064,3 +1064,59 @@ and Stripe to enable those optional features.
 **Consequences:** No database or backend changes are required. The preference is specific to the browser.
 
 **Supersedes:** None
+
+## 2026-12-27 - Show only Light and Dark theme options
+
+**Context:** The user requested removing the System option while retaining the system theme as the default.
+
+**Decision:** Show only Light and Dark in the theme selector. Follow the system theme until the user makes a manual choice.
+
+**Reason:** The selector is simpler and the initial appearance still matches the user's system.
+
+**Alternatives rejected:** Keeping the System option conflicts with the user's request.
+
+**Consequences:** A saved manual choice continues to override the system theme.
+
+**Supersedes:** The selector options in "2026-12-27 - Follow the system theme with a saved manual choice".
+
+## 2026-12-27 - Use a sun and moon button in page headers
+
+**Context:** The user wanted a toggle aligned with other header buttons and selected the sun/moon button design.
+
+**Decision:** Place a sun/moon toggle button in each page header or authentication card.
+
+**Reason:** One click changes the theme, and removing the separate toolbar saves vertical space.
+
+**Alternatives rejected:** A segmented Light/Dark control and a Dark mode switch take more horizontal space.
+
+**Consequences:** The system theme remains the default, and manual choices remain saved.
+
+**Supersedes:** The dropdown control described in previous theme decisions.
+
+## 2026-12-27 - Show action popups as overlays
+
+**Context:** Reserving space for popups shifted the page whenever a popup appeared or disappeared.
+
+**Decision:** Display action popups as floating overlays at the top right, retaining automatic dismissal after 10 seconds.
+
+**Reason:** The user requested a stable page layout with overlapping popups.
+
+**Alternatives rejected:** Reserving space shifts the page.
+
+**Consequences:** Popups temporarily cover the content beneath them.
+
+**Supersedes:** The layout portion of "2026-12-27 - Reserve space for popups and dismiss them after 10 seconds".
+
+## 2026-12-27 - Dismiss action popups after 7 seconds
+
+**Context:** The user requested a shorter popup duration.
+
+**Decision:** Automatically remove action popups after 7 seconds and match the countdown line to that duration.
+
+**Reason:** Follow the user's requested timing.
+
+**Alternatives rejected:** Retaining the 10-second duration.
+
+**Consequences:** All action popups use the same 7-second duration.
+
+**Supersedes:** Previous 10-second popup duration.

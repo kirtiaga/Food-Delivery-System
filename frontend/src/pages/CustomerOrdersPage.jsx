@@ -1,3 +1,4 @@
+import { ThemeSelector } from './ThemeSelector.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { OnlinePayment } from './OnlinePayment.jsx';
@@ -122,6 +123,7 @@ export function CustomerOrdersPage() {
           <Link className="secondary-button button-link" to="/">
             Back to restaurants
           </Link>
+          <ThemeSelector />
         </div>
       </header>
       <section className="customer-orders-panel">

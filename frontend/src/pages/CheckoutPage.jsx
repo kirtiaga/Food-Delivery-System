@@ -1,3 +1,4 @@
+import { ThemeSelector } from './ThemeSelector.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { ConfirmAction } from './ConfirmAction.jsx';
@@ -190,9 +191,12 @@ export function CheckoutPage() {
           </span>
           <span>Food Delivery</span>
         </Link>
-        <Link className="secondary-button button-link" to="/">
-          Continue browsing
-        </Link>
+        <div className="header-actions">
+          <Link className="secondary-button button-link" to="/">
+            Continue browsing
+          </Link>
+          <ThemeSelector />
+        </div>
       </header>
       <section className="checkout-panel">
         <p className="eyebrow">Your order</p>

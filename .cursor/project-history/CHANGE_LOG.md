@@ -106,3 +106,8 @@ Each dated entry is stored as a separate file under `changes/YYYY-MM-DD/`.
 - [18:34 +05:30 - Reserve space for action popups](changes/2026-12-27/1834-reserve-space-for-action-popups.md)
 - [18:40 +05:30 - Publish rider verification and feedback](changes/2026-12-27/1840-publish-rider-verification-and-feedback.md)
 - [18:43 +05:30 - Add system-aware dark theme](changes/2026-12-27/1843-add-system-aware-dark-theme.md)
+- [18:49 +05:30 - Simplify theme selector](changes/2026-12-27/1849-simplify-theme-selector.md)
+- [18:53 +05:30 - Add header theme toggle](changes/2026-12-27/1853-add-header-theme-toggle.md)
+- [18:59 +05:30 - Show overlay action popups](changes/2026-12-27/1859-show-overlay-action-popups.md)
+- [19:04 +05:30 - Add popup countdown line](changes/2026-12-27/1904-add-popup-countdown-line.md)
+- [19:08 +05:30 - Shorten popup timer](changes/2026-12-27/1908-shorten-popup-timer.md)

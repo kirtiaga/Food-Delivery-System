@@ -1,31 +1,25 @@
 .action-popups {
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
+  top: 20px;
+  right: 20px;
   z-index: 1000;
   display: flex;
   flex-direction: column;
-  align-items: center;
   gap: 10px;
-  width: 100%;
-  max-height: 40vh;
+  width: min(380px, calc(100vw - 24px));
+  max-height: calc(100vh - 40px);
   overflow-y: auto;
   pointer-events: none;
 }
 
-.action-popups-visible {
-  padding: 12px;
-  background: #f5f7fb;
-  border-bottom: 1px solid #e4ebe7;
-}
-
 .action-popups > .action-popup {
   flex: 0 0 auto;
-  width: min(640px, 100%);
+  width: 100%;
 }
 
 .action-popup {
+  position: relative;
+  overflow: hidden;
   display: flex;
   align-items: flex-start;
   gap: 12px;
@@ -102,6 +96,58 @@
   outline: 2px solid #087c62;
 }
 
+.action-popup-progress {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 4px;
+  background: rgb(8 124 98 / 15%);
+  pointer-events: none;
+}
+
+.action-popup-progress-bar {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #087c62;
+  transform-origin: left center;
+  animation: action-popup-countdown 7s linear forwards;
+}
+
+.action-popup-error .action-popup-progress {
+  background: rgb(180 35 24 / 15%);
+}
+
+.action-popup-error .action-popup-progress-bar {
+  background: #b42318;
+}
+
+html[data-theme='dark'] .action-popup-progress {
+  background: rgb(126 217 187 / 18%);
+}
+
+html[data-theme='dark'] .action-popup-progress-bar {
+  background: #7ed9bb;
+}
+
+html[data-theme='dark'] .action-popup-error .action-popup-progress {
+  background: rgb(255 170 162 / 18%);
+}
+
+html[data-theme='dark'] .action-popup-error .action-popup-progress-bar {
+  background: #ffaaa2;
+}
+
+@keyframes action-popup-countdown {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
 @keyframes action-popup-in {
   from {
     opacity: 0;
@@ -114,13 +160,19 @@
 }
 
 @media (max-width: 600px) {
-  .action-popups-visible {
-    padding: 8px 12px;
+  .action-popups {
+    top: 12px;
+    right: 12px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .action-popup {
     animation: none;
+  }
+
+  .action-popup-progress-bar {
+    animation-duration: 7s !important;
+    animation-timing-function: steps(7, end);
   }
 }

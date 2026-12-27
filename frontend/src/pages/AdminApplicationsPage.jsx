@@ -1,3 +1,4 @@
+import { ThemeSelector } from './ThemeSelector.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
@@ -661,9 +662,12 @@ export function AdminApplicationsPage({ signOut }) {
           </span>
           <span>Administrator review</span>
         </div>
-        <button className="secondary-button" onClick={handleSignOut}>
-          Sign out
-        </button>
+        <div className="header-actions">
+          <ThemeSelector />
+          <button className="secondary-button" onClick={handleSignOut}>
+            Sign out
+          </button>
+        </div>
       </header>
       <section className="admin-panel">
         <p className="eyebrow">Onboarding</p>

@@ -1,3 +1,4 @@
+import { ThemeSelector } from './ThemeSelector.jsx';
 export function LoadingState({ message }) {
   if (message) {
     return (
@@ -17,8 +18,11 @@ export function AuthLayout({ children, eyebrow, title, description }) {
   return (
     <main className="auth-page">
       <section className="auth-card">
-        <div className="brand-mark" aria-hidden="true">
-          FD
+        <div className="auth-card-header">
+          <div className="brand-mark" aria-hidden="true">
+            FD
+          </div>
+          <ThemeSelector />
         </div>
         <p className="eyebrow">{eyebrow}</p>
         <h1>{title}</h1>

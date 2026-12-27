@@ -1,3 +1,4 @@
+import { ThemeSelector } from './ThemeSelector.jsx';
 import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { RestaurantCatalog as CatalogPage } from './RestaurantPages.jsx';
@@ -66,6 +67,7 @@ export function HomePage() {
               </Link>
             </>
           )}
+          <ThemeSelector />
           <button className="secondary-button" disabled={submitting} onClick={handleSignOut}>
             {submitting ? 'Signing out...' : 'Sign out'}
           </button>

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   FEEDBACK_EVENT,
   clearInteraction,
@@ -10,7 +10,7 @@ import './action-popups.css';
 
 function Popup({ popup, onClose }) {
   useEffect(() => {
-    const timer = window.setTimeout(() => onClose(popup.id), 10000);
+    const timer = window.setTimeout(() => onClose(popup.id), 7000);
     return () => window.clearTimeout(timer);
   }, [popup, onClose]);
 
@@ -31,6 +31,9 @@ function Popup({ popup, onClose }) {
       >
         ×
       </button>
+      <span className="action-popup-progress" aria-hidden="true">
+        <span className="action-popup-progress-bar" />
+      </span>
     </div>
   );
 }
@@ -39,35 +42,6 @@ let nextId = 0;
 
 export function ActionPopups() {
   const [popups, setPopups] = useState([]);
-  const containerRef = useRef(null);
-
-  useLayoutEffect(() => {
-    const container = containerRef.current;
-    const root = container?.parentElement;
-    if (!container || !root) return undefined;
-    const previousPadding = root.style.paddingTop;
-    const previousAnchor = root.style.overflowAnchor;
-
-    function updateSpace() {
-      const height = container.childElementCount
-        ? Math.ceil(container.getBoundingClientRect().height)
-        : 0;
-      root.style.paddingTop = height ? `${height}px` : previousPadding;
-    }
-
-    root.style.overflowAnchor = 'none';
-    updateSpace();
-    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateSpace) : null;
-    observer?.observe(container);
-    window.addEventListener('resize', updateSpace);
-
-    return () => {
-      observer?.disconnect();
-      window.removeEventListener('resize', updateSpace);
-      root.style.paddingTop = previousPadding;
-      root.style.overflowAnchor = previousAnchor;
-    };
-  }, [popups]);
 
   useEffect(() => {
     const recent = [];
@@ -184,12 +158,7 @@ export function ActionPopups() {
   });
 
   return (
-    <section
-      ref={containerRef}
-      className={`action-popups${popups.length ? ' action-popups-visible' : ''}`}
-      aria-label="Action messages"
-      aria-live="polite"
-    >
+    <section className="action-popups" aria-label="Action messages" aria-live="polite">
       {popups.map((popup) => (
         <Popup key={popup.id} popup={popup} onClose={close} />
       ))}

@@ -121,11 +121,16 @@ describe('action popups', () => {
       });
       const region = screen.getByRole('region', { name: 'Action messages' });
       expect(within(region).getByText('Signed in successfully')).toBeInTheDocument();
+      expect(
+        region.querySelector(
+          '.action-popup-progress[aria-hidden="true"] .action-popup-progress-bar',
+        ),
+      ).toBeInTheDocument();
       fireEvent.mouseEnter(
         within(region).getByText('Signed in successfully').closest('.action-popup'),
       );
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(9900);
+        await vi.advanceTimersByTimeAsync(6900);
       });
       expect(within(region).getByText('Signed in successfully')).toBeInTheDocument();
       await act(async () => {

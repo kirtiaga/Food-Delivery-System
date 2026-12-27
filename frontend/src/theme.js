@@ -22,9 +22,13 @@ function systemMedia() {
   return typeof window.matchMedia === 'function' ? window.matchMedia(QUERY) : null;
 }
 
-export function applyTheme() {
+export function getResolvedTheme() {
   const preference = getThemePreference();
-  const theme = preference === 'system' ? (systemMedia()?.matches ? 'dark' : 'light') : preference;
+  return preference === 'system' ? (systemMedia()?.matches ? 'dark' : 'light') : preference;
+}
+
+export function applyTheme() {
+  const theme = getResolvedTheme();
   document.documentElement.dataset.theme = theme;
   document.documentElement.style.colorScheme = theme;
   const meta = document.querySelector('meta[name="theme-color"]');

@@ -614,10 +614,6 @@ html[data-theme='dark'] .application-status.status-rejected {
   background: #422421;
   color: #ffaaa2;
 }
-html[data-theme='dark'] .action-popups-visible {
-  background: #16201d;
-  border-bottom: 1px solid #3b5048;
-}
 html[data-theme='dark'] .action-popup {
   border: 1px solid #3b5048;
   border-left: 5px solid #4eae91;
@@ -654,41 +650,53 @@ html[data-theme='dark'] .action-popup-close:focus-visible {
   color-scheme: light;
 }
 
-.theme-toolbar {
+.theme-toggle {
+  display: inline-flex;
+  flex: 0 0 48px;
+  align-items: center;
+  align-self: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  min-height: 48px;
+  margin: 0;
+  padding: 0;
+}
+
+.theme-toggle svg {
+  display: block;
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+}
+
+.auth-card-header {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.theme-toggle-row {
+  display: flex;
   justify-content: flex-end;
-  gap: 8px;
-  padding: 8px clamp(12px, 6vw, 88px);
-  border-bottom: 1px solid #e4ebe7;
-  font-size: 13px;
-  font-weight: 600;
+  margin-bottom: 12px;
 }
 
-.theme-toolbar select {
-  min-height: 32px;
-  padding: 3px 8px;
-  border: 1px solid #cbd6d2;
-  border-radius: 8px;
-  background: #fff;
-  color: #172d28;
-  font-size: 13px;
-  cursor: pointer;
+@media (max-width: 880px) {
+  .dashboard-header > .header-actions {
+    margin-left: auto;
+  }
 }
 
-.auth-page {
-  min-height: calc(100vh - 50px);
-}
-
-html[data-theme='dark'] .theme-toolbar {
-  border-bottom-color: #3b5048;
-  color: #b8c9c2;
-}
-
-html[data-theme='dark'] .theme-toolbar select {
-  border-color: #4b6259;
-  background: #1b2623;
-  color: #e8f0ed;
+@media (max-width: 600px) {
+  .header-actions .theme-toggle {
+    flex-basis: 42px;
+    width: 42px;
+    height: 42px;
+    min-height: 42px;
+    padding: 0;
+  }
 }
 
 html[data-theme='dark'] :where(input, select, textarea, button) {

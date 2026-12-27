@@ -11,7 +11,7 @@ import {
 import { ForgotPasswordPage, ResetPasswordPage } from './pages/PasswordResetPages.jsx';
 import { Notifications } from './pages/Notifications.jsx';
 import { ActionPopups } from './pages/ActionPopups.jsx';
-import { ThemeSelector } from './pages/ThemeSelector.jsx';
+import { ThemeSelector, ThemeWatcher } from './pages/ThemeSelector.jsx';
 import './account-features.css';
 import { RestaurantMenuPage as MenuPage } from './pages/RestaurantPages.jsx';
 import { CityProvider, AuthProvider } from './context/AppContext.jsx';
@@ -51,9 +51,12 @@ function RiderApplicantLayout({ user, signOut, onApproved }) {
           </span>
           <span>Food Delivery</span>
         </div>
-        <button className="secondary-button" type="button" onClick={handleSignOut}>
-          Sign out
-        </button>
+        <div className="header-actions">
+          <ThemeSelector />
+          <button className="secondary-button" type="button" onClick={handleSignOut}>
+            Sign out
+          </button>
+        </div>
       </header>
       {error && (
         <p className="form-error" role="alert">
@@ -87,6 +90,9 @@ function AppRoutes() {
     return (
       <main className="dashboard-page">
         <section className="checkout-panel city-selection-panel">
+          <div className="theme-toggle-row">
+            <ThemeSelector />
+          </div>
           <p className="eyebrow">Before you order</p>
           <h1>Which city are you ordering in?</h1>
           <p className="intro">
@@ -150,7 +156,7 @@ export default function App() {
     <AuthProvider>
       <CityProvider>
         <BrowserRouter>
-          <ThemeSelector />
+          <ThemeWatcher />
           <AppRoutes />
           <ActionPopups />
         </BrowserRouter>
