@@ -418,6 +418,11 @@ class CustomerReview(db.Model):
             name="FK_CustomerReviews_OrderOwnerRestaurant",
         ),
         db.CheckConstraint("Rating BETWEEN 1 AND 5", name="CK_CustomerReviews_Rating"),
+        db.Index(
+            "IX_CustomerReviews_RestaurantId",
+            "RestaurantId",
+            mssql_include=["Rating"],
+        ),
         {"schema": "dbo"},
     )
 

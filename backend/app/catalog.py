@@ -26,25 +26,39 @@ def _customer_access_error() -> tuple[Response, int] | None:
     return None
 
 
-def _restaurant_payload(
-    restaurant: Restaurant,
-    city: City,
-    average_rating: Decimal | None = None,
-    review_count: int | None = None,
-) -> dict[str, int | str | None]:
-    payload: dict[str, int | str | None] = {
+def _restaurant_payload(restaurant: Restaurant, city: City) -> dict[str, int | str | None]:
+    return {
         "id": restaurant.id,
         "name": restaurant.name,
         "address": restaurant.address_text,
         "city": city.name,
         "stateProvince": city.state_province,
     }
-    if review_count is not None:
-        payload["averageRating"] = (
-            f"{average_rating:.2f}" if average_rating is not None else None
+
+
+def _restaurant_summary_payload(
+    restaurant: Restaurant,
+    city: City,
+    average_rating: Decimal | None,
+    review_count: int,
+) -> dict[str, int | str | None]:
+    return {
+        **_restaurant_payload(restaurant, city),
+        "averageRating": f"{average_rating:.2f}" if average_rating is not None else None,
+        "reviewCount": review_count,
+    }
+
+
+def _review_summary_subquery():
+    return (
+        db.select(
+            CustomerReview.restaurant_id.label("restaurant_id"),
+            func.avg(cast(CustomerReview.rating, Numeric(5, 2))).label("average_rating"),
+            func.count(CustomerReview.id).label("review_count"),
         )
-        payload["reviewCount"] = review_count
-    return payload
+        .group_by(CustomerReview.restaurant_id)
+        .subquery()
+    )
 
 
 def _parse_pagination(
@@ -111,27 +125,14 @@ def list_restaurants():
             400,
         )
 
-    review_summary = (
-        db.select(
-            CustomerReview.restaurant_id.label("restaurant_id"),
-            func.avg(cast(CustomerReview.rating, Numeric(5, 2))).label(
-                "average_rating"
-            ),
-            func.count(CustomerReview.id).label("review_count"),
-        )
-        .group_by(CustomerReview.restaurant_id)
-        .subquery()
-    )
+    review_summary = _review_summary_subquery()
     statement = (
-        db.select(
-            Restaurant,
-            City,
+        _active_restaurant_statement()
+        .add_columns(
             review_summary.c.average_rating,
             func.coalesce(review_summary.c.review_count, 0),
         )
-        .join(City, Restaurant.city_id == City.id)
         .outerjoin(review_summary, review_summary.c.restaurant_id == Restaurant.id)
-        .where(Restaurant.is_active == true(), City.is_active == true())
     )
     if city_filter:
         statement = statement.where(func.lower(City.name) == city_filter.lower())
@@ -144,7 +145,7 @@ def list_restaurants():
     ).all()
     has_more = len(rows) > limit
     restaurants = [
-        _restaurant_payload(restaurant, city, average_rating, review_count)
+        _restaurant_summary_payload(restaurant, city, average_rating, review_count)
         for restaurant, city, average_rating, review_count in rows[:limit]
     ]
 
