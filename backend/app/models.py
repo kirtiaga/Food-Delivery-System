@@ -33,6 +33,9 @@ class User(db.Model):
     email = db.Column("Email", db.Unicode(254), nullable=False, unique=True)
     phone = db.Column("Phone", db.Unicode(20))
     password_hash = db.Column("PasswordHash", db.Unicode(255), nullable=False)
+    credential_version = db.Column(
+        "CredentialVersion", db.Integer, nullable=False, default=0, server_default="0"
+    )
     role = db.Column("UserRole", db.String(12), nullable=False)
     is_active = db.Column("IsActive", db.Boolean, nullable=False, default=True)
     approval_status = db.Column("ApprovalStatus", db.String(10), nullable=False, default="APPROVED")
@@ -80,6 +83,14 @@ class MenuItem(db.Model):
             "MenuItemId",
             "RestaurantId",
             name="UQ_MenuItems_Id_Restaurant",
+        ),
+        db.Index(
+            "UX_MenuItems_Restaurant_Active_Name",
+            "RestaurantId",
+            "Name",
+            unique=True,
+            mssql_where=db.text("IsActive = 1"),
+            sqlite_where=db.text("IsActive = 1"),
         ),
         {"schema": "dbo"},
     )
@@ -599,3 +610,91 @@ class RevokedJWT(db.Model):
 
     jti = db.Column("Jti", db.String(36), primary_key=True)
     expires_at = db.Column("ExpiresAt", db.DateTime, nullable=False, index=True)
+
+
+class PasswordResetToken(db.Model):
+    __tablename__ = "PasswordResetTokens"
+    __table_args__ = (
+        db.Index("IX_PasswordResetTokens_UserId", "UserId"),
+        {"schema": "dbo"},
+    )
+
+    id = db.Column(
+        "PasswordResetTokenId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        primary_key=True,
+        autoincrement=True,
+    )
+    user_id = db.Column(
+        "UserId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        db.ForeignKey("dbo.Users.UserId"),
+        nullable=False,
+    )
+    token_hash = db.Column("TokenHash", db.String(64), nullable=False, unique=True)
+    created_at = db.Column("CreatedAt", db.DateTime, nullable=False)
+    expires_at = db.Column("ExpiresAt", db.DateTime, nullable=False)
+    used_at = db.Column("UsedAt", db.DateTime)
+
+
+class Notification(db.Model):
+    __tablename__ = "Notifications"
+    __table_args__ = (
+        db.Index("IX_Notifications_User_CreatedAt", "UserId", "CreatedAt", "NotificationId"),
+        {"schema": "dbo"},
+    )
+
+    id = db.Column(
+        "NotificationId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        primary_key=True,
+        autoincrement=True,
+    )
+    user_id = db.Column(
+        "UserId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        db.ForeignKey("dbo.Users.UserId"),
+        nullable=False,
+    )
+    order_id = db.Column(
+        "OrderId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        db.ForeignKey("dbo.Orders.OrderId"),
+        nullable=False,
+    )
+    message = db.Column("Message", db.Unicode(250), nullable=False)
+    is_read = db.Column("IsRead", db.Boolean, nullable=False, default=False)
+    created_at = db.Column(
+        "CreatedAt",
+        db.DateTime,
+        nullable=False,
+        default=lambda: datetime.now(UTC).replace(tzinfo=None),
+    )
+
+
+class StripePayment(db.Model):
+    __tablename__ = "StripePayments"
+    __table_args__ = (
+        db.Index(
+            "UX_StripePayments_CheckoutSessionId",
+            "CheckoutSessionId",
+            unique=True,
+            mssql_where=db.text("CheckoutSessionId IS NOT NULL"),
+            sqlite_where=db.text("CheckoutSessionId IS NOT NULL"),
+        ),
+        {"schema": "dbo"},
+    )
+
+    payment_id = db.Column(
+        "PaymentId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        db.ForeignKey("dbo.Payments.PaymentId"),
+        primary_key=True,
+        autoincrement=False,
+    )
+    checkout_attempt_key = db.Column("CheckoutAttemptKey", db.String(64), nullable=False)
+    checkout_request = db.Column("CheckoutRequest", db.UnicodeText, nullable=False)
+    checkout_session_id = db.Column("CheckoutSessionId", db.Unicode(255))
+    checkout_url = db.Column("CheckoutUrl", db.Unicode(2048))
+    payment_intent_id = db.Column("PaymentIntentId", db.Unicode(255))
+    refund_id = db.Column("RefundId", db.Unicode(255))

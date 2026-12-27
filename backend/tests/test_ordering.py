@@ -486,10 +486,8 @@ def test_cancelled_saver_member_does_not_use_batch_capacity(client, app):
         _add_to_cart(client, restaurant_id, menu_item_id)
         placed.append(_place_order(client, address_id, "SAVER").json["order"]["id"])
 
-    with app.app_context():
-        cancelled_order = db.session.get(CustomerOrder, placed[0])
-        cancelled_order.order_status = "CANCELLED"
-        db.session.commit()
+    cancelled = _post(client, f"/api/orders/{placed[0]}/cancel", json={})
+    assert cancelled.status_code == 200, cancelled.json
 
     for address_id in address_ids[3:]:
         _add_to_cart(client, restaurant_id, menu_item_id)

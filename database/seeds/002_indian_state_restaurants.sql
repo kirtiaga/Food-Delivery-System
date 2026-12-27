@@ -119,6 +119,7 @@ BEGIN TRY
         FROM dbo.MenuItems AS item WITH (UPDLOCK, HOLDLOCK)
         WHERE item.RestaurantId = restaurant.RestaurantId
             AND item.Name = menu.Name
+            AND item.IsActive = 1
     );
 
     INSERT INTO dbo.SeedHistory (SeedName)

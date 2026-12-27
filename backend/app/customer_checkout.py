@@ -32,6 +32,7 @@ from .order_support import (
     _json_object,
     _positive_id,
 )
+from .payments import online_payments_enabled
 from .time_utils import utc_now
 from .trip_matching import trip_for_order
 
@@ -135,6 +136,7 @@ def _create_order_records(
     delivery_fee: Decimal,
     grand_total: Decimal,
     now: datetime,
+    payment_method: str = "COD",
 ) -> tuple[CustomerOrder, DeliveryTrip]:
     order = CustomerOrder(
         order_number=f"FD-{uuid.uuid4().hex[:24].upper()}",
@@ -170,7 +172,7 @@ def _create_order_records(
     db.session.add(
         Payment(
             order_id=order.id,
-            payment_method="COD",
+            payment_method=payment_method,
             payment_status="PENDING",
             amount=grand_total,
             currency_code="INR",
@@ -195,6 +197,7 @@ def _order_payload(
     delivery_fee: Decimal,
     grand_total: Decimal,
     trip_status: str,
+    payment_method: str = "COD",
 ) -> dict:
     return {
         "id": order.id,
@@ -205,7 +208,7 @@ def _order_payload(
         "subtotal": f"{order.subtotal_amount:.2f}",
         "deliveryFee": f"{delivery_fee:.2f}",
         "grandTotal": f"{grand_total:.2f}",
-        "paymentMethod": "COD",
+        "paymentMethod": payment_method,
         "paymentStatus": "PENDING",
         "tripStatus": trip_status,
         "estimatedDelivery": estimated_delivery(order),
@@ -225,8 +228,10 @@ def place_customer_order(customer: User):
     if not isinstance(delivery_type, str) or delivery_type not in {"EXPRESS", "SAVER"}:
         return _error("Delivery type must be EXPRESS or SAVER.", 400)
     payment_method = payload.get("paymentMethod", "COD")
-    if payment_method != "COD":
-        return _error("Only cash on delivery is currently supported.", 400)
+    if not isinstance(payment_method, str) or payment_method not in {"COD", "ONLINE"}:
+        return _error("Payment method must be COD or ONLINE.", 400)
+    if payment_method == "ONLINE" and not online_payments_enabled():
+        return _error("Online payments are currently unavailable.", 400)
     expected_total = None
     if "expectedTotal" in payload:
         expected_total = _expected_total(payload["expectedTotal"])
@@ -280,6 +285,7 @@ def place_customer_order(customer: User):
         delivery_fee=delivery_fee,
         grand_total=grand_total,
         now=now,
+        payment_method=payment_method,
     )
     db.session.execute(delete(CustomerCartItem).where(CustomerCartItem.cart_id == cart.id))
     db.session.delete(cart)
@@ -294,7 +300,9 @@ def place_customer_order(customer: User):
 
     return (
         jsonify(
-            order=_order_payload(order, restaurant, delivery_fee, grand_total, trip.trip_status)
+            order=_order_payload(
+                order, restaurant, delivery_fee, grand_total, trip.trip_status, payment_method
+            )
         ),
         201,
     )

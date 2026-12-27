@@ -17,6 +17,9 @@ export function RestaurantBatches({ orders, updatingId, onChange }) {
           const allPlaced = batchOrders.every((order) => order.status === 'PLACED');
           const allAccepted = batchOrders.every((order) => order.status === 'ACCEPTED');
           const nextStatus = allPlaced ? 'ACCEPTED' : allAccepted ? 'PREPARING' : null;
+          const awaitingPayment = batchOrders.some(
+            (order) => order.paymentMethod === 'ONLINE' && order.paymentStatus !== 'PAID',
+          );
           return (
             <article className="restaurant-batch-card" key={trip.id}>
               <h3>
@@ -41,10 +44,15 @@ export function RestaurantBatches({ orders, updatingId, onChange }) {
                   </li>
                 ))}
               </ul>
+              {batchOrders.length > 1 && nextStatus && awaitingPayment && (
+                <p className="field-hint">
+                  Waiting for online payment before accepting this batch.
+                </p>
+              )}
               {batchOrders.length > 1 && nextStatus && (
                 <button
                   className="secondary-button"
-                  disabled={updatingId !== null}
+                  disabled={updatingId !== null || awaitingPayment}
                   onClick={() => onChange(trip.id, nextStatus)}
                   type="button"
                 >

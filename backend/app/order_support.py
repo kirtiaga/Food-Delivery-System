@@ -1,7 +1,7 @@
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any
 
-from flask import Response, jsonify, request
+from flask import Response, current_app, jsonify, request
 from sqlalchemy import true, update
 
 from .city_services import get_or_create_city
@@ -141,6 +141,10 @@ def _cart_payload(cart: CustomerCart | None) -> dict[str, Any]:
             "SAVER": f"{SAVER_FEE:.2f}",
         },
         "deliveryEstimates": delivery_estimates(),
+        "onlinePaymentsEnabled": bool(
+            str(current_app.config.get("STRIPE_SECRET_KEY") or "").strip()
+            and str(current_app.config.get("STRIPE_WEBHOOK_SECRET") or "").strip()
+        ),
     }
     if cart is None:
         return {"cart": None, "configuration": configuration}

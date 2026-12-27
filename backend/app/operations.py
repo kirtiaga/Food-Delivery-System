@@ -20,6 +20,12 @@ from .models import (
     User,
 )
 from .operations_validation import menu_item_fields, menu_item_updates
+from .payments import (
+    PaymentProviderError,
+    cancel_order_payment,
+    lock_payment,
+    unpaid_online_orders,
+)
 from .trip_matching import lock_trip_for_order, release_trip_without_remaining_orders
 
 restaurant_operations_blueprint = Blueprint("restaurant_operations", __name__)
@@ -152,9 +158,10 @@ def create_restaurant_menu_item(user: User):
     duplicate = db.session.execute(
         db.select(MenuItem.id).where(
             MenuItem.restaurant_id == restaurant.id,
+            MenuItem.is_active == true(),
             func.lower(MenuItem.name) == fields["name"].lower(),
         )
-    ).scalar_one_or_none()
+    ).first()
     if duplicate is not None:
         return jsonify(error="A menu item with that name already exists."), 409
 
@@ -229,11 +236,11 @@ def update_restaurant_menu_item_price(user: User, menu_item_id: int):
         return jsonify(error="Menu item not found."), 404
 
     if "name" in fields:
-        # The database unique constraint also reserves names of soft-deleted items.
         duplicate = db.session.execute(
             db.select(MenuItem.id).where(
                 MenuItem.restaurant_id == item.restaurant_id,
                 MenuItem.id != item.id,
+                MenuItem.is_active == true(),
                 func.lower(MenuItem.name) == fields["name"].lower(),
             )
         ).first()
@@ -316,10 +323,23 @@ def _restaurant_order_payloads(rows) -> list[dict]:
                 )
             }
 
+    payments_by_order = (
+        {
+            payment.order_id: payment
+            for payment in db.session.execute(
+                db.select(Payment).where(Payment.order_id.in_(order_ids))
+            ).scalars()
+        }
+        if order_ids
+        else {}
+    )
     now = datetime.now(UTC).replace(tzinfo=None)
     payloads = []
     for order, restaurant_name in rows:
         payload = _order_payload(order, restaurant_name, items_by_order.get(order.id, []))
+        payment = payments_by_order.get(order.id)
+        payload["paymentMethod"] = payment.payment_method if payment else None
+        payload["paymentStatus"] = payment.payment_status if payment else None
         trip = trips_by_order.get(order.id)
         if trip is None:
             payload["trip"] = None
@@ -427,6 +447,16 @@ def change_restaurant_trip_status(user: User, trip_id: int):
             409,
         )
 
+    if unpaid_online_orders([order.id for order in orders]):
+        db.session.rollback()
+        return (
+            jsonify(
+                error="Every online order in the trip must be paid before it can be accepted "
+                "or prepared. No orders were changed."
+            ),
+            409,
+        )
+
     now = datetime.now(UTC).replace(tzinfo=None)
     for order in orders:
         previous_status = order.order_status
@@ -495,6 +525,29 @@ def change_restaurant_order_status(user: User, order_id: int):
     ):
         return jsonify(error=f"An order in {order.order_status} cannot move to {target}."), 409
 
+    if target_status in {OrderStatus.ACCEPTED, OrderStatus.PREPARING} and unpaid_online_orders(
+        [order.id]
+    ):
+        db.session.rollback()
+        return (
+            jsonify(error="This online order must be paid before it can be accepted or prepared."),
+            409,
+        )
+
+    if target_status is OrderStatus.CANCELLED:
+        payment = lock_payment(order.id)
+        try:
+            cancel_order_payment(order, payment)
+        except PaymentProviderError:
+            db.session.rollback()
+            return (
+                jsonify(
+                    error="The payment could not be cancelled or refunded. "
+                    "The order was not rejected. Please try again."
+                ),
+                503,
+            )
+
     previous_status = order.order_status
     now = datetime.now(UTC).replace(tzinfo=None)
     order.order_status = target_status.value
@@ -511,11 +564,6 @@ def change_restaurant_order_status(user: User, order_id: int):
     if target_status is OrderStatus.CANCELLED:
         order.cancelled_at = now
         order.cancellation_reason = "Restaurant rejected the order."
-        payment = db.session.execute(
-            db.select(Payment).where(Payment.order_id == order.id).with_for_update()
-        ).scalar_one_or_none()
-        if payment is not None and payment.payment_status == "PENDING":
-            payment.payment_status = "CANCELLED"
         if trip is not None:
             release_trip_without_remaining_orders(trip, now)
     db.session.commit()

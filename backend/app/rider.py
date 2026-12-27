@@ -19,6 +19,7 @@ from .models import (
     TripOrder,
     User,
 )
+from .payments import lock_payment, trip_has_unpaid_online_orders, unpaid_online_orders
 from .trip_matching import release_trip_without_remaining_orders
 
 rider_blueprint = Blueprint("rider", __name__)
@@ -99,6 +100,7 @@ def _trip_payload(
     rows: list[tuple[TripOrder, CustomerOrder]],
     restaurant: Restaurant,
     city_name: str,
+    payments: dict[int, Payment],
 ) -> dict:
     return {
         "id": trip.id,
@@ -118,6 +120,12 @@ def _trip_payload(
                 "latitude": f"{order.delivery_latitude:.6f}",
                 "longitude": f"{order.delivery_longitude:.6f}",
                 "grandTotal": f"{order.grand_total:.2f}",
+                "paymentMethod": (
+                    payments[order.id].payment_method if order.id in payments else None
+                ),
+                "paymentStatus": (
+                    payments[order.id].payment_status if order.id in payments else None
+                ),
                 "dropSequence": position,
             }
             for position, (_, order) in enumerate(rows, start=1)
@@ -150,6 +158,14 @@ def _trip_payloads(trips: list[DeliveryTrip]) -> list[dict]:
         ):
             rows_by_trip[membership.trip_id].append((membership, order))
 
+    payments: dict[int, Payment] = {}
+    order_ids = [order.id for rows in rows_by_trip.values() for _, order in rows]
+    for start in range(0, len(order_ids), chunk_size):
+        for payment in db.session.execute(
+            db.select(Payment).where(Payment.order_id.in_(order_ids[start : start + chunk_size]))
+        ).scalars():
+            payments[payment.order_id] = payment
+
     payloads = []
     for trip in trips:
         rows = sorted(
@@ -157,7 +173,7 @@ def _trip_payloads(trips: list[DeliveryTrip]) -> list[dict]:
             key=lambda row: (_distance_from_anchor(trip, row[1]), row[0].drop_sequence),
         )
         restaurant, city_name = restaurants[trip.restaurant_id]
-        payloads.append(_trip_payload(trip, rows, restaurant, city_name))
+        payloads.append(_trip_payload(trip, rows, restaurant, city_name, payments))
     return payloads
 
 
@@ -341,6 +357,8 @@ def accept_rider_trip(trip_id: int):
     ).first()
     if active_order is None:
         return conflict("This trip has no active orders.")
+    if trip_has_unpaid_online_orders(trip.id):
+        return conflict("This trip contains an unpaid online order.")
 
     if released:
         # Release previous trips before assigning another under the unique rider index.
@@ -392,6 +410,9 @@ def pickup_rider_trip(trip_id: int):
     active_orders = [order for _, order in rows if order.order_status in ACTIVE_ORDER_STATUSES]
     if not active_orders or any(order.order_status != "PREPARING" for order in active_orders):
         return jsonify(error="All active orders must be preparing before pickup."), 409
+    if unpaid_online_orders([order.id for order in active_orders]):
+        db.session.rollback()
+        return jsonify(error="This trip contains an unpaid online order."), 409
     now = datetime.now(UTC).replace(tzinfo=None)
     for order in active_orders:
         order.order_status = "OUT_FOR_DELIVERY"
@@ -438,16 +459,25 @@ def deliver_rider_order(trip_id: int):
     if next_drop is None or next_drop.id != order_id:
         return jsonify(error="Deliver the next drop in the route first."), 409
 
-    payment = db.session.execute(
-        db.select(Payment).where(Payment.order_id == order_id).with_for_update()
-    ).scalar_one_or_none()
-    if payment is None or payment.payment_method != "COD" or payment.payment_status != "PENDING":
+    payment = lock_payment(order_id)
+    collect_cash = (
+        payment is not None
+        and payment.payment_method == "COD"
+        and payment.payment_status == "PENDING"
+    )
+    prepaid = (
+        payment is not None
+        and payment.payment_method == "ONLINE"
+        and payment.payment_status == "PAID"
+    )
+    if not collect_cash and not prepaid:
         return jsonify(error="This order does not have a pending payment to collect."), 409
 
     now = datetime.now(UTC).replace(tzinfo=None)
     next_drop.order_status = "DELIVERED"
-    payment.payment_status = "PAID"
-    payment.paid_at = now
+    if collect_cash:
+        payment.payment_status = "PAID"
+        payment.paid_at = now
     db.session.add(
         OrderStatusHistory(
             order_id=next_drop.id,
@@ -455,7 +485,11 @@ def deliver_rider_order(trip_id: int):
             from_status="OUT_FOR_DELIVERY",
             to_status="DELIVERED",
             changed_at=now,
-            note="Rider completed the delivery and collected payment.",
+            note=(
+                "Rider completed the delivery and collected payment."
+                if collect_cash
+                else "Rider completed the delivery of a prepaid order."
+            ),
         )
     )
     if all(order.order_status in {"DELIVERED", "CANCELLED"} for _, order in rows):
@@ -463,6 +497,10 @@ def deliver_rider_order(trip_id: int):
         trip.completed_at = now
     db.session.commit()
     return jsonify(
-        order={"id": next_drop.id, "status": next_drop.order_status},
+        order={
+            "id": next_drop.id,
+            "status": next_drop.order_status,
+            "paymentMethod": payment.payment_method,
+        },
         trip={"id": trip.id, "status": trip.trip_status},
     )

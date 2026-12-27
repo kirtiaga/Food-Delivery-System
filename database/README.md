@@ -19,6 +19,7 @@ sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\009_customer_reviews_restaurant_index.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\010_saver_active_capacity.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\011_rider_single_active_trip.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\012_account_notifications_payments.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\001_demo_data.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\002_indian_state_restaurants.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\003_indian_capitals_and_major_cities.sql
@@ -30,6 +31,7 @@ sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\006_c
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\008_auth_ordering_schema_compatibility.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\009_customer_reviews_restaurant_index.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\010_saver_active_capacity.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\012_account_notifications_payments.sql
 ```
 
 Replace `<server-instance>` with the SQL Server instance configured on your
@@ -86,6 +88,16 @@ data contains duplicates, the migration stops without changing data. Resolve the
 duplicates and rerun it. Apply both migrations during a low-traffic period on
 large databases.
 
+Migration 012 adds `Users.CredentialVersion`, `PasswordResetTokens`,
+`Notifications`, and `StripePayments`. Password reset tokens are stored only as
+hashes. Existing users start with credential version 0, preserving their current
+sessions until they reset their password. The migration replaces
+`UQ_MenuItems_Restaurant_Name` with the filtered unique index
+`UX_MenuItems_Restaurant_Active_Name`, which enforces unique names only among
+active menu items of a restaurant. Removed items and historical order snapshots
+are retained. Apply migration 012 after 011 and before deploying the corresponding
+application version. It is transactional and skips safely if already applied.
+
 Migration 006 is required by the customer APIs under `/api/customer`: address
 list/create/update/deactivate, persistent cart read/add/update/remove/clear,
 and `POST /api/orders` for Express or Saver COD placement. Prices, delivery
@@ -125,6 +137,7 @@ The domain tables are:
 - `Restaurants`, `RestaurantUsers`, `RiderProfiles`, `MenuItems`
 - `Orders`, `OrderItems`, `Payments`, `OrderStatusHistory`, `CustomerReviews`
 - `DeliveryTrips`, `TripOrders`
+- `PasswordResetTokens`, `Notifications`, `StripePayments`
 
 `CustomerReviews` stores one rating and optional comment per order. The schema
 enforces order/customer/restaurant ownership and the 1–5 rating range; the

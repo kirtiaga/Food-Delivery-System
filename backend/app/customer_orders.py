@@ -24,6 +24,7 @@ from .models import (
     User,
 )
 from .order_support import _error
+from .payments import PaymentProviderError, cancel_order_payment, lock_payment
 from .time_utils import utc_now
 from .trip_matching import lock_trip_for_order, release_trip_without_remaining_orders
 
@@ -362,11 +363,15 @@ def cancel_customer_order(customer: User, order_id: int):
     ):
         return _error("Saver orders can only be cancelled while their trip is open.", 409)
 
-    payment = db.session.execute(
-        db.select(Payment).where(Payment.order_id == order.id).with_for_update()
-    ).scalar_one_or_none()
-    if payment is not None and payment.payment_status == "PENDING":
-        payment.payment_status = "CANCELLED"
+    payment = lock_payment(order.id)
+    try:
+        cancel_order_payment(order, payment)
+    except PaymentProviderError:
+        return _error(
+            "The payment could not be cancelled or refunded. The order was not cancelled. "
+            "Please try again.",
+            503,
+        )
     order.order_status = "CANCELLED"
     order.cancelled_at = now
     order.cancellation_reason = "Customer cancelled the order."

@@ -2,7 +2,7 @@ import os
 from collections.abc import Mapping
 from datetime import timedelta
 
-from flask import Flask, g, jsonify
+from flask import Flask, g, jsonify, request
 
 from .auth import auth_blueprint, is_token_revoked
 from .batch_preview import batch_preview_blueprint
@@ -12,12 +12,15 @@ from .customer_checkout import orders_blueprint
 from .customer_orders import customer_orders_blueprint
 from .extensions import db, jwt
 from .health import health_blueprint
+from .notifications import notifications_blueprint
 from .operations import (
     menu_items_blueprint,
     restaurant_operations_blueprint,
     restaurant_orders_blueprint,
 )
 from .ordering import ordering_blueprint
+from .password_reset import password_reset_blueprint
+from .payments import WEBHOOK_MAX_BYTES, payments_blueprint
 from .rider import rider_blueprint
 
 
@@ -47,6 +50,15 @@ def create_app(test_config: Mapping[str, object] | None = None) -> Flask:
         JWT_ACCESS_CSRF_COOKIE_PATH="/",
         JWT_REFRESH_CSRF_COOKIE_PATH="/",
         MAX_CONTENT_LENGTH=16 * 1024,
+        FRONTEND_URL=os.environ.get("FRONTEND_URL", "http://localhost:5173"),
+        SMTP_HOST=os.environ.get("SMTP_HOST", ""),
+        SMTP_PORT=os.environ.get("SMTP_PORT", "587"),
+        SMTP_USERNAME=os.environ.get("SMTP_USERNAME", ""),
+        SMTP_PASSWORD=os.environ.get("SMTP_PASSWORD", ""),
+        SMTP_FROM=os.environ.get("SMTP_FROM", ""),
+        SMTP_SECURITY=os.environ.get("SMTP_SECURITY", "starttls"),
+        STRIPE_SECRET_KEY=os.environ.get("STRIPE_SECRET_KEY", ""),
+        STRIPE_WEBHOOK_SECRET=os.environ.get("STRIPE_WEBHOOK_SECRET", ""),
     )
 
     if test_config is not None:
@@ -86,7 +98,15 @@ def create_app(test_config: Mapping[str, object] | None = None) -> Flask:
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         return response
 
+    @app.before_request
+    def allow_stripe_webhook_body():
+        if request.endpoint == "payments.stripe_webhook":
+            request.max_content_length = WEBHOOK_MAX_BYTES
+
     register_commands(app)
+    app.register_blueprint(password_reset_blueprint, url_prefix="/api/auth")
+    app.register_blueprint(notifications_blueprint, url_prefix="/api/notifications")
+    app.register_blueprint(payments_blueprint, url_prefix="/api")
     app.register_blueprint(batch_preview_blueprint, url_prefix="/api/batches")
     app.register_blueprint(menu_items_blueprint, url_prefix="/api/menu-items")
     app.register_blueprint(auth_blueprint, url_prefix="/api/auth")

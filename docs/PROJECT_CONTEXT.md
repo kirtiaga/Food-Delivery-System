@@ -255,6 +255,19 @@ Requirements:
   the replacement session
 - A login session ends 7 days after the original sign-in, regardless of refreshes
 
+## Account recovery, notifications, payments, and navigation
+
+- Users can request a single-use password reset email through configured SMTP.
+  Resetting a password revokes existing sessions for that account.
+- Signed-in users receive persistent in-app notifications for order updates.
+- Cash on delivery remains the default. When Stripe is configured, customers
+  can pay online before restaurant acceptance. Cancelling or rejecting a paid
+  online order initiates a refund. Riders collect no cash for prepaid orders.
+- Riders have a local delivery-location diagram and can copy the next address.
+  Google Maps receives a destination only after the rider explicitly confirms.
+- Menu item names are unique among active items of the same restaurant.
+  Removing an item allows its name to be reused while preserving order history.
+
 ## Testing
 
 Required coverage includes:

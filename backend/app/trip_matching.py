@@ -92,10 +92,12 @@ def _add_to_trip(
             drop_sequence=drop_sequence,
         )
     )
+    # SQL Server requires the Saver trip to remain open while adding its member.
+    db.session.flush()
     if trip.delivery_type == "SAVER" and close_when_full:
         trip.trip_status = "CLOSED"
         trip.closed_at = now
-    db.session.flush()
+        db.session.flush()
     return trip
 
 

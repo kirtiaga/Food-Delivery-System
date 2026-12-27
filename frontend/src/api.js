@@ -151,6 +151,36 @@ export function register(details) {
   });
 }
 
+export function requestPasswordReset(email) {
+  return request('/api/auth/forgot-password', {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  });
+}
+
+export function resetPassword(token, password) {
+  return request('/api/auth/reset-password', {
+    method: 'POST',
+    body: JSON.stringify({ token, password }),
+  });
+}
+
+export function getNotifications() {
+  return request('/api/notifications');
+}
+
+export function markNotificationRead(id) {
+  return request(`/api/notifications/${encodeURIComponent(id)}/read`, { method: 'POST' });
+}
+
+export function markAllNotificationsRead() {
+  return request('/api/notifications/read-all', { method: 'POST' });
+}
+
+export function startOnlinePayment(orderId) {
+  return request(`/api/orders/${encodeURIComponent(orderId)}/payment`, { method: 'POST' });
+}
+
 export function getApplications({ limit = 50, offset = 0 } = {}) {
   const query = new URLSearchParams({ limit: String(limit), offset: String(offset) });
   return request(`/api/auth/applications?${query}`);
@@ -233,8 +263,8 @@ export function checkDeliveryBatch(addressId) {
   return jsonRequest('/api/batches/check', 'POST', { addressId });
 }
 
-export function placeCustomerOrder(addressId, deliveryType, expectedTotal) {
-  const body = { addressId, deliveryType, paymentMethod: 'COD' };
+export function placeCustomerOrder(addressId, deliveryType, expectedTotal, paymentMethod = 'COD') {
+  const body = { addressId, deliveryType, paymentMethod };
   if (expectedTotal !== undefined) body.expectedTotal = expectedTotal;
   return jsonRequest('/api/orders', 'POST', body);
 }

@@ -3,6 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import App from './App.jsx';
 
+// Notification behavior is covered separately in AccountFeatures.test.jsx.
+vi.mock('./api.js', async (importOriginal) => ({
+  ...(await importOriginal()),
+  getNotifications: async () => ({ notifications: [], unreadCount: 0 }),
+}));
+
 function jsonResponse(body, status = 200) {
   return {
     ok: status >= 200 && status < 300,

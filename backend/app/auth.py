@@ -38,13 +38,19 @@ RESTAURANT_NAME_MAX_LENGTH = 150
 ADDRESS_MAX_LENGTH = 500
 CITY_NAME_MAX_LENGTH = 100
 STATE_PROVINCE_MAX_LENGTH = 100
-AUTH_RATE_LIMITS = {"login": (5, 900), "register": (10, 3600)}
+AUTH_RATE_LIMITS = {
+    "login": (5, 900),
+    "register": (10, 3600),
+    "forgot-password": (5, 900),
+    "reset-password": (10, 900),
+}
 SESSION_MAX_LIFETIME = timedelta(days=7)
 REFRESH_REUSE_GRACE_PERIOD = timedelta(seconds=10)
 
 
 def _auth_rate_limit(endpoint: str):
-    limit, window_seconds = current_app.config.get("AUTH_RATE_LIMITS", AUTH_RATE_LIMITS)[endpoint]
+    configured_limits = current_app.config.get("AUTH_RATE_LIMITS", AUTH_RATE_LIMITS)
+    limit, window_seconds = configured_limits.get(endpoint, AUTH_RATE_LIMITS[endpoint])
     now = datetime.now(UTC).replace(tzinfo=None)
     client_address = request.remote_addr or "unknown"
     key = hashlib.sha256(f"{endpoint}:{client_address}".encode()).hexdigest()
@@ -136,7 +142,15 @@ def _session_response(
         session = (str(uuid.uuid4()), int((now + SESSION_MAX_LIFETIME).timestamp()))
     session_id, session_expires_at = session
     remaining = session_expires_at - int(now.timestamp())
-    claims = {"sid": session_id, "session_exp": session_expires_at}
+    credential_version = user.credential_version or 0
+    if not is_new_session:
+        # A refresh must never upgrade a session to credentials created by a later reset.
+        credential_version = get_jwt().get("credential_version", 0)
+    claims = {
+        "sid": session_id,
+        "session_exp": session_expires_at,
+        "credential_version": credential_version,
+    }
 
     access_seconds = _cookie_max_age("JWT_ACCESS_TOKEN_EXPIRES")
     refresh_seconds = _cookie_max_age("JWT_REFRESH_TOKEN_EXPIRES")
@@ -171,9 +185,12 @@ def current_user_from_token() -> User | None:
         return None
 
     user = db.session.get(User, user_id)
-    return (
-        user if user is not None and user.is_active and user.approval_status == "APPROVED" else None
-    )
+    if user is None or not user.is_active or user.approval_status != "APPROVED":
+        return None
+    version = get_jwt().get("credential_version", 0)
+    if type(version) is not int or version != (user.credential_version or 0):
+        return None
+    return user
 
 
 def _revoked_jwt_from_claims(claims: dict[str, Any]) -> RevokedJWT | None:
@@ -277,10 +294,24 @@ def is_token_revoked(claims: dict[str, Any]) -> bool:
         ).scalars()
     )
     if not revoked:
-        return False
+        return _credentials_changed(claims)
     if claims.get("type") == "refresh" and jti in revoked and session_id not in revoked:
         g.refresh_reuse_grace = _handle_refresh_reuse(claims)
     return True
+
+
+def _credentials_changed(claims: dict[str, Any]) -> bool:
+    try:
+        user_id = int(claims.get("sub"))
+    except (TypeError, ValueError):
+        return False
+    version = claims.get("credential_version", 0)
+    current_version = db.session.execute(
+        db.select(User.credential_version).where(User.id == user_id)
+    ).scalar_one_or_none()
+    if current_version is None:
+        return False
+    return type(version) is not int or version != current_version
 
 
 def _admin_user() -> User | None:

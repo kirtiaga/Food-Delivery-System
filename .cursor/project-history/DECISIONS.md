@@ -973,3 +973,25 @@ duplicate work across multiple workers.
 manager.
 
 **Supersedes:** None
+
+## 2026-12-27 - Add account recovery, notifications, online payments, and rider navigation
+
+**Context:** The user requested the remaining improvements from the project review.
+
+**Decision:** Use configurable SMTP for password resets, persistent in-app
+notifications, and optional Stripe Checkout. Keep cash on delivery as the
+default. Show riders a local delivery diagram and share a destination with
+Google Maps only after explicit confirmation. Enforce menu name uniqueness only
+among active items.
+
+**Reason:** These choices add the requested features while preserving existing
+cash-on-delivery orders, historical menu data, and default location privacy.
+
+**Alternatives rejected:** Requiring external providers for core ordering would
+prevent unconfigured deployments from working. Automatically sending locations
+to mapping services would disclose customer addresses without confirmation.
+
+**Consequences:** Deploy migration 012 before the application. Configure SMTP
+and Stripe to enable those optional features.
+
+**Supersedes:** Previous cash-on-delivery-only payment behavior, partially.

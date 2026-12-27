@@ -127,7 +127,9 @@ temporary limitations.
 
 ## Split the remaining frontend application file
 
-- Status: deferred
+- Status: complete
+- Completed: 2026-12-27
+- Resolution: `frontend/src/App.jsx` now contains routing; pages and shared context are in separate files.
 - Added: 2026-12-27
 - Affected area: `frontend/src/App.jsx`
 - Reason: Confirmation, history, restaurant batch, and delivery preview
@@ -139,7 +141,9 @@ temporary limitations.
 
 ## Optional features requiring external services
 
-- Status: deferred
+- Status: complete
+- Completed: 2026-12-27
+- Resolution: Implemented in-app notifications, optional SMTP password recovery, and optional Stripe online payments. Deployment configuration is tracked separately.
 - Added: 2026-12-27
 - Affected area: Password recovery, notifications, online payments
 - Reason: These optional features require selecting and configuring email,
@@ -149,3 +153,26 @@ temporary limitations.
   implementing these features.
 - Workaround: Customers and operators can use the existing sign-in, polling,
   and cash-on-delivery flows.
+
+## Deploy migration 012 and configure optional providers
+
+- Status: open
+- Added: 2026-12-27
+- Affected area: SQL Server deployment, password recovery, online payments
+- Reason: The application requires migration 012. Password reset emails and
+  online payments require SMTP and Stripe credentials that are not configured.
+- Needed next step: Apply migration 012 after 011, set `FRONTEND_URL`, and
+  configure SMTP and Stripe webhooks as described in `README.md`.
+- Workaround: Customers can continue to use cash on delivery.
+
+## Abandoned unpaid online orders
+
+- Status: open
+- Added: 2026-12-27
+- Affected area: Online payments and Saver batches
+- Reason: An unpaid online order remains placed until the customer pays or
+  cancels it, or the restaurant rejects it. It can delay other orders in the
+  same Saver batch.
+- Needed next step: Decide whether to cancel unpaid online orders automatically
+  after a timeout.
+- Workaround: The restaurant can reject the unpaid order.

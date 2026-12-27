@@ -1,0 +1,90 @@
+import { useCallback, useEffect, useState } from 'react';
+import { SESSION_EXPIRED_EVENT, getCurrentUser, login, logout, register } from '../api.js';
+import { AuthContext, CityContext } from './appContexts.js';
+
+export function CityProvider({ children }) {
+  const [selectedCity, setSelectedCity] = useState(
+    () => sessionStorage.getItem('customer-city') || '',
+  );
+  const chooseCity = useCallback((city) => {
+    const normalizedCity = city.trim();
+    setSelectedCity(normalizedCity);
+    if (normalizedCity) sessionStorage.setItem('customer-city', normalizedCity);
+    else sessionStorage.removeItem('customer-city');
+  }, []);
+  return (
+    <CityContext.Provider value={{ selectedCity, chooseCity }}>{children}</CityContext.Provider>
+  );
+}
+
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [sessionError, setSessionError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    getCurrentUser()
+      .then((currentUser) => {
+        if (active) {
+          setUser(currentUser);
+        }
+      })
+      .catch((error) => {
+        if (active) {
+          setUser(null);
+          setSessionError(error.message);
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    function expireSession() {
+      setUser(null);
+      setSessionError('Your session has expired. Please sign in again.');
+    }
+    window.addEventListener(SESSION_EXPIRED_EVENT, expireSession);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, expireSession);
+  }, []);
+
+  async function signIn(credentials) {
+    const response = await login(credentials);
+    setSessionError('');
+    setUser(response.user);
+  }
+
+  async function signUp(details) {
+    const response = await register(details);
+    if (response.user) {
+      setUser(response.user);
+    }
+    return response;
+  }
+
+  async function signOut() {
+    await logout();
+    setUser(null);
+  }
+
+  function clearSession() {
+    setUser(null);
+    setSessionError('');
+  }
+
+  return (
+    <AuthContext.Provider
+      value={{ user, loading, sessionError, signIn, signUp, signOut, clearSession }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+}

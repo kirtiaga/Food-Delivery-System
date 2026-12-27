@@ -141,7 +141,7 @@ Rider delivery endpoints:
 - `POST /api/trips/<tripId>/pickup` - move all preparing trip orders to
   out-for-delivery
 - `POST /api/trips/<tripId>/deliver` - deliver the next drop and mark its COD
-  payment paid
+  payment paid, or complete a prepaid online order without collecting cash
 - `GET /api/rider/trips/history` - list the rider's 50 most recent completed trips
 
 Expired Saver trip scheduler:
@@ -205,7 +205,8 @@ Customer ordering endpoints (approved CUSTOMER session required):
 - `DELETE /api/customer/cart` - clear the cart
 - `POST /api/batches/check` - preview Saver batching and server-calculated
   delivery estimates for an owned address
-- `POST /api/orders` - place an Express or Saver COD order; the delivery address
+- `POST /api/orders` - place an Express or Saver order, using COD by default or
+  optional online payment; the delivery address
   must be in the restaurant's city. If optional `expectedTotal` differs from
   the current total, the server returns 409 so the customer can review the change
 
@@ -240,7 +241,8 @@ restaurant membership required):
   name, description, price, or availability for an associated restaurant;
   `PUT /api/menu-items/<menuItemId>` provides the same operation
 - `DELETE /api/restaurant/menu-items/<menuItemId>` - remove a menu item while
-  preserving existing order records
+  preserving existing order records; its name can be reused by a new or renamed
+  active item
 
 Menu prices are validated and stored by Flask. Price changes apply to future
 orders; existing orders keep their saved item-price snapshots.
@@ -251,8 +253,12 @@ orders on each eligible restaurant account, apply
 `database/seeds/004_restaurant_incoming_orders.sql` to `FoodDelivery_Test`
 after migrations 001–005 and seed 001.
 
-The browser requests location only when a customer saves a delivery address;
-coordinates are not shown as editable fields or sent to a third party. The
+The browser requests location only when a customer saves a delivery address or a
+rider asks to show their location. Coordinates are not shown as editable fields. The application does not
+automatically send addresses or coordinates to a third party. Riders can view a
+local diagram of delivery locations, copy the next address, and optionally
+calculate distance and direction from their current location. If a rider chooses
+to open Google Maps and confirms, that destination is shared with Google. The
 server validates address ownership and current menu availability, calculates
 the order total and delivery fee, stores order-time snapshots and payment
 state, and creates an Express trip or joins/opens an eligible Saver trip.
@@ -287,6 +293,60 @@ Run backend tests with:
 ```powershell
 .venv\Scripts\python.exe -m pytest
 ```
+
+## Password reset, notifications, and online payments
+
+Apply `database/migrations/012_account_notifications_payments.sql` before
+deploying these features.
+
+### Password reset
+
+Set `SMTP_HOST` and `SMTP_FROM` to enable password reset emails. `SMTP_PORT`
+defaults to `587`. Set both `SMTP_USERNAME` and `SMTP_PASSWORD` when the mail
+server requires authentication. `SMTP_SECURITY` defaults to `starttls`; use
+`ssl` for implicit TLS, or explicitly set `none` only for a trusted local mail
+server. `FRONTEND_URL` defaults to `http://localhost:5173` and determines the
+base of password reset and payment return links.
+
+- `POST /api/auth/forgot-password` with `{"email": "..."}` returns the same
+  message whether or not the account exists, or 503 if email is not configured.
+- `POST /api/auth/reset-password` with `{"token": "...", "password": "..."}`
+  consumes a single-use token that expires after 30 minutes and signs out all
+  existing sessions for that user. The email link is
+  `FRONTEND_URL/reset-password#token=...`.
+
+Both password reset endpoints are rate limited.
+
+### Notifications
+
+The backend stores notifications for the customer, restaurant staff, and assigned
+rider when an order changes status or a rider is assigned.
+
+- `GET /api/notifications` returns the signed-in user's 30 newest notifications
+  and unread count.
+- `POST /api/notifications/<id>/read` marks one owned notification as read.
+- `POST /api/notifications/read-all` marks all of the user's notifications as read.
+
+### Online payments
+
+Cash on delivery remains the default. Set both `STRIPE_SECRET_KEY` and
+`STRIPE_WEBHOOK_SECRET` to enable Stripe Checkout in INR.
+`GET /api/customer/cart` then returns
+`configuration.onlinePaymentsEnabled: true`, and `POST /api/orders` accepts
+`paymentMethod` as `COD` or `ONLINE`.
+
+- `POST /api/orders/<orderId>/payment` creates or reuses a Stripe Checkout
+  Session for the customer's unpaid online order and returns its `url`.
+- `POST /api/payments/stripe/webhook` receives signed Stripe events. Configure
+  a Stripe webhook for `checkout.session.completed` and
+  `checkout.session.async_payment_succeeded`.
+
+Only a verified webhook or a server-side Stripe check during cancellation
+confirms an online payment; browser redirects do not. Restaurants and riders
+cannot proceed with unpaid online orders. Cancelling or rejecting an order
+expires its unpaid checkout or refunds its paid online payment. If Stripe is
+unavailable during cancellation, the request returns 503 and the order remains
+unchanged so the request can be retried.
 
 ## Available npm commands
 
@@ -327,8 +387,20 @@ already active Flask foundation work.
 
 GitHub Actions runs backend and frontend checks for pull requests and for pushes
 to `dev` and `main`. The workflow is defined in `.github/workflows/ci.yml`.
-Backend tests use an isolated test database; apply and verify SQL Server
-migrations separately using [database/README.md](database/README.md).
+The default backend tests use an isolated SQLite database. A separate SQL Server
+job starts a disposable SQL Server container, applies all migrations, loads demo
+data, runs the database checks, and runs API integration tests.
+
+To run the API integration tests locally, apply every migration to a dedicated
+database whose name starts with `FoodDelivery_CI`, set `SQLSERVER_TEST_URL` to its
+SQLAlchemy connection URL, and run:
+
+```powershell
+.venv\Scripts\python.exe -m pytest -p no:cacheprovider -q backend/tests/test_sqlserver_integration.py
+```
+
+These tests delete all application data in that dedicated database before and
+after each test. They are skipped when `SQLSERVER_TEST_URL` is unset.
 
 `backend/tests/test_full_order_lifecycle.py` verifies Express and Saver orders
 from customer checkout through restaurant preparation, rider delivery, cash

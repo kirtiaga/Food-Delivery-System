@@ -94,7 +94,8 @@ Build a backend-driven food delivery application with:
 - Rider delivery operations
 - Express and Saver delivery
 - Smart batching of nearby Saver orders
-- Cash on delivery
+- Cash on delivery and optional online payments through Stripe
+- Email password recovery and in-app order notifications
 - Role-based authentication and authorization
 - Relational SQL Server persistence
 - Flask REST APIs
@@ -235,8 +236,10 @@ Only the correct role may perform a transition:
 
 Customer cancellation is allowed only while the order is `PLACED` and, for
 Saver, while the batch remains open. Restaurant rejection is allowed only for
-`PLACED`. Payment is PENDING on order creation and becomes PAID for each
-successful delivery. Cancelled or rejected orders have their payment cancelled.
+`PLACED`. Payment is PENDING on order creation. COD becomes PAID on successful
+delivery; online payment must be verified as PAID before the restaurant accepts
+the order. Cancelled or rejected orders have pending payments cancelled and
+paid online payments refunded.
 
 ## Fulfilment lifecycle
 
