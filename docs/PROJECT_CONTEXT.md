@@ -280,8 +280,8 @@ Requirements:
 - Frontend URLs are checked after the session loads. Unknown URLs, signed-out
   visits to protected pages, and pages not permitted for the user's role redirect
   to `/login`. Login, registration, and password recovery remain public.
-  A redirected signed-in user remains signed in and can return to their home page
-  or sign in with another account
+  A redirected signed-in user sees an explanation and remains signed in, with
+  options to return to their home page or sign in with another account
 
 ## Account recovery, notifications, payments, and navigation
 

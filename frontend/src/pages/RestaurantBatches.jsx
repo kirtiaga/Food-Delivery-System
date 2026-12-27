@@ -1,3 +1,5 @@
+import { orderStatusLabel, tripStatusLabel } from '../orderStatus.js';
+
 const batchActions = {
   ACCEPTED: 'Accept all orders',
   PREPARING: 'Start preparing all orders',
@@ -39,7 +41,7 @@ export function RestaurantBatches({ orders, updatingId, onChange }) {
                 {trip.deliveryType === 'SAVER' ? 'Saver batch' : 'Express trip'} #{trip.id}
               </h3>
               <p>
-                {restaurant} · {trip.status.replaceAll('_', ' ')}
+                {restaurant} · {tripStatusLabel(trip.status)}
               </p>
               <p>
                 {trip.orderCount} {trip.orderCount === 1 ? 'order' : 'orders'}
@@ -53,7 +55,7 @@ export function RestaurantBatches({ orders, updatingId, onChange }) {
               <ul>
                 {batchOrders.map((order) => (
                   <li key={order.id}>
-                    {order.orderNumber} · {order.status.replaceAll('_', ' ')}
+                    {order.orderNumber} · {orderStatusLabel(order.status)}
                   </li>
                 ))}
               </ul>

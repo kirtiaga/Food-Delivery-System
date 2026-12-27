@@ -515,11 +515,10 @@ Project decisions and work history are maintained in the `.cursor` directory:
 
 ## Git workflow
 
-For future completed features, the approved workflow is to run the applicable
-checks and review, commit on the feature branch, push it to `origin`, and open
-a PR targeting `dev`. Do not push directly to `dev` or `main`, or merge a PR
-without separate approval. This standing authorization does not apply to the
-already active Flask foundation work.
+Implement all features and bug fixes directly on `dev`. After applicable tests,
+formatting, lint, build, UI sanity checks, and review pass, commit on `dev` and
+push to `origin/dev`. Pushing to `main` and force-pushing are not authorized by
+this workflow.
 
 ## Continuous integration
 

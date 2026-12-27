@@ -1275,3 +1275,17 @@ and Stripe to enable those optional features.
 **Consequences:** Migration 016 must be applied before deploying this version. Customers can refresh legacy addresses. Email delivery is at least once if a process stops after SMTP accepts a message and before the database records success.
 
 **Supersedes:** None
+
+## 2026-12-28 - Work and publish changes directly on dev
+
+**Context:** The user requested that sanity checks run on `dev` in the main project folder and that all future code go directly into `dev` after proper testing and sanity checks.
+
+**Decision:** Implement all features and fixes directly on `dev`. After tests, formatting, lint, build, applicable UI sanity checks, and review pass, commit on `dev` and push to `origin/dev`.
+
+**Reason:** The user wants one development branch and wants the main project folder to run that branch.
+
+**Alternatives rejected:** Creating feature branches and pull requests for every change conflicts with the user's latest instruction.
+
+**Consequences:** `main` still requires separate release approval. Force pushes remain prohibited. Failed checks prevent publishing.
+
+**Supersedes:** Previous default workflow requiring feature or bug-fix branches and pull requests for changes to `dev`.

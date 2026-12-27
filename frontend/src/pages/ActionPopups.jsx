@@ -47,7 +47,7 @@ export function ActionPopups() {
     const recent = [];
 
     function add(event) {
-      const { type, title, message } = event.detail;
+      const { type, title, message, reset } = event.detail;
       const now = Date.now();
       const duplicate =
         type === 'error' &&
@@ -58,8 +58,13 @@ export function ActionPopups() {
       recent.push({ type, message, time: now });
       while (recent.length > 10) recent.shift();
       setPopups((current) => {
-        const remaining =
-          type === 'success' ? current.filter((popup) => popup.type !== 'error') : current;
+        const remaining = reset
+          ? []
+          : current.filter(
+              (popup) =>
+                !(type === 'success' && popup.type === 'error') &&
+                !(popup.type === type && popup.title === title && popup.message === message),
+            );
         return [...remaining, { id: ++nextId, type, title, message }].slice(-3);
       });
     }
@@ -130,7 +135,7 @@ export function ActionPopups() {
         if (!message) continue;
         // Background polling can display errors long after the last action.
         if (Date.now() - current.time > 3000 && !/location/i.test(message)) continue;
-        showFeedback('error', 'Request failed', message);
+        showFeedback('error', 'Something went wrong', message);
         break;
       }
     });

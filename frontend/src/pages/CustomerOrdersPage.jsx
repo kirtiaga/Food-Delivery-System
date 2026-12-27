@@ -1,4 +1,5 @@
 import { NewAccountTab } from './NewAccountTab.jsx';
+import { SignOutButton } from './SignOutButton.jsx';
 import { ThemeSelector } from './ThemeSelector.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
@@ -11,7 +12,12 @@ import { cancelCustomerOrder, getCustomerOrder, getCustomerOrders } from '../api
 import { useAuth } from '../context/appContexts.js';
 import { LoadingState } from './SharedLayout.jsx';
 import { usePolling } from '../usePolling.js';
-import { orderStatusLabel } from '../orderStatus.js';
+import {
+  deliveryTypeLabel,
+  orderStatusLabel,
+  paymentLabel,
+  tripStatusLabel,
+} from '../orderStatus.js';
 import { OrderProgress } from './OrderProgress.jsx';
 import './order-menu-ui.css';
 
@@ -124,11 +130,15 @@ export function CustomerOrdersPage() {
           <span>Food Delivery</span>
         </Link>
         <div className="header-actions">
+          <Link className="secondary-button button-link" to="/checkout">
+            Cart and checkout
+          </Link>
           <Link className="secondary-button button-link" to="/orders">
             My orders
           </Link>
           <NewAccountTab />
           <ThemeSelector />
+          <SignOutButton />
         </div>
       </header>
       <section className="customer-orders-panel">
@@ -183,7 +193,7 @@ export function CustomerOrdersPage() {
               <header className="customer-order-heading">
                 <div>
                   <p className="eyebrow">
-                    {order.restaurant} · {order.deliveryType}
+                    {order.restaurant} · {deliveryTypeLabel(order.deliveryType)}
                   </p>
                   <h2>Order {order.orderNumber}</h2>
                   <p className="restaurant-order-meta">
@@ -213,8 +223,8 @@ export function CustomerOrdersPage() {
               {order.deliveryType === 'SAVER' && order.trip && (
                 <section className="customer-trip-summary" aria-label="Saver trip status">
                   <div>
-                    <p className="eyebrow">Saver trip</p>
-                    <strong>{order.trip.status.replaceAll('_', ' ')}</strong>
+                    <p className="eyebrow">Saver delivery</p>
+                    <strong>{tripStatusLabel(order.trip.status)}</strong>
                   </div>
                   <div>
                     <span>Orders in trip</span>
@@ -238,9 +248,7 @@ export function CustomerOrdersPage() {
                 </div>
                 <div>
                   <h3>Payment</h3>
-                  <p>
-                    {order.paymentMethod} · {order.paymentStatus}
-                  </p>
+                  <p>{paymentLabel(order.paymentMethod, order.paymentStatus)}</p>
                   <OnlinePayment
                     key={order.id}
                     order={order}
@@ -302,7 +310,11 @@ export function CustomerOrdersPage() {
                 <span className="customer-order-list-main">
                   <strong>{entry.restaurant}</strong>
                   <small>
-                    Order {entry.orderNumber} · {entry.deliveryType}
+                    <span className="order-number">Order {entry.orderNumber}</span>
+                    <span className="order-delivery-separator"> · </span>
+                    <span className="order-delivery-type">
+                      {deliveryTypeLabel(entry.deliveryType)}
+                    </span>
                   </small>
                   {entry.placedAt && <small>{new Date(entry.placedAt).toLocaleString()}</small>}
                 </span>

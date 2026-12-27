@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { usePolling } from '../usePolling.js';
-import { orderStatusLabel } from '../orderStatus.js';
+import { deliveryTypeLabel, orderStatusLabel } from '../orderStatus.js';
 import { LocationPrecision } from './LocationPrecision.jsx';
 import { ConfirmAction } from './ConfirmAction.jsx';
 import { HistoryPanel } from './HistoryPanel.jsx';
@@ -103,7 +103,13 @@ export function RiderWorkspace() {
         <div>
           <p className="eyebrow">Rider workspace</p>
           <h1 id="rider-workspace-title">Your delivery trips</h1>
-          <p className="intro">Go available to see prepared orders and deliver them.</p>
+          <p className="intro">
+            {currentTrip
+              ? 'Complete your current delivery before accepting another trip.'
+              : available
+                ? 'Choose a prepared delivery trip to start delivering.'
+                : 'Go available to see prepared orders and deliver them.'}
+          </p>
         </div>
         <button
           aria-pressed={available}
@@ -115,7 +121,7 @@ export function RiderWorkspace() {
           }}
           type="button"
         >
-          {available ? 'Go offline' : 'Go available'}
+          {currentTrip ? 'Delivery in progress' : available ? 'Go offline' : 'Go available'}
         </button>
       </div>
       {actionError && (
@@ -150,7 +156,7 @@ export function RiderWorkspace() {
         <article className="rider-trip-card">
           <header className="rider-trip-header">
             <div>
-              <p className="eyebrow">{currentTrip.deliveryType} delivery</p>
+              <p className="eyebrow">{deliveryTypeLabel(currentTrip.deliveryType)} delivery</p>
               <h2>{currentTrip.restaurant}</h2>
               {currentTrip.restaurantAddress && (
                 <p className="restaurant-order-meta">
@@ -243,7 +249,7 @@ export function RiderWorkspace() {
               <header className="rider-trip-header">
                 <div>
                   <p className="eyebrow">
-                    {trip.deliveryType} delivery ·{' '}
+                    {deliveryTypeLabel(trip.deliveryType)} delivery ·{' '}
                     {trip.orders.filter((order) => order.status !== 'CANCELLED').length}{' '}
                     {trip.orders.filter((order) => order.status !== 'CANCELLED').length === 1
                       ? 'drop'

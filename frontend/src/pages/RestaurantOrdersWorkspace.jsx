@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { usePolling } from '../usePolling.js';
+import { deliveryTypeLabel, orderStatusLabel } from '../orderStatus.js';
 import { LocationPrecision } from './LocationPrecision.jsx';
 import { ConfirmAction } from './ConfirmAction.jsx';
 import { RestaurantBatches } from './RestaurantBatches.jsx';
@@ -121,12 +122,12 @@ export function RestaurantOrdersWorkspace() {
                   <p className="eyebrow">{order.restaurant}</p>
                   <h2>Order {order.orderNumber}</h2>
                   <p className="restaurant-order-meta">
-                    {order.deliveryType} · {order.deliveryCity} ·{' '}
+                    {deliveryTypeLabel(order.deliveryType)} · {order.deliveryCity} ·{' '}
                     {new Date(order.placedAt).toLocaleString()}
                   </p>
                 </div>
                 <span className={`order-status status-${order.status.toLowerCase()}`}>
-                  {order.status === 'CANCELLED' ? 'Rejected' : order.status}
+                  {order.status === 'CANCELLED' ? 'Rejected' : orderStatusLabel(order.status)}
                 </span>
               </header>
               <ul className="restaurant-order-items">

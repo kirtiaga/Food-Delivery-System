@@ -166,7 +166,7 @@ describe('authentication screens', () => {
     expect(globalThis.fetch.mock.calls.some(([url]) => url.endsWith('/cancel'))).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'Cancel order' }));
     fireEvent.click(screen.getByRole('button', { name: 'Yes, cancel order' }));
-    expect(await screen.findByText('CANCELLED', { selector: '.order-status' })).toBeVisible();
+    expect(await screen.findByText('Cancelled', { selector: '.order-status' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Cancel order' })).not.toBeInTheDocument();
   });
 
@@ -260,10 +260,10 @@ describe('authentication screens', () => {
     expect(await screen.findByRole('heading', { name: 'Order FD-ORDER-7' })).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Refresh order' }));
     fireEvent.click(screen.getByRole('button', { name: 'Refresh order' }));
-    expect(await screen.findByText('DELIVERED', { selector: '.order-status' })).toBeVisible();
+    expect(await screen.findByText('Delivered', { selector: '.order-status' })).toBeVisible();
     await act(async () => resolveOlderRequest(orderResponse('PLACED')));
 
-    expect(screen.getByText('DELIVERED', { selector: '.order-status' })).toBeVisible();
+    expect(screen.getByText('Delivered', { selector: '.order-status' })).toBeVisible();
   });
 
   it('lets a customer retry and review a delivered order', async () => {
@@ -1196,11 +1196,11 @@ describe('authentication screens', () => {
     window.history.pushState({}, '', '/restaurants/7');
     render(<App />);
 
-    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'This page is unavailable' })).toBeVisible();
     expect(window.location.pathname).toBe('/login');
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'You do not have permission to access this page.',
-    );
+    expect(
+      screen.getByText(/Your account does not have permission to view this page/),
+    ).toBeVisible();
     expect(globalThis.fetch.mock.calls.some(([url]) => url.includes('/api/restaurants/'))).toBe(
       false,
     );

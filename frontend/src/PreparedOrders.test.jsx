@@ -134,7 +134,11 @@ describe('prepared order workflow', () => {
     render(<RiderWorkspace />);
     fireEvent.click(await screen.findByRole('button', { name: 'Confirm pickup' }));
     await waitFor(() => expect(api.pickupRiderTrip).toHaveBeenCalledWith(5));
-    expect(await screen.findAllByText('ON THE WAY')).toHaveLength(2);
+    await waitFor(() => {
+      const drops = document.querySelectorAll('.rider-drop');
+      expect([...drops].filter((drop) => drop.textContent.includes('On the way'))).toHaveLength(2);
+    });
+    expect(document.querySelector('.rider-trip-header')).toHaveTextContent('On the way');
   });
 
   it('shows the customer the complete progress and hides it for cancelled orders', () => {

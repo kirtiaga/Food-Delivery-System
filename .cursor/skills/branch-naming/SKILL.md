@@ -9,6 +9,11 @@ description: >-
 
 Follow this skill whenever creating or renaming a Git branch.
 
+As of 2026-12-28, the default workflow is to implement, test, commit, and push
+all changes directly on `dev`, as described in
+[the mandatory workflow](../mandatory-skill/SKILL.md). The instructions below
+apply only when the user explicitly requests a separate branch.
+
 ## Branch prefixes
 
 Use these prefixes:

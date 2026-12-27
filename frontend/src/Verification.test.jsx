@@ -226,7 +226,7 @@ describe('rider verification', () => {
 
     window.history.pushState({}, '', '/orders');
     const firstView = render(<App />);
-    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'This page is unavailable' })).toBeVisible();
     expect(window.location.pathname).toBe('/login');
     expect(globalThis.fetch.mock.calls.some(([url]) => url === '/api/notifications')).toBe(false);
     firstView.unmount();

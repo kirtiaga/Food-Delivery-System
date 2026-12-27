@@ -91,8 +91,7 @@ body:has(.notifications) {
 .rider-route-map {
   display: block;
   width: 100%;
-  max-width: 520px;
-  height: auto;
+  height: 240px;
   background: #eaf5f1;
   border-radius: 10px;
 }

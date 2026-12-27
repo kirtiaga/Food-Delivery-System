@@ -16,13 +16,15 @@ export function clearInteraction() {
   interaction = null;
 }
 
-export function showFeedback(type, title, message) {
+export function showFeedback(type, title, message, reset = false) {
   if (typeof window === 'undefined') return;
   if (interaction) {
     interaction.notified = true;
     if (type === 'error') interaction.failed = true;
   }
-  window.dispatchEvent(new CustomEvent(FEEDBACK_EVENT, { detail: { type, title, message } }));
+  window.dispatchEvent(
+    new CustomEvent(FEEDBACK_EVENT, { detail: { type, title, message, reset } }),
+  );
 }
 
 function bodyOf(options) {
@@ -47,7 +49,7 @@ function successMessage(path, method, options, result) {
   if (path === '/api/auth/register') {
     return result?.status === 'PENDING'
       ? [
-          'Request accepted',
+          'Application submitted',
           result.role === 'RIDER'
             ? 'Your rider account was created. Sign in to upload your documents.'
             : 'Your application was submitted and is waiting for admin approval.',
@@ -56,7 +58,7 @@ function successMessage(path, method, options, result) {
   }
   if (path === '/api/auth/logout') return ['Signed out', 'You have signed out successfully.'];
   if (path === '/api/auth/forgot-password') {
-    return ['Request accepted', 'If an account exists for that email, a reset link has been sent.'];
+    return ['Check your email', 'If an account exists for that email, a reset link has been sent.'];
   }
   if (path === '/api/auth/reset-password') {
     return ['Password updated', 'You can now sign in with your new password.'];
@@ -70,7 +72,7 @@ function successMessage(path, method, options, result) {
     return ['Document uploaded', 'Your document was uploaded successfully.'];
   }
   if (path === '/api/verification/submit') {
-    return ['Request accepted', 'Your documents were sent to the admin for review.'];
+    return ['Documents submitted', 'Your documents were sent to the admin for review.'];
   }
   if (path === '/api/verification/reopen') {
     return ['Application reopened', 'You can now update and resubmit your documents.'];
@@ -84,7 +86,7 @@ function successMessage(path, method, options, result) {
   if (path.startsWith('/api/customer/cart')) {
     if (method === 'POST') return ['Added to cart', 'The item was added to your cart.'];
     if (method === 'DELETE')
-      return ['Cart updated', 'The requested items were removed from your cart.'];
+      return ['Cart updated', 'The selected items were removed from your cart.'];
     return ['Cart updated', 'Your cart was updated successfully.'];
   }
   if (path.startsWith('/api/customer/addresses')) {
@@ -124,7 +126,7 @@ function successMessage(path, method, options, result) {
   if (/\/status$/.test(path)) {
     return ['Status updated', 'The status was updated successfully.'];
   }
-  return ['Request accepted', 'Your request was completed successfully.'];
+  return ['Done', 'Your changes were saved successfully.'];
 }
 
 function failureTitle(path, method) {
@@ -134,7 +136,7 @@ function failureTitle(path, method) {
   if (path.startsWith('/api/verification/documents/')) return 'Upload failed';
   if (path === '/api/orders' && method === 'POST') return 'Order failed';
   if (method === 'GET') return 'Could not load information';
-  return 'Request failed';
+  return 'Something went wrong';
 }
 
 export function trackRequest(path, options = {}) {
@@ -160,8 +162,8 @@ export function trackRequest(path, options = {}) {
             new CustomEvent(FEEDBACK_EVENT, {
               detail: {
                 type: 'success',
-                title: 'Information loaded',
-                message: 'The latest information was loaded successfully.',
+                title: 'Updated',
+                message: 'You are seeing the latest information.',
               },
             }),
           );
@@ -169,7 +171,7 @@ export function trackRequest(path, options = {}) {
         return;
       }
       const [title, message] = successMessage(cleanPath, method, options, result);
-      showFeedback('success', title, message);
+      showFeedback('success', title, message, cleanPath === '/api/auth/logout');
     },
     failure(error) {
       if (error?.name === 'AbortError') return;

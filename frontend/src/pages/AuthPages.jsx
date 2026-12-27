@@ -12,9 +12,33 @@ export function LoginPage() {
   const [signedIn, setSignedIn] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [switchAccount, setSwitchAccount] = useState(false);
 
   if (loading) {
     return <LoadingState />;
+  }
+  if (user && accessMessage && !signedIn && !switchAccount) {
+    const unknown = location.state?.routeAccessIssue === 'unknown';
+    return (
+      <AuthLayout
+        eyebrow={unknown ? 'Page not found' : 'Access restricted'}
+        title={unknown ? 'We couldn’t find this page' : 'This page is unavailable'}
+        description={
+          unknown
+            ? 'Check the address or return to your home page. You are still signed in.'
+            : 'Your account does not have permission to view this page. You are still signed in.'
+        }
+      >
+        <Link className="primary-button button-link" to="/" replace>
+          Go to your home page
+        </Link>
+        <p className="auth-switch">
+          <button className="secondary-button" type="button" onClick={() => setSwitchAccount(true)}>
+            Sign in with another account
+          </button>
+        </p>
+      </AuthLayout>
+    );
   }
   if (user && (!accessMessage || signedIn)) {
     return <Navigate to="/" replace />;

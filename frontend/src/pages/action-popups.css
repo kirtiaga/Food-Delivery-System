@@ -1,7 +1,7 @@
 .action-popups {
   position: fixed;
-  top: 20px;
-  right: 20px;
+  bottom: 20px;
+  left: 20px;
   z-index: 1000;
   display: flex;
   flex-direction: column;
@@ -161,8 +161,10 @@ html[data-theme='dark'] .action-popup-error .action-popup-progress-bar {
 
 @media (max-width: 600px) {
   .action-popups {
-    top: 12px;
-    right: 12px;
+    bottom: 76px;
+    left: 50%;
+    transform: translateX(-50%);
+    max-height: calc(100vh - 100px);
   }
 }
 

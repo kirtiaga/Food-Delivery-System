@@ -41,12 +41,35 @@ Rules:
 4. If a requested task conflicts with a skill, stop and ask before proceeding.
 5. Re-read project skills after the task scope changes.
 
+## Current workflow: work directly on dev
+
+On 2026-12-28, the user instructed that all changes go directly into `dev`.
+This section supersedes the feature-branch and pull-request workflow below.
+
+1. Work in the main project folder on `dev`, updated from `origin/dev` with a
+   fast-forward only. Preserve any existing local changes.
+2. Implement features and fixes directly on `dev`. Do not create a feature
+   branch unless the user explicitly requests one.
+3. Run applicable tests, formatting, lint, and build checks. Perform a UI sanity
+   check for user-visible changes and review the final diff.
+4. After all applicable checks pass, commit the completed change on `dev` and
+   push it to `origin/dev`.
+
+This standing authorization applies to completed features and bug fixes. If a
+required check fails or cannot run, stop and ask the user before committing or
+pushing. Never commit secrets, force-push, or push to `main` without separate
+explicit permission.
+
 ## Permission gate
 
 Never commit or push to GitHub or any remote repository without the user's
-explicit permission, except for the standing feature PR authorization below.
+explicit permission, except for the current direct-to-`dev` authorization above
+and the previous feature PR authorization below.
 
-### Standing authorization for future feature PRs
+### Previous authorization for feature PRs
+
+The following previous workflow applies only if the user explicitly requests
+working through a separate feature branch and pull request.
 
 The user has authorized the following workflow for **future completed
 features**, after applicable required checks pass and the final diff is
@@ -143,8 +166,8 @@ conflict and ask for a decision instead of guessing.
 
 Only create a commit after:
 
-1. The user explicitly permits the commit or the standing feature PR
-   authorization applies.
+1. The user explicitly permits the commit, the direct-to-`dev` authorization
+   applies, or the standing feature PR authorization applies.
 2. The relevant project skills have been followed.
 3. Tests and validation have been run or limitations are clearly reported.
 4. The diff has been reviewed.
@@ -156,10 +179,11 @@ Use a focused commit message that describes the change.
 
 Only push after:
 
-1. The user explicitly permits pushing or the standing feature PR
-   authorization applies.
-2. The user has confirmed the destination and remote, or the standing feature
-   PR authorization specifies feature branch to `origin`.
+1. The user explicitly permits pushing, the direct-to-`dev` authorization
+   applies, or the standing feature PR authorization applies.
+2. The user has confirmed the destination and remote, the direct-to-`dev`
+   authorization specifies `origin/dev`, or the standing feature PR
+   authorization specifies feature branch to `origin`.
 3. The commit is complete and validated.
 4. The repository has no unexpected user changes that would be overwritten.
 
@@ -168,7 +192,8 @@ the target branch.
 
 ## Branch promotion flow
 
-For feature and bug-fix work, follow this sequence:
+Use the current direct-to-`dev` workflow above. The following sequence applies
+only when the user explicitly requests a separate branch:
 
 1. Create and work on `feature/<slug>` or `bugfix/<slug>`, based on the latest
    `dev` branch.

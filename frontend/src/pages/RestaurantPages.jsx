@@ -1,4 +1,5 @@
 import { NewAccountTab } from './NewAccountTab.jsx';
+import { SignOutButton } from './SignOutButton.jsx';
 import { ThemeSelector } from './ThemeSelector.jsx';
 import './order-menu-ui.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -330,11 +331,15 @@ export function RestaurantMenuPage({ user, sessionLoading, selectedCity = '', on
           <Link className="secondary-button button-link" to="/checkout">
             Cart and checkout
           </Link>
+          <Link className="secondary-button button-link" to="/orders">
+            My orders
+          </Link>
           <Link className="secondary-button button-link" to="/">
             All restaurants
           </Link>
           <NewAccountTab />
           <ThemeSelector />
+          <SignOutButton />
         </div>
       </header>
       <section aria-labelledby="restaurant-menu-heading" className="menu-panel">

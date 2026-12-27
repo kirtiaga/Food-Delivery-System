@@ -69,7 +69,7 @@ describe('action popups', () => {
       expect(screen.getByRole('button', { name: 'Refresh applications' })).toBeEnabled(),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Refresh applications' }));
-    expect(await within(region).findByText('Information loaded')).toBeVisible();
+    expect(await within(region).findByText('Updated')).toBeVisible();
   });
 
   it('keeps background requests quiet and reports a write only after a token refresh', async () => {

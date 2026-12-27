@@ -50,6 +50,16 @@ async function expectLogin() {
   expect(window.location.pathname).toBe('/login');
 }
 
+async function expectAccessPage(heading) {
+  expect(await screen.findByRole('heading', { name: heading })).toBeVisible();
+  expect(window.location.pathname).toBe('/login');
+  expect(screen.queryByLabelText('Email address')).not.toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Go to your home page' })).toBeVisible();
+}
+
+const missingPage = 'We couldn’t find this page';
+const restrictedPage = 'This page is unavailable';
+
 beforeEach(() => {
   sessionStorage.clear();
   sessionStorage.setItem('customer-city', 'Bengaluru');
@@ -60,8 +70,12 @@ describe('URL access checks', () => {
     'redirects an unknown URL to login for role %s',
     async (role) => {
       openPage('/does-not-exist', role ? account(role) : null);
-      await expectLogin();
-      expect(screen.getByRole('alert')).toHaveTextContent('This page does not exist.');
+      if (role) {
+        await expectAccessPage(missingPage);
+      } else {
+        await expectLogin();
+        expect(screen.getByRole('alert')).toHaveTextContent('This page does not exist.');
+      }
     },
   );
 
@@ -72,10 +86,10 @@ describe('URL access checks', () => {
     ['ADMIN', '/restaurants/7'],
   ])('redirects %s away from forbidden URL %s', async (role, path) => {
     openPage(path, account(role));
-    await expectLogin();
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'You do not have permission to access this page.',
-    );
+    await expectAccessPage(restrictedPage);
+    expect(
+      screen.getByText(/Your account does not have permission to view this page/),
+    ).toBeVisible();
     expect(
       globalThis.fetch.mock.calls.some(([url]) =>
         /\/api\/(orders|restaurants\/|customer\/)/.test(url),
@@ -95,15 +109,14 @@ describe('URL access checks', () => {
     'redirects a malformed URL %s to login',
     async (path) => {
       openPage(path, account('CUSTOMER'));
-      await expectLogin();
-      expect(screen.getByRole('alert')).toHaveTextContent('This page does not exist.');
+      await expectAccessPage(missingPage);
     },
   );
 
   it('checks URLs before asking a customer to choose a city', async () => {
     sessionStorage.removeItem('customer-city');
     openPage('/missing', account('CUSTOMER'));
-    await expectLogin();
+    await expectAccessPage(missingPage);
     expect(
       screen.queryByRole('heading', { name: 'Which city are you ordering in?' }),
     ).not.toBeInTheDocument();
@@ -111,19 +124,21 @@ describe('URL access checks', () => {
 
   it.each(['PENDING', 'REJECTED'])('restricts a %s rider to verification', async (status) => {
     openPage('/checkout', account('RIDER', { approvalStatus: status }));
-    await expectLogin();
+    await expectAccessPage(restrictedPage);
     fireEvent.click(screen.getByRole('link', { name: 'Go to your home page' }));
     expect(await screen.findByRole('heading', { name: 'Verify your identity' })).toBeVisible();
   });
 
   it('allows returning home or signing in with another account after a redirect', async () => {
     const view = openPage('/checkout', account('ADMIN'));
-    await expectLogin();
+    await expectAccessPage(restrictedPage);
     fireEvent.click(screen.getByRole('link', { name: 'Go to your home page' }));
     expect(await screen.findByRole('heading', { name: 'Applications' })).toBeVisible();
     view.unmount();
 
     openPage('/missing', account('ADMIN'), account('CUSTOMER'));
+    await expectAccessPage(missingPage);
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in with another account' }));
     await expectLogin();
     fireEvent.change(screen.getByLabelText('Email address'), {
       target: { value: 'test@example.com' },
@@ -167,6 +182,46 @@ describe('URL access checks', () => {
       window.history.pushState({}, '', '/unknown');
       window.dispatchEvent(new PopStateEvent('popstate'));
     });
-    await expectLogin();
+    await expectAccessPage(missingPage);
+  });
+});
+
+describe('customer navigation across pages', () => {
+  it.each(['/restaurants/7', '/checkout', '/orders'])(
+    'provides orders and sign out on %s',
+    async (path) => {
+      openPage(path, account('CUSTOMER'));
+      const signOut = await screen.findByRole('button', { name: 'Sign out' });
+      expect(screen.getByRole('link', { name: 'My orders' })).toHaveAttribute('href', '/orders');
+      const originalFetch = globalThis.fetch;
+      globalThis.fetch = vi.fn(async (url, options) => {
+        if (url.endsWith('/api/auth/logout')) return response({ ok: true });
+        return originalFetch(url, options);
+      });
+      fireEvent.click(signOut);
+      await expectLogin();
+      expect(globalThis.fetch.mock.calls.some(([url]) => url.endsWith('/api/auth/logout'))).toBe(
+        true,
+      );
+    },
+  );
+
+  it('keeps the customer signed in when signing out fails', async () => {
+    openPage('/orders', account('CUSTOMER'));
+    const signOut = await screen.findByRole('button', { name: 'Sign out' });
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn(async (url, options) => {
+      if (url.endsWith('/api/auth/logout')) {
+        return response({ error: 'Please try signing out again.' }, 500);
+      }
+      return originalFetch(url, options);
+    });
+    fireEvent.click(signOut);
+    await waitFor(() =>
+      expect(document.querySelector('.header-signout-error')).toHaveAttribute('role', 'alert'),
+    );
+    expect(document.querySelector('.header-signout-error')).toBeVisible();
+    expect(window.location.pathname).toBe('/orders');
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeEnabled();
   });
 });

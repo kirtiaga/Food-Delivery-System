@@ -453,7 +453,7 @@ h2 {
 
 .catalog-section {
   max-width: 1120px;
-  margin: 0 auto 56px;
+  margin: 32px auto 56px;
 }
 
 .catalog-heading {
@@ -1517,7 +1517,8 @@ h2 {
 }
 
 .restaurant-menu-workspace {
-  margin-top: 44px;
+  width: min(100%, 1050px);
+  margin: 44px auto 0;
   padding-top: 32px;
   border-top: 1px solid #e2ebe7;
 }

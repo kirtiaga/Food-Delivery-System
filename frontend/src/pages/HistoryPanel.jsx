@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { orderStatusLabel } from '../orderStatus.js';
+import { deliveryTypeLabel, orderStatusLabel, tripStatusLabel } from '../orderStatus.js';
 
 import { getRestaurantOrderHistory, getRiderTripHistory } from '../api.js';
 import { cashCollected } from '../cashCollected.js';
@@ -64,10 +64,8 @@ export function HistoryPanel({ role }) {
                           : `Order ${entry.orderNumber}`}
                       </strong>
                       <span>
-                        {entry.deliveryType} ·{' '}
-                        {isRider
-                          ? entry.status.replaceAll('_', ' ')
-                          : orderStatusLabel(entry.status)}
+                        {deliveryTypeLabel(entry.deliveryType)} ·{' '}
+                        {isRider ? tripStatusLabel(entry.status) : orderStatusLabel(entry.status)}
                       </span>
                       {!isRider && entry.placedAt && (
                         <small>{new Date(entry.placedAt).toLocaleString()}</small>

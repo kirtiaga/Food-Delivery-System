@@ -1,4 +1,5 @@
 import { NewAccountTab } from './NewAccountTab.jsx';
+import { SignOutButton } from './SignOutButton.jsx';
 import { ThemeSelector } from './ThemeSelector.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
@@ -19,6 +20,7 @@ import {
 } from '../api.js';
 import { useCity, useAuth } from '../context/appContexts.js';
 import { LoadingState } from './SharedLayout.jsx';
+import { deliveryTypeLabel, orderStatusLabel } from '../orderStatus.js';
 import './order-menu-ui.css';
 
 export function CheckoutPage() {
@@ -206,8 +208,12 @@ export function CheckoutPage() {
           <Link className="secondary-button button-link" to="/">
             Continue browsing
           </Link>
+          <Link className="secondary-button button-link" to="/orders">
+            My orders
+          </Link>
           <NewAccountTab />
           <ThemeSelector />
+          <SignOutButton />
         </div>
       </header>
       <section className="checkout-panel">
@@ -227,10 +233,10 @@ export function CheckoutPage() {
               Order {order.orderNumber} at {order.restaurant}
             </p>
             <p>
-              {order.deliveryType} · ₹{order.grandTotal} ·{' '}
+              {deliveryTypeLabel(order.deliveryType)} · ₹{order.grandTotal} ·{' '}
               {order.paymentMethod === 'ONLINE' ? 'Online payment' : 'Cash on delivery'}
             </p>
-            <p>Status: {order.status}</p>
+            <p>Status: {orderStatusLabel(order.status)}</p>
             <OnlinePayment order={order} />
             <EstimatedDelivery order={order} />
             <div className="order-confirmation-actions">
