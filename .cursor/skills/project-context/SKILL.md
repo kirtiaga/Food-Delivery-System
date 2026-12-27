@@ -94,7 +94,8 @@ Build a backend-driven food delivery application with:
 - Rider delivery operations
 - Express and Saver delivery
 - Smart batching of nearby Saver orders
-- Cash on delivery
+- Cash on delivery and optional online payments through Stripe
+- Email password recovery and in-app order notifications
 - Role-based authentication and authorization
 - Relational SQL Server persistence
 - Flask REST APIs
@@ -135,12 +136,12 @@ delivery type, place and track orders, cancel eligible orders, and view history.
 ### Restaurant
 
 Can manage its profile and menu, accept or reject placed orders, mark orders
-preparing, and mark menu items available or sold out.
+preparing or prepared, and mark menu items available or sold out.
 
 ### Rider
 
 Can view available trips, accept one trip once, view nearest-first drops,
-pickup the food only after all active trip orders are preparing, deliver drops,
+pickup the food only after all active trip orders are prepared, deliver drops,
 and collect cash.
 
 ## Core screens
@@ -216,7 +217,7 @@ the last place must not create duplicates or overfill a batch.
 ## Order lifecycle
 
 ```text
-PLACED -> ACCEPTED -> PREPARING -> OUT_FOR_DELIVERY -> DELIVERED
+PLACED -> ACCEPTED -> PREPARING -> PREPARED -> OUT_FOR_DELIVERY -> DELIVERED
 ```
 
 Terminal alternative:
@@ -235,15 +236,17 @@ Only the correct role may perform a transition:
 
 Customer cancellation is allowed only while the order is `PLACED` and, for
 Saver, while the batch remains open. Restaurant rejection is allowed only for
-`PLACED`. Payment is PENDING on order creation and becomes PAID for each
-successful delivery. Cancelled or rejected orders have their payment cancelled.
+`PLACED`. Payment is PENDING on order creation. COD becomes PAID on successful
+delivery; online payment must be verified as PAID before the restaurant accepts
+the order. Cancelled or rejected orders have pending payments cancelled and
+paid online payments refunded.
 
 ## Fulfilment lifecycle
 
 - Restaurant need not wait for batch closure to prepare an order.
-- Rider trip becomes visible only after it is closed.
+- Rider trip becomes visible only after it is closed and every active order is prepared.
 - Only one rider can accept a closed trip.
-- Pickup remains disabled until every active order in the trip is `PREPARING`.
+- Pickup remains unavailable until every active order in the trip is `PREPARED`.
 - Rider pickup moves every active trip order to `OUT_FOR_DELIVERY` together.
 - Delivery drops are nearest-first.
 - A drop marks its order delivered and COD payment paid.

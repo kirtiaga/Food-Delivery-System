@@ -1,3 +1,6 @@
+import { NewAccountTab } from './NewAccountTab.jsx';
+import { ThemeSelector } from './ThemeSelector.jsx';
+import './order-menu-ui.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 
@@ -14,6 +17,9 @@ export function RestaurantCatalog({ selectedCity = '' }) {
   const [restaurants, setRestaurants] = useState([]);
   const [cityFilter, setCityFilter] = useState(selectedCity);
   const [appliedCity, setAppliedCity] = useState(selectedCity);
+  const [search, setSearch] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState('');
+  const requestId = useRef(0);
   const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -29,40 +35,51 @@ export function RestaurantCatalog({ selectedCity = '' }) {
   }, []);
 
   const requestRestaurants = useCallback(
-    async (nextOffset = 0, city = '') => {
+    async (nextOffset = 0, city = '', query = '') => {
+      const currentRequest = ++requestId.current;
       try {
-        const response = await getRestaurants({ limit: 20, offset: nextOffset, city });
+        const response = await getRestaurants({
+          limit: 20,
+          offset: nextOffset,
+          city,
+          ...(query ? { q: query } : {}),
+        });
+        if (currentRequest !== requestId.current) return;
         applyRestaurantPage(response, nextOffset);
         setError('');
       } catch (loadError) {
-        setError(loadError.message);
+        if (currentRequest === requestId.current) setError(loadError.message);
       } finally {
-        setLoading(false);
-        setLoadingMore(false);
+        if (currentRequest === requestId.current) {
+          setLoading(false);
+          setLoadingMore(false);
+        }
       }
     },
     [applyRestaurantPage],
   );
 
   const loadRestaurants = useCallback(
-    (nextOffset = 0, city = '') => {
+    (nextOffset = 0, city = '', query = '') => {
       const append = nextOffset > 0;
       setLoading(!append);
       setLoadingMore(append);
       setError('');
-      return requestRestaurants(nextOffset, city);
+      return requestRestaurants(nextOffset, city, query);
     },
     [requestRestaurants],
   );
 
-  const applyCity = useCallback(
-    (city) => {
+  const applyFilters = useCallback(
+    (city, query) => {
       const normalizedCity = city.trim();
+      const normalizedQuery = query.trim();
       setAppliedCity(normalizedCity);
+      setAppliedSearch(normalizedQuery);
       setRestaurants([]);
       setOffset(0);
       setHasMore(false);
-      loadRestaurants(0, normalizedCity);
+      loadRestaurants(0, normalizedCity, normalizedQuery);
     },
     [loadRestaurants],
   );
@@ -70,6 +87,8 @@ export function RestaurantCatalog({ selectedCity = '' }) {
   useEffect(() => {
     Promise.resolve().then(() => requestRestaurants(0, selectedCity));
   }, [requestRestaurants, selectedCity]);
+
+  const retryOffset = restaurants.length > 0 ? offset : 0;
 
   return (
     <section aria-labelledby="restaurant-catalog-heading" className="catalog-section">
@@ -87,7 +106,7 @@ export function RestaurantCatalog({ selectedCity = '' }) {
           <button
             className="secondary-button"
             disabled={loading || loadingMore}
-            onClick={() => loadRestaurants(offset, appliedCity)}
+            onClick={() => loadRestaurants(retryOffset, appliedCity, appliedSearch)}
             type="button"
           >
             Retry
@@ -98,42 +117,67 @@ export function RestaurantCatalog({ selectedCity = '' }) {
         className="catalog-filter"
         onSubmit={(event) => {
           event.preventDefault();
-          applyCity(cityFilter);
+          applyFilters(cityFilter, search);
         }}
       >
-        <label htmlFor="restaurant-city-filter">Filter by city</label>
-        <input
-          autoComplete="address-level2"
-          id="restaurant-city-filter"
-          maxLength="100"
-          onChange={(event) => setCityFilter(event.target.value)}
-          placeholder="Type a city name"
-          value={cityFilter}
-        />
-        <button className="secondary-button" disabled={loading || loadingMore} type="submit">
-          Search
-        </button>
-        {(cityFilter || appliedCity) && (
-          <button
-            className="secondary-button"
-            disabled={loading || loadingMore}
-            onClick={() => {
-              setCityFilter('');
-              applyCity('');
-            }}
-            type="button"
-          >
-            Clear
+        <div className="catalog-filter-field catalog-search-field">
+          <label htmlFor="restaurant-search">Search restaurants or dishes</label>
+          <input
+            id="restaurant-search"
+            maxLength="100"
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="For example, paneer or pizza"
+            type="search"
+            value={search}
+          />
+        </div>
+        <div className="catalog-filter-field">
+          <label htmlFor="restaurant-city-filter">Filter by city</label>
+          <input
+            autoComplete="address-level2"
+            id="restaurant-city-filter"
+            maxLength="100"
+            onChange={(event) => setCityFilter(event.target.value)}
+            placeholder="Type a city name"
+            value={cityFilter}
+          />
+        </div>
+        <div className="catalog-filter-actions">
+          <button className="primary-button" disabled={loading || loadingMore} type="submit">
+            Search
           </button>
-        )}
+          {(cityFilter || appliedCity || search || appliedSearch) && (
+            <button
+              className="secondary-button"
+              disabled={loading || loadingMore}
+              onClick={() => {
+                setCityFilter('');
+                setSearch('');
+                applyFilters('', '');
+              }}
+              type="button"
+            >
+              Clear
+            </button>
+          )}
+        </div>
       </form>
-      {appliedCity && <p className="catalog-result-context">Restaurants in {appliedCity}</p>}
+      {(appliedCity || appliedSearch) && (
+        <p className="catalog-result-context">
+          Restaurants{appliedCity ? ` in ${appliedCity}` : ''}
+          {appliedSearch ? ` matching “${appliedSearch}”` : ''}
+        </p>
+      )}
       {loading ? (
         <p className="catalog-status" role="status">
           Loading restaurants...
         </p>
       ) : restaurants.length === 0 && !error ? (
-        <p className="empty-state">No restaurants are currently available.</p>
+        <p className="empty-state">
+          {appliedSearch
+            ? 'No restaurants or dishes match your search. Try a different search.'
+            : 'No restaurants are currently available.'}
+        </p>
       ) : (
         <>
           <div className="restaurant-grid">
@@ -143,6 +187,17 @@ export function RestaurantCatalog({ selectedCity = '' }) {
                   {restaurant.city}, {restaurant.stateProvince}
                 </p>
                 <h3>{restaurant.name}</h3>
+                {restaurant.reviewCount > 0 ? (
+                  <p className="restaurant-rating">
+                    <span aria-hidden="true">★</span>{' '}
+                    <span className="sr-only">Rated out of 5:</span>{' '}
+                    <strong>{Number(restaurant.averageRating).toFixed(1)}</strong>
+                    {' · '}
+                    {restaurant.reviewCount} {restaurant.reviewCount === 1 ? 'review' : 'reviews'}
+                  </p>
+                ) : (
+                  <p className="restaurant-rating restaurant-rating-empty">No reviews yet</p>
+                )}
                 <p className="restaurant-address">{restaurant.address}</p>
                 <Link className="menu-link" to={`/restaurants/${restaurant.id}`}>
                   View menu
@@ -154,7 +209,7 @@ export function RestaurantCatalog({ selectedCity = '' }) {
             <button
               className="secondary-button load-more-button"
               disabled={loadingMore}
-              onClick={() => loadRestaurants(offset, appliedCity)}
+              onClick={() => loadRestaurants(offset, appliedCity, appliedSearch)}
               type="button"
             >
               {loadingMore ? 'Loading...' : 'Load more restaurants'}
@@ -166,13 +221,15 @@ export function RestaurantCatalog({ selectedCity = '' }) {
   );
 }
 
-export function RestaurantMenuPage({ user, sessionLoading, selectedCity = '', chooseCity }) {
+export function RestaurantMenuPage({ user, sessionLoading, selectedCity = '', onChangeCity }) {
   const { restaurantId } = useParams();
   const [menu, setMenu] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [cart, setCart] = useState(null);
   const [cartError, setCartError] = useState('');
+  const [cartLoading, setCartLoading] = useState(true);
+  const [cartLoadError, setCartLoadError] = useState('');
 
   useEffect(() => {
     if (!user || user.role !== 'CUSTOMER') {
@@ -180,11 +237,10 @@ export function RestaurantMenuPage({ user, sessionLoading, selectedCity = '', ch
     }
 
     let active = true;
-    Promise.all([getRestaurantMenu(restaurantId), getCustomerCart()])
-      .then(([response, cartResponse]) => {
+    getRestaurantMenu(restaurantId)
+      .then((response) => {
         if (active) {
           setMenu(response);
-          setCart(cartResponse.cart);
           setError('');
         }
       })
@@ -199,6 +255,20 @@ export function RestaurantMenuPage({ user, sessionLoading, selectedCity = '', ch
         }
       });
 
+    getCustomerCart()
+      .then((response) => {
+        if (active) {
+          setCart(response.cart);
+          setCartLoadError('');
+        }
+      })
+      .catch((loadError) => {
+        if (active) setCartLoadError(loadError.message);
+      })
+      .finally(() => {
+        if (active) setCartLoading(false);
+      });
+
     return () => {
       active = false;
     };
@@ -208,16 +278,25 @@ export function RestaurantMenuPage({ user, sessionLoading, selectedCity = '', ch
     setLoading(true);
     setError('');
     try {
-      const [response, cartResponse] = await Promise.all([
-        getRestaurantMenu(restaurantId),
-        getCustomerCart(),
-      ]);
+      const response = await getRestaurantMenu(restaurantId);
       setMenu(response);
-      setCart(cartResponse.cart);
     } catch (loadError) {
       setError(loadError.message);
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function retryCart() {
+    setCartLoading(true);
+    setCartLoadError('');
+    try {
+      const response = await getCustomerCart();
+      setCart(response.cart);
+    } catch (loadError) {
+      setCartLoadError(loadError.message);
+    } finally {
+      setCartLoading(false);
     }
   }
 
@@ -232,7 +311,7 @@ export function RestaurantMenuPage({ user, sessionLoading, selectedCity = '', ch
     return <Navigate to="/login" replace />;
   }
   if (user.role !== 'CUSTOMER') {
-    return <Navigate to="/" replace />;
+    return <Navigate to="/login" replace state={{ routeAccessIssue: 'forbidden' }} />;
   }
 
   return (
@@ -245,7 +324,7 @@ export function RestaurantMenuPage({ user, sessionLoading, selectedCity = '', ch
           <span>Food Delivery</span>
         </Link>
         <div className="header-actions">
-          <button className="secondary-button" onClick={() => chooseCity?.('')} type="button">
+          <button className="secondary-button" onClick={onChangeCity} type="button">
             City: {selectedCity || 'Any'} · Change
           </button>
           <Link className="secondary-button button-link" to="/checkout">
@@ -254,6 +333,8 @@ export function RestaurantMenuPage({ user, sessionLoading, selectedCity = '', ch
           <Link className="secondary-button button-link" to="/">
             All restaurants
           </Link>
+          <NewAccountTab />
+          <ThemeSelector />
         </div>
       </header>
       <section aria-labelledby="restaurant-menu-heading" className="menu-panel">
@@ -303,6 +384,8 @@ export function RestaurantMenuPage({ user, sessionLoading, selectedCity = '', ch
                           restaurantId={menu.restaurant.id}
                           item={item}
                           cart={cart}
+                          cartLoading={cartLoading}
+                          cartLoadError={cartLoadError}
                           setCart={setCart}
                           onError={setCartError}
                         />
@@ -315,6 +398,14 @@ export function RestaurantMenuPage({ user, sessionLoading, selectedCity = '', ch
           </>
         )}
       </section>
+      {cartLoadError && (
+        <div className="catalog-error" role="alert">
+          <p className="form-error">Your menu loaded, but your cart could not. {cartLoadError}</p>
+          <button className="secondary-button" onClick={retryCart} type="button">
+            Retry cart
+          </button>
+        </div>
+      )}
       {cartError && (
         <p className="form-error" role="alert">
           {cartError}
@@ -324,7 +415,15 @@ export function RestaurantMenuPage({ user, sessionLoading, selectedCity = '', ch
   );
 }
 
-function AddToCartButton({ restaurantId, item, cart, setCart, onError }) {
+function AddToCartButton({
+  restaurantId,
+  item,
+  cart,
+  cartLoading,
+  cartLoadError,
+  setCart,
+  onError,
+}) {
   const busyRef = useRef(false);
   const [busy, setBusy] = useState(false);
   const quantity =
@@ -354,16 +453,20 @@ function AddToCartButton({ restaurantId, item, cart, setCart, onError }) {
   return quantity === 0 ? (
     <button
       className="secondary-button"
-      disabled={busy}
+      disabled={busy || cartLoading || Boolean(cartLoadError)}
       onClick={() => changeQuantity(1)}
       type="button"
     >
       {busy ? 'Adding...' : 'Add to cart'}
     </button>
   ) : (
-    <div className="quantity-control" aria-label={`Menu item quantity ${quantity}`}>
+    <div
+      className="quantity-control"
+      role="group"
+      aria-label={`${item.name} quantity, ${quantity}`}
+    >
       <button
-        aria-label="Decrease item quantity"
+        aria-label={`Decrease ${item.name} quantity`}
         disabled={busy}
         onClick={() => changeQuantity(quantity - 1)}
         type="button"
@@ -372,7 +475,7 @@ function AddToCartButton({ restaurantId, item, cart, setCart, onError }) {
       </button>
       <span aria-live="polite">{quantity}</span>
       <button
-        aria-label="Increase item quantity"
+        aria-label={`Increase ${item.name} quantity`}
         disabled={busy || quantity >= (cart?.configuration?.maxItemQuantity ?? 99)}
         onClick={() => changeQuantity(quantity + 1)}
         type="button"

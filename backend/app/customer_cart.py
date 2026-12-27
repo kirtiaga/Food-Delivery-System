@@ -24,6 +24,7 @@ customer_cart_blueprint = Blueprint("customer_cart", __name__)
 def get_customer_cart(customer: User):
     return jsonify(**_cart_payload(_get_cart(customer.id)))
 
+
 @customer_cart_blueprint.post("/cart/items")
 @customer_required
 def add_customer_cart_item(customer: User):
@@ -112,6 +113,7 @@ def add_customer_cart_item(customer: User):
         return jsonify(error="The cart changed while adding this item. Please retry."), 409
     return jsonify(**_cart_payload(cart))
 
+
 @customer_cart_blueprint.put("/cart/items/<int:menu_item_id>")
 @customer_required
 def update_customer_cart_item(menu_item_id: int, customer: User):
@@ -135,6 +137,7 @@ def update_customer_cart_item(menu_item_id: int, customer: User):
     cart.updated_at = utc_now()
     db.session.commit()
     return jsonify(**_cart_payload(cart))
+
 
 @customer_cart_blueprint.delete("/cart/items/<int:menu_item_id>")
 @customer_required
@@ -162,6 +165,7 @@ def remove_customer_cart_item(menu_item_id: int, customer: User):
         cart = None
     db.session.commit()
     return jsonify(**_cart_payload(cart))
+
 
 @customer_cart_blueprint.delete("/cart")
 @customer_required

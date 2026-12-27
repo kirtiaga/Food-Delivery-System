@@ -1,0 +1,131 @@
+.address-suggestions {
+  border: 1px solid #cbd6d2;
+  border-radius: 8px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.address-form .address-suggestion {
+  display: grid;
+  justify-self: stretch;
+  gap: 3px;
+  width: 100%;
+  margin: 0;
+  padding: 10px 12px;
+  border: 0;
+  border-bottom: 1px solid #e1e9e5;
+  border-radius: 0;
+  background: transparent;
+  color: #18352c;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.address-suggestion span {
+  color: #465c55;
+  font-size: 12px;
+}
+
+.address-form .address-suggestion:hover,
+.address-form .address-suggestion:focus-visible,
+.address-form .address-suggestion[aria-selected='true'] {
+  background: #eaf4ef;
+  outline-offset: -2px;
+}
+
+.address-suggestions > p {
+  padding: 8px 12px;
+}
+
+.address-suggestions .address-suggestions-attribution {
+  margin: 0;
+  text-align: right;
+  color: #5e5e5e;
+  font-size: 12px;
+}
+
+.delivery-map-wrapper {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.delivery-map {
+  width: 100%;
+  height: 300px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #e8eeeb;
+  isolation: isolate;
+}
+
+.delivery-map-pin {
+  position: absolute;
+  width: 36px;
+  height: 44px;
+  transform: translate(-50%, -100%);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.delivery-map-pin span {
+  position: absolute;
+  left: 5px;
+  top: 3px;
+  width: 26px;
+  height: 26px;
+  border: 3px solid #fff;
+  border-radius: 50% 50% 50% 0;
+  background: #c83232;
+  box-shadow: 0 2px 5px rgb(0 0 0 / 40%);
+  transform: rotate(-45deg);
+}
+
+.delivery-map-pin:focus-visible {
+  outline: 3px solid #155eef;
+  border-radius: 6px;
+}
+
+.delivery-map-status {
+  margin: 0;
+  font-size: 13px;
+}
+
+.address-search-error {
+  margin: 0;
+  color: #a32626;
+  font-size: 13px;
+}
+
+html[data-theme='dark'] .address-suggestions {
+  border-color: #3b5048;
+  background: #1b2623;
+}
+
+html[data-theme='dark'] .address-form .address-suggestion {
+  color: #e6f0eb;
+  border-bottom-color: #3b5048;
+}
+
+html[data-theme='dark'] .address-suggestion span,
+html[data-theme='dark'] .address-suggestions .address-suggestions-attribution {
+  color: #b8c9c2;
+}
+
+html[data-theme='dark'] .address-form .address-suggestion:hover,
+html[data-theme='dark'] .address-form .address-suggestion:focus-visible,
+html[data-theme='dark'] .address-form .address-suggestion[aria-selected='true'] {
+  background: #293d35;
+}
+
+html[data-theme='dark'] .address-search-error {
+  color: #ffb4ab;
+}
+
+@media (max-width: 480px) {
+  .delivery-map {
+    height: 250px;
+  }
+}

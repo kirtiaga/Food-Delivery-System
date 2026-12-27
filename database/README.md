@@ -3,7 +3,12 @@
 This folder contains ordered SQL Server schema migrations, a demo-data seed,
 and database-level verification checks.
 
-## Apply to the test database
+## Apply to a fresh or standard test database
+
+Use this sequence for a fresh database or one whose migration ledger matches
+the schema already applied. Do not use this sequence for the legacy cart
+schema described below; migration 006 would try to recreate its existing cart
+tables.
 
 Run the scripts in order against `FoodDelivery_Test` only:
 
@@ -15,6 +20,14 @@ sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\005_auth_rate_limits.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\006_customer_carts.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\007_jwt_token_revocation.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\008_auth_ordering_schema_compatibility.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\009_customer_reviews_restaurant_index.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\010_saver_active_capacity.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\011_rider_single_active_trip.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\012_account_notifications_payments.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\013_rider_verification_review_history.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\014_optional_delivery_coordinates.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\015_prepared_order_status.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\001_demo_data.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\002_indian_state_restaurants.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\003_indian_capitals_and_major_cities.sql
@@ -23,6 +36,11 @@ sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\001_s
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\002_indian_state_restaurants.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\003_indian_capitals_and_major_cities.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\006_customer_carts.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\008_auth_ordering_schema_compatibility.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\009_customer_reviews_restaurant_index.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\010_saver_active_capacity.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\012_account_notifications_payments.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\013_rider_verification_review_history.sql
 ```
 
 Replace `<server-instance>` with the SQL Server instance configured on your
@@ -43,6 +61,82 @@ that restaurant's menu.
 Migration 007 creates the persistent JWT revocation table. Schedule
 `flask --app backend.app purge-expired-revoked-jwts` to remove revocation rows
 after their tokens expire; the expiry index supports this cleanup query.
+Migration 008 is a forward-only compatibility migration for test databases
+whose earlier cart migration used version 005. It ensures the authentication
+rate-limit and JWT-revocation tables exist, records the current cart/JWT
+migrations when their schema is already present, and records version 008. It
+does not drop or rewrite customer data. Apply it after migrations 001 through
+007, including when those scripts report that a version is already applied.
+The matching database check verifies the authentication, cart, order, payment,
+and trip tables, the cart foreign keys and uniqueness/quantity constraints,
+and the JWT expiry index before exercising customer ordering through the
+application.
+
+### Legacy `FoodDelivery_Test` with version-005 carts
+
+Use this path only after confirming that `dbo.SchemaMigrations` records
+version 5 as `005_customer_carts` and both `dbo.CustomerCarts` and
+`dbo.CustomerCartItems` already exist. Do not run migrations 006 or 007, or
+the standard command block above: migration 006 would recreate the existing
+cart tables, and migration 007 requires migration version 6 in the ledger.
+Migration 008 reconciles those ledger entries and ensures the authentication
+and JWT revocation tables exist.
+
+```powershell
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\008_auth_ordering_schema_compatibility.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\008_auth_ordering_schema_compatibility.sql
+```
+
+Migration 009 adds the nonclustered index `IX_CustomerReviews_RestaurantId`
+on `dbo.CustomerReviews (RestaurantId) INCLUDE (Rating)` to support restaurant
+rating summaries. Apply it after migration 008. It does not change review data
+and skips safely if already applied. Creating the index can lock the reviews
+table, so apply it during a low-traffic period on large databases. To reverse
+it, drop `IX_CustomerReviews_RestaurantId` from `dbo.CustomerReviews` and delete
+version 9 from `dbo.SchemaMigrations` in one transaction.
+
+Apply migrations 010 and 011 before deploying the corresponding application
+version.
+
+Migration 010 replaces `TR_TripOrders_ValidateMembership` so trip capacity counts
+only orders that are not cancelled. It preserves the other membership rules.
+Do not rerun migration 002 afterward, because that would restore the earlier trigger.
+To reverse migration 010, restore the trigger from 002 and delete version 10 from
+`dbo.SchemaMigrations`.
+
+Migration 011 adds the filtered unique index `UX_DeliveryTrips_Rider_Active`,
+which allows each rider at most one `ASSIGNED` or `IN_PROGRESS` trip. If existing
+data contains duplicates, the migration stops without changing data. Resolve the
+duplicates and rerun it. Apply both migrations during a low-traffic period on
+large databases.
+
+Migration 012 adds `Users.CredentialVersion`, `PasswordResetTokens`,
+`Notifications`, and `StripePayments`. Password reset tokens are stored only as
+hashes. Existing users start with credential version 0, preserving their current
+sessions until they reset their password. The migration replaces
+`UQ_MenuItems_Restaurant_Name` with the filtered unique index
+`UX_MenuItems_Restaurant_Active_Name`, which enforces unique names only among
+active menu items of a restaurant. Removed items and historical order snapshots
+are retained. Apply migration 012 after 011 and before deploying the corresponding
+application version. It is transactional and skips safely if already applied.
+
+Migration 013 adds `RiderVerifications`, `RiderDocuments`, and
+`ApplicationReviews`. Apply it after 012 and before deploying the corresponding
+application version. It preserves existing accounts and their approval statuses.
+Previously reviewed accounts remain visible in the approved and rejected lists,
+without a recorded reviewer or review date. The migration is transactional and
+skips safely if already applied.
+
+Migration 014 allows customer addresses and orders to have no coordinates when
+the customer saves a written address that cannot be located. Apply it after 013.
+It preserves existing coordinates, is transactional, and skips safely if already
+applied.
+
+Migration 015 adds `PREPARED` to the allowed order statuses and order status
+history. It is independent of migration 014 and can be applied after migration
+013. Existing orders and their history remain unchanged. Apply it before
+deploying the prepared order workflow. It is transactional and skips safely if
+already applied.
 
 Migration 006 is required by the customer APIs under `/api/customer`: address
 list/create/update/deactivate, persistent cart read/add/update/remove/clear,
@@ -73,7 +167,8 @@ database after migration 005 and seed 001; it records completion in
 The trusted operator provisions the initial administrator through the Flask
 CLI (`flask create-admin`); public registration cannot create ADMIN accounts.
 Customer accounts activate immediately. Rider and restaurant applications
-remain pending and cannot sign in until approved by an administrator.
+remain pending until approved by an administrator. Pending riders can sign in
+only to submit verification documents; pending restaurants cannot sign in.
 
 ## Schema overview
 
@@ -83,12 +178,19 @@ The domain tables are:
 - `Restaurants`, `RestaurantUsers`, `RiderProfiles`, `MenuItems`
 - `Orders`, `OrderItems`, `Payments`, `OrderStatusHistory`, `CustomerReviews`
 - `DeliveryTrips`, `TripOrders`
+- `PasswordResetTokens`, `Notifications`, `StripePayments`
+- `RiderVerifications`, `RiderDocuments`, `ApplicationReviews`
+
+`CustomerReviews` stores one rating and optional comment per order. The schema
+enforces order/customer/restaurant ownership and the 1–5 rating range; the
+application permits review creation only after the customer's order is
+delivered.
 
 The migrations add primary/foreign keys, unique constraints, status and
 delivery-coordinate checks, indexes, computed totals, order-time address/item
 snapshots, and a trip-membership guard. `TripOrders` constraints ensure each
 order belongs to at most one trip and that a trip cannot mix restaurants or
-delivery types. The trigger rejects more than four Saver orders or more than
+delivery types. The trigger rejects more than four non-cancelled Saver orders or more than
 one Express order per trip, and rejects adding to expired or closed trips.
 
 Saver matching by restaurant, Haversine distance, and the fixed 10-minute

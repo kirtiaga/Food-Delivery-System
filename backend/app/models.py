@@ -1,5 +1,7 @@
 from datetime import UTC, datetime
 
+from sqlalchemy.dialects import mssql
+
 from .extensions import db
 
 
@@ -33,6 +35,9 @@ class User(db.Model):
     email = db.Column("Email", db.Unicode(254), nullable=False, unique=True)
     phone = db.Column("Phone", db.Unicode(20))
     password_hash = db.Column("PasswordHash", db.Unicode(255), nullable=False)
+    credential_version = db.Column(
+        "CredentialVersion", db.Integer, nullable=False, default=0, server_default="0"
+    )
     role = db.Column("UserRole", db.String(12), nullable=False)
     is_active = db.Column("IsActive", db.Boolean, nullable=False, default=True)
     approval_status = db.Column("ApprovalStatus", db.String(10), nullable=False, default="APPROVED")
@@ -80,6 +85,14 @@ class MenuItem(db.Model):
             "MenuItemId",
             "RestaurantId",
             name="UQ_MenuItems_Id_Restaurant",
+        ),
+        db.Index(
+            "UX_MenuItems_Restaurant_Active_Name",
+            "RestaurantId",
+            "Name",
+            unique=True,
+            mssql_where=db.text("IsActive = 1"),
+            sqlite_where=db.text("IsActive = 1"),
         ),
         {"schema": "dbo"},
     )
@@ -134,8 +147,8 @@ class CustomerAddress(db.Model):
     )
     label = db.Column("Label", db.Unicode(50), nullable=False)
     address_text = db.Column("AddressText", db.Unicode(500), nullable=False)
-    latitude = db.Column("Latitude", db.Numeric(9, 6), nullable=False)
-    longitude = db.Column("Longitude", db.Numeric(9, 6), nullable=False)
+    latitude = db.Column("Latitude", db.Numeric(9, 6), nullable=True)
+    longitude = db.Column("Longitude", db.Numeric(9, 6), nullable=True)
     is_default = db.Column("IsDefault", db.Boolean, nullable=False, default=False)
     is_active = db.Column("IsActive", db.Boolean, nullable=False, default=True)
     created_at = db.Column(
@@ -255,6 +268,17 @@ class DeliveryTrip(db.Model):
             "DeliveryType",
             name="UQ_DeliveryTrips_Id_Restaurant_Type",
         ),
+        db.Index(
+            "UX_DeliveryTrips_Rider_Active",
+            "RiderUserId",
+            unique=True,
+            mssql_where=db.text(
+                "RiderUserId IS NOT NULL AND TripStatus IN ('ASSIGNED', 'IN_PROGRESS')"
+            ),
+            sqlite_where=db.text(
+                "RiderUserId IS NOT NULL AND TripStatus IN ('ASSIGNED', 'IN_PROGRESS')"
+            ),
+        ),
         {"schema": "dbo"},
     )
 
@@ -282,6 +306,8 @@ class DeliveryTrip(db.Model):
     opened_at = db.Column("OpenedAt", db.DateTime, nullable=False)
     closes_at = db.Column("ClosesAt", db.DateTime, nullable=False)
     closed_at = db.Column("ClosedAt", db.DateTime)
+    assigned_at = db.Column("AssignedAt", db.DateTime)
+    completed_at = db.Column("CompletedAt", db.DateTime)
 
 
 class CustomerOrder(db.Model):
@@ -292,6 +318,12 @@ class CustomerOrder(db.Model):
             "RestaurantId",
             "DeliveryType",
             name="UQ_Orders_Id_Restaurant_Type",
+        ),
+        db.UniqueConstraint(
+            "OrderId",
+            "CustomerUserId",
+            "RestaurantId",
+            name="UQ_Orders_Id_Customer_Restaurant",
         ),
         db.ForeignKeyConstraint(
             ["CustomerAddressId", "CustomerUserId"],
@@ -341,14 +373,16 @@ class CustomerOrder(db.Model):
         nullable=False,
     )
     delivery_city_snapshot = db.Column("DeliveryCitySnapshot", db.Unicode(100), nullable=False)
-    delivery_latitude = db.Column("DeliveryLatitude", db.Numeric(9, 6), nullable=False)
-    delivery_longitude = db.Column("DeliveryLongitude", db.Numeric(9, 6), nullable=False)
+    delivery_latitude = db.Column("DeliveryLatitude", db.Numeric(9, 6), nullable=True)
+    delivery_longitude = db.Column("DeliveryLongitude", db.Numeric(9, 6), nullable=True)
     placed_at = db.Column(
         "PlacedAt",
         db.DateTime,
         nullable=False,
         default=lambda: datetime.now(UTC).replace(tzinfo=None),
     )
+    cancelled_at = db.Column("CancelledAt", db.DateTime)
+    cancellation_reason = db.Column("CancellationReason", db.Unicode(250))
 
 
 class OrderItem(db.Model):
@@ -379,6 +413,66 @@ class OrderItem(db.Model):
         "LineTotal",
         db.Numeric(12, 2),
         db.Computed("UnitPriceSnapshot * Quantity", persisted=True),
+    )
+
+
+MIN_RATING = 1
+MAX_RATING = 5
+MAX_COMMENT_LENGTH = 1000
+
+
+class CustomerReview(db.Model):
+    __tablename__ = "CustomerReviews"
+    __table_args__ = (
+        db.UniqueConstraint("OrderId", name="UQ_CustomerReviews_Order"),
+        db.ForeignKeyConstraint(
+            ["OrderId", "CustomerUserId", "RestaurantId"],
+            [
+                "dbo.Orders.OrderId",
+                "dbo.Orders.CustomerUserId",
+                "dbo.Orders.RestaurantId",
+            ],
+            name="FK_CustomerReviews_OrderOwnerRestaurant",
+        ),
+        db.CheckConstraint(
+            f"Rating BETWEEN {MIN_RATING} AND {MAX_RATING}", name="CK_CustomerReviews_Rating"
+        ),
+        db.Index(
+            "IX_CustomerReviews_RestaurantId",
+            "RestaurantId",
+            mssql_include=["Rating"],
+        ),
+        {"schema": "dbo"},
+    )
+
+    id = db.Column(
+        "ReviewId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        primary_key=True,
+        autoincrement=True,
+    )
+    order_id = db.Column(
+        "OrderId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        nullable=False,
+    )
+    customer_user_id = db.Column(
+        "CustomerUserId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        nullable=False,
+    )
+    restaurant_id = db.Column(
+        "RestaurantId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        nullable=False,
+    )
+    rating = db.Column("Rating", db.SmallInteger, nullable=False)
+    comment = db.Column("Comment", db.Unicode(MAX_COMMENT_LENGTH))
+    created_at = db.Column(
+        "CreatedAt",
+        db.DateTime,
+        nullable=False,
+        default=lambda: datetime.now(UTC).replace(tzinfo=None),
     )
 
 
@@ -529,3 +623,162 @@ class RevokedJWT(db.Model):
 
     jti = db.Column("Jti", db.String(36), primary_key=True)
     expires_at = db.Column("ExpiresAt", db.DateTime, nullable=False, index=True)
+
+
+class PasswordResetToken(db.Model):
+    __tablename__ = "PasswordResetTokens"
+    __table_args__ = (
+        db.Index("IX_PasswordResetTokens_UserId", "UserId"),
+        {"schema": "dbo"},
+    )
+
+    id = db.Column(
+        "PasswordResetTokenId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        primary_key=True,
+        autoincrement=True,
+    )
+    user_id = db.Column(
+        "UserId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        db.ForeignKey("dbo.Users.UserId"),
+        nullable=False,
+    )
+    token_hash = db.Column("TokenHash", db.String(64), nullable=False, unique=True)
+    created_at = db.Column("CreatedAt", db.DateTime, nullable=False)
+    expires_at = db.Column("ExpiresAt", db.DateTime, nullable=False)
+    used_at = db.Column("UsedAt", db.DateTime)
+
+
+class Notification(db.Model):
+    __tablename__ = "Notifications"
+    __table_args__ = (
+        db.Index("IX_Notifications_User_CreatedAt", "UserId", "CreatedAt", "NotificationId"),
+        {"schema": "dbo"},
+    )
+
+    id = db.Column(
+        "NotificationId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        primary_key=True,
+        autoincrement=True,
+    )
+    user_id = db.Column(
+        "UserId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        db.ForeignKey("dbo.Users.UserId"),
+        nullable=False,
+    )
+    order_id = db.Column(
+        "OrderId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        db.ForeignKey("dbo.Orders.OrderId"),
+        nullable=False,
+    )
+    message = db.Column("Message", db.Unicode(250), nullable=False)
+    is_read = db.Column("IsRead", db.Boolean, nullable=False, default=False)
+    created_at = db.Column(
+        "CreatedAt",
+        db.DateTime,
+        nullable=False,
+        default=lambda: datetime.now(UTC).replace(tzinfo=None),
+    )
+
+
+class StripePayment(db.Model):
+    __tablename__ = "StripePayments"
+    __table_args__ = (
+        db.Index(
+            "UX_StripePayments_CheckoutSessionId",
+            "CheckoutSessionId",
+            unique=True,
+            mssql_where=db.text("CheckoutSessionId IS NOT NULL"),
+            sqlite_where=db.text("CheckoutSessionId IS NOT NULL"),
+        ),
+        {"schema": "dbo"},
+    )
+
+    payment_id = db.Column(
+        "PaymentId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        db.ForeignKey("dbo.Payments.PaymentId"),
+        primary_key=True,
+        autoincrement=False,
+    )
+    checkout_attempt_key = db.Column("CheckoutAttemptKey", db.String(64), nullable=False)
+    checkout_request = db.Column("CheckoutRequest", db.UnicodeText, nullable=False)
+    checkout_session_id = db.Column("CheckoutSessionId", db.Unicode(255))
+    checkout_url = db.Column("CheckoutUrl", db.Unicode(2048))
+    payment_intent_id = db.Column("PaymentIntentId", db.Unicode(255))
+    refund_id = db.Column("RefundId", db.Unicode(255))
+
+
+class RiderVerification(db.Model):
+    __tablename__ = "RiderVerifications"
+    __table_args__ = {"schema": "dbo"}
+
+    user_id = db.Column(
+        "UserId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        db.ForeignKey("dbo.Users.UserId"),
+        primary_key=True,
+        autoincrement=False,
+    )
+    aadhaar_name = db.Column("AadhaarName", db.Unicode(120))
+    submitted_at = db.Column("SubmittedAt", db.DateTime)
+    consent_at = db.Column("ConsentAt", db.DateTime)
+    revision = db.Column("Revision", db.Integer, nullable=False, default=0, server_default="0")
+
+
+class RiderDocument(db.Model):
+    __tablename__ = "RiderDocuments"
+    __table_args__ = {"schema": "dbo"}
+
+    user_id = db.Column(
+        "UserId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        db.ForeignKey("dbo.Users.UserId"),
+        primary_key=True,
+        autoincrement=False,
+    )
+    document_type = db.Column("DocumentType", db.String(30), primary_key=True)
+    content_type = db.Column("ContentType", db.String(30), nullable=False)
+    content = db.deferred(
+        db.Column(
+            "Content",
+            db.LargeBinary().with_variant(mssql.VARBINARY(None), "mssql"),
+            nullable=False,
+        )
+    )
+    uploaded_at = db.Column("UploadedAt", db.DateTime, nullable=False)
+
+
+class ApplicationReview(db.Model):
+    __tablename__ = "ApplicationReviews"
+    __table_args__ = (
+        db.Index("IX_ApplicationReviews_User_Reviewed", "UserId", "ReviewId"),
+        {"schema": "dbo"},
+    )
+
+    id = db.Column(
+        "ReviewId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        primary_key=True,
+        autoincrement=True,
+    )
+    user_id = db.Column(
+        "UserId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        db.ForeignKey("dbo.Users.UserId"),
+        nullable=False,
+    )
+    admin_user_id = db.Column(
+        "AdminUserId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        db.ForeignKey("dbo.Users.UserId"),
+        nullable=False,
+    )
+    decision = db.Column("Decision", db.String(10), nullable=False)
+    reason = db.Column("Reason", db.Unicode(500))
+    aadhaar_name = db.Column("AadhaarName", db.Unicode(120))
+    reviewed_at = db.Column("ReviewedAt", db.DateTime, nullable=False)

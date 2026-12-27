@@ -3,6 +3,38 @@
 This file records architecture and implementation decisions, alternatives,
 trade-offs, and consequences.
 
+## 2026-12-25 - Reconcile the legacy test database with forward-only migration 008
+
+**Context:** `FoodDelivery_Test` recorded migration version 005 as
+`005_customer_carts`, while the current repository assigns version 005 to
+authentication rate limits and version 006 to customer carts. The test database
+already had both cart tables, but lacked `AuthRateLimits` and `RevokedJWTs`.
+
+**Decision:** Add migration 008 to ensure the missing authentication tables,
+record the current cart and JWT migration ledger entries when their schemas
+are already present, and record its own completion. Keep the legacy version-005
+ledger row intact. Apply the migration only to `FoodDelivery_Test`.
+
+**Reason:** Replaying migration 006 against the legacy database would attempt
+to recreate customer cart tables. A forward-only, idempotent compatibility
+migration restores the schema expected by the current app without dropping or
+rewriting customer data.
+
+**Alternatives rejected:**
+
+- Rerun migration 006 - rejected because its cart tables already exist
+- Edit the historical migration ledger row - rejected because it would alter
+  applied history and could hide the original migration-number collision
+- Recreate the test database - rejected because the task only needs the
+  missing schema reconciled and existing test data should be preserved
+
+**Consequences:** New databases still apply migrations 001 through 008 in
+order. The legacy test database applies migration 008 directly after checking
+that version 005 and both cart tables are present. The database check confirms
+the authentication tables, cart constraints, and JWT expiry index.
+
+**Supersedes:** None
+
 ---
 
 ## 2026-12-19 - Use a Python and React project stack
@@ -723,3 +755,508 @@ application instances.
 
 **Supersedes:** The 2026-12-21 cookie-authentication decision's initial
 consequence that server-side revocation was not included.
+
+## 2026-12-26 - Rotate refresh tokens on successful refresh
+
+**Context:** Logout now revokes copied access and refresh tokens immediately,
+but the refresh endpoint still allowed the same refresh token to be reused
+until its seven-day expiry.
+
+**Decision:** On each successful refresh, add the presented refresh token's
+JTI and expiry to `dbo.RevokedJWTs` and issue new access and refresh cookies.
+Commit the revocation before returning the replacement cookies. Treat a JTI
+uniqueness conflict as a rejected replay, so concurrent use of one refresh
+token can produce at most one successful rotation.
+
+**Reason:** One-time refresh tokens reduce the time a copied refresh token can
+be reused. The existing access-token lifetime and logout revocation continue
+to provide short-lived access tokens and immediate logout invalidation.
+
+**Alternatives rejected:**
+
+- Keep refresh tokens reusable - rejected because one copied refresh token
+  could mint additional access tokens throughout its full lifetime
+- Replace logout revocation with refresh rotation - rejected because rotation
+  does not immediately invalidate a copied access token
+
+**Consequences:** Refresh rotation uses the existing indexed revocation table
+and requires no schema migration. Clients receive replacement refresh and
+access cookies on every successful refresh. A replay receives HTTP 401 and
+cleared session cookies.
+
+**Supersedes:** The 2026-12-25 revocation decision's alternative stating that
+refresh-token rotation was not selected. Rotation is now complementary to
+server-side logout revocation.
+
+## 2026-12-26 - Allow one customer review after delivery
+
+**Context:** The SQL Server schema already defines `CustomerReviews` with a
+unique order key, a composite foreign key to the order owner and restaurant,
+and a rating check from 1 through 5. The API and UI did not expose the table,
+and the ERD requires review eligibility to be enforced by the service layer.
+
+**Decision:** Allow the owning customer to submit one rating from 1 to 5 and
+an optional comment up to 1000 characters after the order status is
+`DELIVERED`. Show that review in the customer's order list and detail response,
+and in the delivered-order detail screen. Do not add review editing or public
+restaurant aggregates in this feature.
+
+**Reason:** The delivered status provides a persisted eligibility condition,
+the database already fixes the rating range and one-review-per-order rule, and
+the order detail is the existing customer feedback surface.
+
+**Alternatives rejected:**
+
+- Permit reviews before delivery - rejected because the customer has not yet
+  received the order
+- Allow multiple reviews or edits - rejected because the existing unique
+  order constraint defines one review per order
+- Add public restaurant rating aggregates - deferred because the current
+  catalog contract does not define ratings or aggregate semantics
+
+**Consequences:** No schema migration is needed. The API locks the owned order
+while checking delivery and creating the review; the database unique key
+protects against duplicate submissions. Public restaurant ratings remain
+outside this feature's API contract.
+
+**Supersedes:** None
+
+## 2026-12-26 - Publish restaurant rating aggregates in discovery
+
+**Context:** Customers can submit one review after an order is delivered. The
+restaurant discovery response did not expose any summary of those reviews.
+The review comments are customer-provided text and are not needed to compare
+restaurants.
+
+**Decision:** Include each restaurant's average rating and review count in the
+customer restaurant-list API and show both in discovery cards. Return a
+two-decimal average as a string and `null` when there are no reviews. Display
+the average to one decimal place. Keep review comments private. Calculate the
+summary from existing review rows in one grouped query; do not store duplicate
+aggregate columns.
+
+**Reason:** Showing the count helps customers interpret averages, the existing
+review table is the source of truth, and a grouped query keeps values current
+without additional writes or migrations.
+
+**Alternatives rejected:**
+
+- Publish comments in the restaurant catalog - rejected because public text
+  reviews expand privacy and moderation requirements beyond this feature.
+- Show an average without a review count - rejected because a small sample
+  would be difficult to interpret.
+- Persist aggregate columns - rejected because they create a synchronization
+  risk for each new review.
+
+**Consequences:** The restaurant-list API gains `averageRating` and
+`reviewCount`. Restaurants without reviews show "No reviews yet". The catalog
+query aggregates only reviews, not review comments. No schema migration is
+needed.
+
+**Supersedes:** None; implements the public-rating follow-up deferred by
+"Allow one customer review after delivery".
+
+## 2026-12-25 - Purge expired authentication rate limits through a CLI command
+
+**Context:** Login and registration throttle rows persist in SQL Server after
+their rate-limit windows expire. The table has no endpoint field because the
+endpoint and remote address are represented by a SHA-256 key.
+
+**Decision:** Add an idempotent Flask CLI cleanup command that deletes rows
+whose window start is older than the longest configured login or registration
+window. Keep cleanup out of request handling and run it through an external
+scheduler.
+
+**Reason:** Using the longest configured window is safe for both endpoint types
+without exposing or storing client addresses. The external command follows the
+existing Saver trip cleanup pattern and avoids table scans on login/register.
+
+**Alternatives rejected:** Delete rows during authentication requests was
+rejected because it adds unrelated database work to user-facing requests.
+
+**Consequences:** The command needs periodic deployment scheduling. It uses no
+schema migration; the existing `WindowStartedAt` column is sufficient.
+
+**Supersedes:** None
+
+## 2026-12-27 - Revoke refresh token families and cap session lifetime
+
+**Context:** PR #9 review identified that replaying a rotated refresh token did
+not invalidate descendant tokens, and concurrent refreshes could log users out.
+
+**Decision:** The user approved linking all tokens from one login with a session
+family ID. Logout or refresh-token reuse more than 10 seconds after rotation
+revokes the whole family. A duplicate within 10 seconds is rejected without
+revoking the family or clearing cookies. Each session ends 7 days after the
+original sign-in.
+
+**Reason:** Family revocation limits the impact of a stolen refresh token, while
+the short grace period preserves legitimate concurrent refreshes across tabs.
+
+**Alternatives rejected:** Immediate family revocation on every reuse would log
+users out during concurrent tab refreshes. Rejecting only the replayed token
+would leave descendant tokens available to an attacker.
+
+**Consequences:** The existing `dbo.RevokedJWTs` table stores family revocations
+and short-lived grace markers; no migration is required. Users sign in again
+after 7 days. Tokens issued before this change lack family claims and require
+a new sign-in.
+
+**Supersedes:** The replay response behavior in "Rotate refresh tokens on
+successful refresh" (2026-12-26).
+
+## 2026-12-27 - Index customer reviews by restaurant for rating summaries
+
+**Context:** Restaurant discovery groups and averages `CustomerReviews` by
+restaurant, and the table previously had only its primary key and unique order
+index.
+
+**Decision:** Add migration 009 with a nonclustered index on
+`CustomerReviews (RestaurantId) INCLUDE (Rating)`, as requested in PR #11.
+
+**Reason:** The index supports reading the columns used by the rating aggregate
+while keeping ratings calculated from current review data.
+
+**Alternatives rejected:** Stored aggregate columns would require
+synchronization; leaving the table without an index would require full scans.
+
+**Consequences:** Migration 009 must be applied during deployment. Review writes
+maintain one additional index. The index can be dropped to reverse the change.
+
+**Supersedes:** The earlier PR #11 decision that no schema migration was needed,
+only with respect to this index.
+
+## 2026-12-27 - Improve delivery workflow consistency and checkout validation
+
+**Context:** The user authorized the assistant to choose and implement the fixes
+and improvements identified during the project review.
+
+**Decision:** Count only non-cancelled orders toward Saver capacity, cancel a
+trip and release its rider when every order is cancelled, and enforce one active
+trip per rider with SQL Server locks and a filtered unique index. Restrict
+delivery to the restaurant's city. Reject checkout when the submitted expected
+total differs from the current server total. Require the original password when
+resubmitting a rejected application. Soft-delete menu items and addresses to
+preserve order history.
+
+**Reason:** These rules keep application behavior consistent with SQL Server,
+prevent riders from becoming stuck, and protect customers from unexpected
+charges or deliveries to the wrong city.
+
+**Alternatives rejected:** Changing only the frontend would leave the API and
+database inconsistent. Hard deletion would break historical order references.
+Sending coordinates to an external mapping service would conflict with the
+project's location privacy rule.
+
+**Consequences:** Apply migrations 010 and 011 before deploying this version.
+Delivery estimates are server-provided ranges because restaurants do not store
+coordinates. Riders see pickup addresses without third-party navigation links.
+
+**Supersedes:** None
+
+## 2026-12-27 - Run maintenance tasks in a standalone worker
+
+**Context:** Saver expiry, revoked JWT cleanup, and authentication rate-limit
+cleanup each required separate scheduling.
+
+**Decision:** Provide `python -m backend.scheduler`, which closes expired Saver
+trips every 30 seconds and runs authentication cleanup hourly. Retain the
+individual Flask commands.
+
+**Reason:** One worker simplifies deployment and keeps maintenance independent
+of web requests.
+
+**Alternatives rejected:** Running a scheduler inside every web process could
+duplicate work across multiple workers.
+
+**Consequences:** The deployment host must run the worker under a service
+manager.
+
+**Supersedes:** None
+
+## 2026-12-27 - Add account recovery, notifications, online payments, and rider navigation
+
+**Context:** The user requested the remaining improvements from the project review.
+
+**Decision:** Use configurable SMTP for password resets, persistent in-app
+notifications, and optional Stripe Checkout. Keep cash on delivery as the
+default. Show riders a local delivery diagram and share a destination with
+Google Maps only after explicit confirmation. Enforce menu name uniqueness only
+among active items.
+
+**Reason:** These choices add the requested features while preserving existing
+cash-on-delivery orders, historical menu data, and default location privacy.
+
+**Alternatives rejected:** Requiring external providers for core ordering would
+prevent unconfigured deployments from working. Automatically sending locations
+to mapping services would disclose customer addresses without confirmation.
+
+**Consequences:** Deploy migration 012 before the application. Configure SMTP
+and Stripe to enable those optional features.
+
+**Supersedes:** Previous cash-on-delivery-only payment behavior, partially.
+## 2026-12-27 - Show user-friendly API error messages
+
+**Context:** The frontend displayed technical errors such as "The request failed with status 500."
+
+**Decision:** Translate errors in the shared frontend API client into plain-language messages, preserve useful business validation messages, and keep server failures distinct from incorrect credentials.
+
+**Reason:** All roles share this client, and the backend API contract and technical server logs remain unchanged.
+
+**Alternatives rejected:** Showing an incorrect-password message for all login failures would mislead users. Separate messages for unknown emails and incorrect passwords would reveal which accounts exist.
+
+**Consequences:** All frontend pages using the shared client display consistent messages.
+
+**Supersedes:** None
+
+## 2026-12-27 - Verify riders with private documents before approval
+
+**Context:** The user requested separate administrator tabs, previous approvals, rider document verification, and compact cards that open full applicant details.
+
+**Decision:** Allow unapproved riders to sign in only for document verification. Store documents privately in SQL Server. Require manual administrator confirmation of the Aadhaar name, photo, and documents. Show separate rider and restaurant tabs with pending, approved, and rejected lists, and open full details from a summary card.
+
+**Reason:** The administrator can review identity before enabling deliveries, and existing access checks continue to protect operational endpoints.
+
+**Alternatives rejected:** External identity verification and external file storage would add services and transfer sensitive data. Displaying every detail in the list makes the list difficult to scan.
+
+**Consequences:** Migration 013 is required before deploying this version. Bicycle riders need only Aadhaar and a photo. Restaurants retain their existing approval process. Identity documents require protection of the database and its backups.
+
+**Supersedes:** Previous restriction preventing all rider applicants from signing in, partially.
+
+## 2026-12-27 - Show non-blocking popups for action results
+
+**Context:** The user requested popups showing whether actions succeeded or failed.
+
+**Decision:** Use shared, dismissible toast popups driven by the frontend API client and local validation errors.
+
+**Reason:** One shared implementation covers all roles and preserves inline messages.
+
+**Alternatives rejected:** Blocking dialogs interrupt the workflow. Popups for every navigation and tab click add unnecessary messages.
+
+**Consequences:** User actions and manual refreshes display feedback. Background polling remains quiet.
+
+**Supersedes:** None
+
+## 2026-12-27 - Reserve space for popups and dismiss them after 10 seconds
+
+**Context:** Action popups covered the header, and the user requested a consistent display duration.
+
+**Decision:** Show action popups in a dedicated top bar, move page content below it, and automatically remove every popup after 10 seconds.
+
+**Reason:** Page content remains visible, and all messages have a predictable duration.
+
+**Alternatives rejected:** Moving the overlay to another corner still covers content.
+
+**Consequences:** Page content shifts while popups are visible and returns when they disappear. Manual dismissal remains available.
+
+**Supersedes:** Previous action popup placement and timing.
+
+## 2026-12-27 - Follow the system theme with a saved manual choice
+
+**Context:** The user requested a dark theme that also checks the user's system theme.
+
+**Decision:** Follow the system theme by default and provide System, Light, and Dark options on every page. Save the choice in browser local storage.
+
+**Reason:** The application adapts automatically while allowing users to choose their preferred appearance.
+
+**Alternatives rejected:** Always using dark mode ignores system preferences. Supporting only system detection prevents manual selection.
+
+**Consequences:** No database or backend changes are required. The preference is specific to the browser.
+
+**Supersedes:** None
+
+## 2026-12-27 - Show only Light and Dark theme options
+
+**Context:** The user requested removing the System option while retaining the system theme as the default.
+
+**Decision:** Show only Light and Dark in the theme selector. Follow the system theme until the user makes a manual choice.
+
+**Reason:** The selector is simpler and the initial appearance still matches the user's system.
+
+**Alternatives rejected:** Keeping the System option conflicts with the user's request.
+
+**Consequences:** A saved manual choice continues to override the system theme.
+
+**Supersedes:** The selector options in "2026-12-27 - Follow the system theme with a saved manual choice".
+
+## 2026-12-27 - Use a sun and moon button in page headers
+
+**Context:** The user wanted a toggle aligned with other header buttons and selected the sun/moon button design.
+
+**Decision:** Place a sun/moon toggle button in each page header or authentication card.
+
+**Reason:** One click changes the theme, and removing the separate toolbar saves vertical space.
+
+**Alternatives rejected:** A segmented Light/Dark control and a Dark mode switch take more horizontal space.
+
+**Consequences:** The system theme remains the default, and manual choices remain saved.
+
+**Supersedes:** The dropdown control described in previous theme decisions.
+
+## 2026-12-27 - Show action popups as overlays
+
+**Context:** Reserving space for popups shifted the page whenever a popup appeared or disappeared.
+
+**Decision:** Display action popups as floating overlays at the top right, retaining automatic dismissal after 10 seconds.
+
+**Reason:** The user requested a stable page layout with overlapping popups.
+
+**Alternatives rejected:** Reserving space shifts the page.
+
+**Consequences:** Popups temporarily cover the content beneath them.
+
+**Supersedes:** The layout portion of "2026-12-27 - Reserve space for popups and dismiss them after 10 seconds".
+
+## 2026-12-27 - Dismiss action popups after 7 seconds
+
+**Context:** The user requested a shorter popup duration.
+
+**Decision:** Automatically remove action popups after 7 seconds and match the countdown line to that duration.
+
+**Reason:** Follow the user's requested timing.
+
+**Alternatives rejected:** Retaining the 10-second duration.
+
+**Consequences:** All action popups use the same 7-second duration.
+
+**Supersedes:** Previous 10-second popup duration.
+
+## 2026-12-27 - Send account and order notification emails
+
+**Context:** Email was previously used only for password reset. The user selected emails for registration, rider and restaurant approvals and rejections, and order updates including delivery.
+
+**Decision:** Reuse SMTP and send emails in the background after database commits. Customers receive every order update. Restaurants receive new-order and customer-cancellation emails. Riders receive assignment emails and cancellation emails for assigned orders.
+
+**Reason:** The user approved these events, and targeted operational emails limit unnecessary messages.
+
+**Alternatives rejected:** A persistent email outbox provides retries but requires a database migration. Emailing every participant about every status change creates more email volume.
+
+**Consequences:** No database migration is required. Emails remain optional until SMTP is configured. Failed or interrupted background emails are not retried.
+
+**Supersedes:** None
+
+## 2026-12-27 - Look up typed delivery addresses with OpenStreetMap
+
+**Context:** Customers ordering for someone else could not save the recipient's address without capturing their own device location.
+
+**Decision:** When a customer saves a new or changed address without coordinates, the backend looks up the typed address through OpenStreetMap Nominatim. Browser geolocation remains optional.
+
+**Reason:** The user selected automatic OpenStreetMap lookup while keeping current location optional.
+
+**Alternatives rejected:** Requiring browser geolocation prevents convenient ordering for another person. Manual coordinate entry was previously rejected.
+
+**Consequences:** The typed street address, city, and state are sent to OpenStreetMap when saving. The form discloses this and shows attribution. Lookups are cached and rate-limited, and GEOCODING_URL is configurable. Existing saved addresses retain their coordinates.
+
+**Supersedes:** 2026-12-22 - Capture delivery location with browser geolocation, regarding the requirement to use browser location and the restriction on geocoding providers.
+
+## 2026-12-27 - Use Google Maps suggestions and a movable delivery pin
+
+**Context:** OpenStreetMap could not find a customer's typed address, "Multi Story Gandhi Nagar, Jaipur, Rajasthan". The user wants an address experience similar to food delivery apps such as Zomato.
+
+**Decision:** Use Google Maps for address suggestions, address lookup, and a movable delivery pin. Keep the server API key on the backend and expose only a separate browser key. Retain OpenStreetMap when Google Maps is not configured.
+
+**Reason:** The user selected Google Maps search suggestions and a movable map pin.
+
+**Alternatives rejected:** Keeping only OpenStreetMap and adding a map pin would still provide less effective address search.
+
+**Consequences:** Google Maps requires API keys and a Google Cloud billing account. Address searches are sent to Google. No database migration is required.
+
+**Supersedes:** 2026-12-27 - Look up typed delivery addresses with OpenStreetMap, as the primary provider when Google Maps is configured.
+
+## 2026-12-28 - Save written delivery addresses without requiring a map location
+
+**Context:** Customers could not save addresses that the map service did not recognize, and Google Maps API keys are not configured.
+
+**Decision:** Accept valid written delivery addresses even when lookup fails. Try shorter locality searches first. With migration 014, store no coordinates if the address remains unresolved. Before migration, use the city center if available. Show address errors only in popups and remove the OpenStreetMap hint from the form.
+
+**Reason:** The user wants customers to add addresses according to their convenience.
+
+**Alternatives rejected:** Requiring Google Maps keys or a map pin would continue to block customers. Always storing city centers would make rider navigation and Saver batching inaccurate.
+
+**Consequences:** Riders use the written address when coordinates are missing. Orders without coordinates are delivered in separate trips. Partial locality matches remain approximate.
+
+**Supersedes:** Earlier address lookup decisions regarding rejection of addresses that cannot be located and disclosure of OpenStreetMap in the address form.
+
+## 2026-12-28 - Count only unsuccessful sign-ins toward the login limit
+
+**Context:** The per-IP login limit counted every login request, including successful ones, blocking users who signed out and tried to sign in again.
+
+**Decision:** Keep the limit of five unsuccessful sign-ins per IP address per 15 minutes. Successful sign-ins release only their own reserved attempt and preserve earlier failures.
+
+**Reason:** The user approved allowing repeated normal sign-ins while retaining protection against password guessing.
+
+**Alternatives rejected:** Clearing all failures after a successful sign-in would allow someone with a valid account to reset the shared IP counter. Recording failures only after checking credentials would allow concurrent requests to exceed the limit.
+
+**Consequences:** Users can repeatedly sign in and sign out successfully. Existing database schema and other authentication endpoint limits remain unchanged. Existing counters expire normally.
+
+**Supersedes:** The 2026-12-24 authentication decision only with respect to counting successful login requests.
+
+## 2026-12-28 - Redirect invalid and unauthorized frontend URLs to login
+
+**Context:** Signed-in users who entered unknown or unauthorized URLs were previously redirected to their home page.
+
+**Decision:** Check every frontend URL centrally after session restoration. Redirect unknown URLs, unauthenticated protected-page visits, and role violations to `/login`. Keep public authentication and password recovery pages accessible. Show signed-in redirected users the login page with an explanation and a link to their home page, preserving their session.
+
+**Reason:** The user requested login redirects for wrong or unpermitted URLs. Preserving the session avoids signing users out because of a mistyped URL.
+
+**Alternatives rejected:** Automatically signing out the user was unnecessary for displaying the login page. Redirecting to the home page did not meet the requested behavior.
+
+**Consequences:** New frontend routes must also be added to `frontend/src/routeAccess.js`. Backend APIs continue to enforce authorization and resource ownership.
+
+**Supersedes:** Previous frontend behavior that redirected signed-in users from unknown or unauthorized URLs to `/`.
+
+## 2026-12-28 - Display saved checkout addresses as cards
+
+**Context:** The user asked to improve the UI of the checkout delivery address section.
+
+**Decision:** Display saved addresses as selectable cards, with actions inside the selected card and a full-width Add address button below.
+
+**Reason:** Cards show the complete address and make the selected delivery address clear.
+
+**Alternatives rejected:** Restyling the native dropdown leaves the open option list controlled by the browser.
+
+**Consequences:** Customers with many saved addresses will scroll further on the checkout page.
+
+**Supersedes:** None
+
+## 2026-12-28 - Allow customers to cancel a city change
+
+**Context:** The user asked to let customers abandon a city change after they have already selected a city.
+
+**Decision:** Show Cancel beside Continue only when the customer already has a selected city. Retain the existing city until the customer submits a new one.
+
+**Reason:** Customers can return to their previous page and city without re-entering it, while the initial city selection remains required.
+
+**Alternatives rejected:** Clearing the city and storing a separate backup value adds state and loses the saved city if the page reloads.
+
+**Consequences:** Both the home page and restaurant menu support canceling a city change.
+
+**Supersedes:** Previous behavior that cleared the selected city when the customer clicked Change.
+
+## 2026-12-28 - Require prepared orders before rider pickup
+
+**Context:** The user requested a restaurant flow of accepted, preparing, and prepared, with riders confirming pickup only after the food is prepared.
+
+**Decision:** Add `PREPARED` between `PREPARING` and `OUT_FOR_DELIVERY`. Riders can see and accept closed trips only when every active order is prepared. Customers see a progress tracker from Accepted through Delivered.
+
+**Reason:** The user specified this sequence and said delivery should see the order and confirm pickup only after preparation.
+
+**Alternatives rejected:** Allowing riders to accept trips before preparation would expose orders earlier than requested. Reusing `PREPARING` would not distinguish food that is ready.
+
+**Consequences:** Migration 015 is required. Existing orders remain unchanged and restaurants must mark currently preparing orders as prepared. Previously assigned riders retain their trips and can confirm pickup after preparation.
+
+**Supersedes:** Previous lifecycle in which riders could accept trips before preparation and confirm pickup when all active orders were `PREPARING`.
+
+## 2026-12-28 - Independent login sessions for browser tabs
+
+**Context:** The user needs to demonstrate different accounts in different tabs of the same browser.
+
+**Decision:** Give each tab its own identifier in session storage and store its authentication tokens in separate HttpOnly cookies scoped to that tab's API path.
+
+**Reason:** Different roles can remain signed in simultaneously while retaining HttpOnly cookies and CSRF protection.
+
+**Alternatives rejected:** Storing JWTs in browser storage would expose tokens to JavaScript. Sharing one set of cookies limits the browser to one signed-in account.
+
+**Consequences:** New tabs start signed out. Reloading preserves the current tab's session. No database migration is required.
+
+**Supersedes:** Previous behavior where all tabs in a browser shared one login session.

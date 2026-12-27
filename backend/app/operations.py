@@ -9,25 +9,35 @@ from .authorization import restaurant_required
 from .extensions import db
 from .models import (
     CustomerOrder,
+    DeliveryTrip,
     MenuItem,
     OrderItem,
     OrderStatusHistory,
     Payment,
     Restaurant,
     RestaurantUser,
+    TripOrder,
     User,
 )
-from .operations_validation import menu_item_fields, menu_price
+from .operations_validation import menu_item_fields, menu_item_updates
+from .payments import (
+    PaymentProviderError,
+    cancel_order_payment,
+    lock_payment,
+    unpaid_online_orders,
+)
+from .trip_matching import lock_trip_for_order, release_trip_without_remaining_orders
 
 restaurant_operations_blueprint = Blueprint("restaurant_operations", __name__)
 restaurant_orders_blueprint = Blueprint("restaurant_orders", __name__)
-ACTIVE_ORDER_STATUSES = ("PLACED", "ACCEPTED", "PREPARING")
+KITCHEN_ORDER_STATUSES = ("PLACED", "ACCEPTED", "PREPARING", "PREPARED")
 
 
 class OrderStatus(StrEnum):
     PLACED = "PLACED"
     ACCEPTED = "ACCEPTED"
     PREPARING = "PREPARING"
+    PREPARED = "PREPARED"
     CANCELLED = "CANCELLED"
     DELIVERED = "DELIVERED"
 
@@ -35,7 +45,8 @@ class OrderStatus(StrEnum):
 ORDER_STATUS_TRANSITIONS = {
     OrderStatus.PLACED: frozenset({OrderStatus.ACCEPTED, OrderStatus.CANCELLED}),
     OrderStatus.ACCEPTED: frozenset({OrderStatus.PREPARING}),
-    OrderStatus.PREPARING: frozenset(),
+    OrderStatus.PREPARING: frozenset({OrderStatus.PREPARED}),
+    OrderStatus.PREPARED: frozenset(),
     OrderStatus.CANCELLED: frozenset(),
     OrderStatus.DELIVERED: frozenset(),
 }
@@ -149,9 +160,10 @@ def create_restaurant_menu_item(user: User):
     duplicate = db.session.execute(
         db.select(MenuItem.id).where(
             MenuItem.restaurant_id == restaurant.id,
+            MenuItem.is_active == true(),
             func.lower(MenuItem.name) == fields["name"].lower(),
         )
-    ).scalar_one_or_none()
+    ).first()
     if duplicate is not None:
         return jsonify(error="A menu item with that name already exists."), 409
 
@@ -176,18 +188,9 @@ def create_restaurant_menu_item(user: User):
     )
 
 
-@restaurant_operations_blueprint.put("/menu-items/<int:menu_item_id>")
-@restaurant_required
-def update_restaurant_menu_item_price(user: User, menu_item_id: int):
-    payload = request.get_json(silent=True)
-    if not isinstance(payload, dict):
-        return jsonify(error="A JSON object is required."), 400
-    price = menu_price(payload.get("price"))
-    if price is None:
-        return jsonify(error="Enter a valid price with up to two decimal places."), 400
-
-    item = db.session.execute(
-        db.select(MenuItem)
+def _lock_owned_menu_item(user: User, menu_item_id: int) -> MenuItem | None:
+    restaurant_id = db.session.execute(
+        db.select(MenuItem.restaurant_id)
         .join(RestaurantUser, RestaurantUser.restaurant_id == MenuItem.restaurant_id)
         .join(Restaurant, Restaurant.id == MenuItem.restaurant_id)
         .where(
@@ -196,31 +199,94 @@ def update_restaurant_menu_item_price(user: User, menu_item_id: int):
             RestaurantUser.user_id == user.id,
             Restaurant.is_active == true(),
         )
-        .with_hint(MenuItem, "WITH (UPDLOCK, HOLDLOCK)", dialect_name="mssql")
     ).scalar_one_or_none()
+    if restaurant_id is None:
+        return None
+
+    # Serialize menu changes with menu creation and checkout for this restaurant.
+    restaurant = db.session.execute(
+        db.select(Restaurant)
+        .where(Restaurant.id == restaurant_id, Restaurant.is_active == true())
+        .with_hint(Restaurant, "WITH (UPDLOCK, HOLDLOCK)", dialect_name="mssql")
+    ).scalar_one_or_none()
+    if restaurant is None:
+        return None
+    return db.session.execute(
+        db.select(MenuItem)
+        .where(
+            MenuItem.id == menu_item_id,
+            MenuItem.restaurant_id == restaurant_id,
+            MenuItem.is_active == true(),
+        )
+        .with_hint(MenuItem, "WITH (UPDLOCK, HOLDLOCK)", dialect_name="mssql")
+        .execution_options(populate_existing=True)
+    ).scalar_one_or_none()
+
+
+@restaurant_operations_blueprint.put("/menu-items/<int:menu_item_id>")
+@restaurant_required
+def update_restaurant_menu_item_price(user: User, menu_item_id: int):
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify(error="A JSON object is required."), 400
+    fields, error = menu_item_updates(payload)
+    if fields is None:
+        return jsonify(error=error), 400
+
+    item = _lock_owned_menu_item(user, menu_item_id)
     if item is None:
         return jsonify(error="Menu item not found."), 404
 
-    item.current_price = price
-    db.session.commit()
-    return jsonify(item={"id": item.id, "name": item.name, "price": f"{item.current_price:.2f}"})
+    if "name" in fields:
+        duplicate = db.session.execute(
+            db.select(MenuItem.id).where(
+                MenuItem.restaurant_id == item.restaurant_id,
+                MenuItem.id != item.id,
+                MenuItem.is_active == true(),
+                func.lower(MenuItem.name) == fields["name"].lower(),
+            )
+        ).first()
+        if duplicate is not None:
+            db.session.rollback()
+            return jsonify(error="A menu item with that name already exists."), 409
 
-
-@restaurant_operations_blueprint.get("/orders")
-@restaurant_required
-def list_restaurant_orders(user: User):
-
-    rows = db.session.execute(
-        db.select(CustomerOrder, Restaurant.name)
-        .join(RestaurantUser, RestaurantUser.restaurant_id == CustomerOrder.restaurant_id)
-        .join(Restaurant, Restaurant.id == CustomerOrder.restaurant_id)
-        .where(
-            RestaurantUser.user_id == user.id,
-            Restaurant.is_active == true(),
-            CustomerOrder.order_status.in_(ACTIVE_ORDER_STATUSES),
+    for field, value in fields.items():
+        setattr(item, field, value)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return (
+            jsonify(error="The menu item could not be updated. Check its name and try again."),
+            409,
         )
-        .order_by(CustomerOrder.placed_at.desc(), CustomerOrder.id.desc())
-    ).all()
+    result = {"id": item.id, "name": item.name, "price": f"{item.current_price:.2f}"}
+    if set(payload) != {"price"}:
+        result.update(description=item.description, available=item.is_available)
+    return jsonify(item=result)
+
+
+@restaurant_operations_blueprint.delete("/menu-items/<int:menu_item_id>")
+@restaurant_required
+def delete_restaurant_menu_item(user: User, menu_item_id: int):
+    item = _lock_owned_menu_item(user, menu_item_id)
+    if item is None:
+        return jsonify(error="Menu item not found."), 404
+    item.is_active = False
+    db.session.commit()
+    return jsonify(item={"id": item.id, "name": item.name, "active": False})
+
+
+menu_items_blueprint = Blueprint("menu_items", __name__)
+menu_items_blueprint.add_url_rule(
+    "/<int:menu_item_id>",
+    endpoint="update_menu_item",
+    view_func=update_restaurant_menu_item_price,
+    methods=["PUT"],
+)
+
+
+def _restaurant_order_payloads(rows) -> list[dict]:
     order_ids = [order.id for order, _ in rows]
     item_rows = (
         db.session.execute(
@@ -235,11 +301,185 @@ def list_restaurant_orders(user: User):
     for item in item_rows:
         items_by_order.setdefault(item.order_id, []).append(item)
 
+    trips_by_order: dict[int, DeliveryTrip] = {}
+    counts: dict[int, int] = {}
+    if order_ids:
+        for membership, trip in db.session.execute(
+            db.select(TripOrder, DeliveryTrip)
+            .join(DeliveryTrip, DeliveryTrip.id == TripOrder.trip_id)
+            .where(TripOrder.order_id.in_(order_ids))
+        ):
+            trips_by_order[membership.order_id] = trip
+        trip_ids = {trip.id for trip in trips_by_order.values()}
+        if trip_ids:
+            counts = {
+                trip_id: count
+                for trip_id, count in db.session.execute(
+                    db.select(TripOrder.trip_id, func.count())
+                    .join(CustomerOrder, CustomerOrder.id == TripOrder.order_id)
+                    .where(
+                        TripOrder.trip_id.in_(trip_ids),
+                        CustomerOrder.order_status != "CANCELLED",
+                    )
+                    .group_by(TripOrder.trip_id)
+                )
+            }
+
+    payments_by_order = (
+        {
+            payment.order_id: payment
+            for payment in db.session.execute(
+                db.select(Payment).where(Payment.order_id.in_(order_ids))
+            ).scalars()
+        }
+        if order_ids
+        else {}
+    )
+    now = datetime.now(UTC).replace(tzinfo=None)
+    payloads = []
+    for order, restaurant_name in rows:
+        payload = _order_payload(order, restaurant_name, items_by_order.get(order.id, []))
+        payment = payments_by_order.get(order.id)
+        payload["paymentMethod"] = payment.payment_method if payment else None
+        payload["paymentStatus"] = payment.payment_status if payment else None
+        trip = trips_by_order.get(order.id)
+        if trip is None:
+            payload["trip"] = None
+        else:
+            status = trip.trip_status
+            if status == "OPEN" and trip.closes_at <= now:
+                status = "CLOSED"
+            payload["trip"] = {
+                "id": trip.id,
+                "status": status,
+                "deliveryType": trip.delivery_type,
+                "closesAt": trip.closes_at.isoformat() + "Z",
+                "orderCount": counts.get(trip.id, 0),
+            }
+        payloads.append(payload)
+    return payloads
+
+
+def _restaurant_orders_query(user: User, statuses: tuple[str, ...]):
+    return (
+        db.select(CustomerOrder, Restaurant.name)
+        .join(RestaurantUser, RestaurantUser.restaurant_id == CustomerOrder.restaurant_id)
+        .join(Restaurant, Restaurant.id == CustomerOrder.restaurant_id)
+        .where(
+            RestaurantUser.user_id == user.id,
+            Restaurant.is_active == true(),
+            CustomerOrder.order_status.in_(statuses),
+        )
+        .order_by(CustomerOrder.placed_at.desc(), CustomerOrder.id.desc())
+    )
+
+
+@restaurant_operations_blueprint.get("/orders")
+@restaurant_required
+def list_restaurant_orders(user: User):
+    rows = db.session.execute(_restaurant_orders_query(user, KITCHEN_ORDER_STATUSES)).all()
+    return jsonify(orders=_restaurant_order_payloads(rows))
+
+
+@restaurant_operations_blueprint.get("/orders/history")
+@restaurant_required
+def list_restaurant_order_history(user: User):
+    rows = db.session.execute(
+        _restaurant_orders_query(user, ("DELIVERED", "OUT_FOR_DELIVERY", "CANCELLED")).limit(50)
+    ).all()
+    return jsonify(orders=_restaurant_order_payloads(rows))
+
+
+@restaurant_operations_blueprint.patch("/trips/<int:trip_id>/status")
+@restaurant_required
+def change_restaurant_trip_status(user: User, trip_id: int):
+    payload = request.get_json(silent=True)
+    target = payload.get("status") if isinstance(payload, dict) else None
+    if not isinstance(target, str) or target not in {"ACCEPTED", "PREPARING", "PREPARED"}:
+        return jsonify(error="Choose ACCEPTED, PREPARING, or PREPARED."), 400
+
+    trip = db.session.execute(
+        db.select(DeliveryTrip)
+        .join(RestaurantUser, RestaurantUser.restaurant_id == DeliveryTrip.restaurant_id)
+        .join(Restaurant, Restaurant.id == DeliveryTrip.restaurant_id)
+        .where(
+            DeliveryTrip.id == trip_id,
+            RestaurantUser.user_id == user.id,
+            Restaurant.is_active == true(),
+        )
+        .with_for_update()
+        .with_hint(DeliveryTrip, "WITH (UPDLOCK, HOLDLOCK)", dialect_name="mssql")
+        .execution_options(populate_existing=True)
+    ).scalar_one_or_none()
+    if trip is None:
+        return jsonify(error="Trip not found."), 404
+
+    orders = (
+        db.session.execute(
+            db.select(CustomerOrder)
+            .join(TripOrder, TripOrder.order_id == CustomerOrder.id)
+            .where(
+                TripOrder.trip_id == trip.id,
+                CustomerOrder.order_status != "CANCELLED",
+            )
+            .order_by(CustomerOrder.id)
+            .with_for_update()
+            .with_hint(CustomerOrder, "WITH (UPDLOCK, HOLDLOCK)", dialect_name="mssql")
+            .execution_options(populate_existing=True)
+        )
+        .scalars()
+        .all()
+    )
+    target_status = OrderStatus(target)
+    if (
+        not orders
+        or trip.trip_status in {"COMPLETED", "CANCELLED", "IN_PROGRESS"}
+        or any(
+            order.order_status not in ORDER_STATUS_TRANSITIONS
+            or target_status not in ORDER_STATUS_TRANSITIONS[OrderStatus(order.order_status)]
+            for order in orders
+        )
+    ):
+        db.session.rollback()
+        return (
+            jsonify(
+                error=f"Every active order in the trip must be able to move to {target}. "
+                "No orders were changed."
+            ),
+            409,
+        )
+
+    if unpaid_online_orders([order.id for order in orders]):
+        db.session.rollback()
+        return (
+            jsonify(
+                error="Every online order in the trip must be paid before it can be accepted "
+                "or prepared. No orders were changed."
+            ),
+            409,
+        )
+
+    now = datetime.now(UTC).replace(tzinfo=None)
+    for order in orders:
+        previous_status = order.order_status
+        order.order_status = target
+        db.session.add(
+            OrderStatusHistory(
+                order_id=order.id,
+                changed_by_user_id=user.id,
+                from_status=previous_status,
+                to_status=target,
+                changed_at=now,
+            )
+        )
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify(error="The trip orders could not be updated. Refresh and try again."), 409
     return jsonify(
-        orders=[
-            _order_payload(order, restaurant_name, items_by_order.get(order.id, []))
-            for order, restaurant_name in rows
-        ]
+        trip={"id": trip.id, "status": trip.trip_status},
+        orders=[{"id": order.id, "status": order.order_status} for order in orders],
     )
 
 
@@ -252,6 +492,20 @@ def change_restaurant_order_status(user: User, order_id: int):
         return jsonify(error="Choose a valid restaurant order action."), 400
     target_status = OrderStatus(target)
 
+    owned_order_id = db.session.execute(
+        db.select(CustomerOrder.id)
+        .join(RestaurantUser, RestaurantUser.restaurant_id == CustomerOrder.restaurant_id)
+        .join(Restaurant, Restaurant.id == CustomerOrder.restaurant_id)
+        .where(
+            CustomerOrder.id == order_id,
+            RestaurantUser.user_id == user.id,
+            Restaurant.is_active == true(),
+        )
+    ).scalar_one_or_none()
+    if owned_order_id is None:
+        return jsonify(error="Order not found."), 404
+    trip = lock_trip_for_order(order_id)
+
     order = db.session.execute(
         db.select(CustomerOrder)
         .join(RestaurantUser, RestaurantUser.restaurant_id == CustomerOrder.restaurant_id)
@@ -263,13 +517,40 @@ def change_restaurant_order_status(user: User, order_id: int):
         )
         .with_for_update()
         .with_hint(CustomerOrder, "WITH (UPDLOCK, HOLDLOCK)", dialect_name="mssql")
+        .execution_options(populate_existing=True)
     ).scalar_one_or_none()
     if order is None:
         return jsonify(error="Order not found."), 404
 
-    current_status = OrderStatus(order.order_status)
-    if target_status not in ORDER_STATUS_TRANSITIONS[current_status]:
+    if order.order_status == "OUT_FOR_DELIVERY" or target_status not in (
+        ORDER_STATUS_TRANSITIONS[OrderStatus(order.order_status)]
+    ):
         return jsonify(error=f"An order in {order.order_status} cannot move to {target}."), 409
+
+    if target_status in {
+        OrderStatus.ACCEPTED,
+        OrderStatus.PREPARING,
+        OrderStatus.PREPARED,
+    } and unpaid_online_orders([order.id]):
+        db.session.rollback()
+        return (
+            jsonify(error="This online order must be paid before it can be accepted or prepared."),
+            409,
+        )
+
+    if target_status is OrderStatus.CANCELLED:
+        payment = lock_payment(order.id)
+        try:
+            cancel_order_payment(order, payment)
+        except PaymentProviderError:
+            db.session.rollback()
+            return (
+                jsonify(
+                    error="The payment could not be cancelled or refunded. "
+                    "The order was not rejected. Please try again."
+                ),
+                503,
+            )
 
     previous_status = order.order_status
     now = datetime.now(UTC).replace(tzinfo=None)
@@ -285,10 +566,9 @@ def change_restaurant_order_status(user: User, order_id: int):
         )
     )
     if target_status is OrderStatus.CANCELLED:
-        payment = db.session.execute(
-            db.select(Payment).where(Payment.order_id == order.id).with_for_update()
-        ).scalar_one_or_none()
-        if payment is not None and payment.payment_status == "PENDING":
-            payment.payment_status = "CANCELLED"
+        order.cancelled_at = now
+        order.cancellation_reason = "Restaurant rejected the order."
+        if trip is not None:
+            release_trip_without_remaining_orders(trip, now)
     db.session.commit()
     return jsonify(order={"id": order.id, "status": order.order_status})

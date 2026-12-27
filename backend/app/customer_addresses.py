@@ -1,13 +1,17 @@
-from flask import Blueprint, jsonify
+from decimal import Decimal
+
+from flask import Blueprint, current_app, jsonify
 from sqlalchemy import func, true
 from sqlalchemy.exc import IntegrityError
 
 from .authorization import customer_required
 from .extensions import db
+from .geocoding import GeocodingError, geocode_address, geocode_city
 from .models import City, CustomerAddress, User
 from .order_support import (
     _address_fields,
     _address_payload,
+    _coordinate,
     _error,
     _json_object,
     _set_default_address,
@@ -15,6 +19,50 @@ from .order_support import (
 )
 
 customer_addresses_blueprint = Blueprint("customer_addresses", __name__)
+
+
+def _needs_lookup(payload: dict) -> bool:
+    return "latitude" not in payload and "longitude" not in payload
+
+
+def _supports_addresses_without_coordinates() -> bool:
+    if db.session.get_bind().dialect.name != "mssql":
+        return True
+    count = db.session.execute(db.text("""
+            SELECT COUNT(*) FROM sys.columns
+            WHERE is_nullable = 1 AND (
+                (object_id = OBJECT_ID(N'dbo.CustomerAddresses')
+                    AND name IN (N'Latitude', N'Longitude'))
+                OR (object_id = OBJECT_ID(N'dbo.Orders')
+                    AND name IN (N'DeliveryLatitude', N'DeliveryLongitude'))
+            )
+            """)).scalar_one()
+    db.session.rollback()
+    return count == 4
+
+
+def _locate_address(fields: dict) -> None:
+    try:
+        latitude, longitude = geocode_address(
+            fields["address_text"], fields["city_name"], fields["state_province"]
+        )
+    except GeocodingError as lookup_error:
+        if _supports_addresses_without_coordinates():
+            # Preserve the customer's written address; the rider delivers to that text.
+            current_app.logger.info("Saving a delivery address without map coordinates.")
+            fields["latitude"] = None
+            fields["longitude"] = None
+            return
+        # Databases before migration 014 still require coordinates.
+        try:
+            city_location = geocode_city(fields["city_name"], fields["state_province"])
+        except GeocodingError:
+            raise lookup_error from None
+        if city_location is None:
+            raise lookup_error from None
+        latitude, longitude = city_location
+    fields["latitude"] = _coordinate(latitude, minimum=Decimal("-90"), maximum=Decimal("90"))
+    fields["longitude"] = _coordinate(longitude, minimum=Decimal("-180"), maximum=Decimal("180"))
 
 
 @customer_addresses_blueprint.get("/addresses")
@@ -31,25 +79,37 @@ def list_customer_addresses(customer: User):
     ).all()
     return jsonify(addresses=[_address_payload(address, city) for address, city in rows])
 
+
 @customer_addresses_blueprint.post("/addresses")
 @customer_required
 def create_customer_address(customer: User):
     payload = _json_object()
     if payload is None:
         return _error("A JSON object is required.", 400)
-    fields, error = _address_fields(payload)
+    lookup = _needs_lookup(payload)
+    fields, error = _address_fields(payload, lookup_location=lookup)
     if error is not None:
         return _error(error, 400)
     assert fields is not None
 
-    existing = db.session.execute(
-        db.select(CustomerAddress).where(
-            CustomerAddress.customer_user_id == customer.id,
-            func.lower(CustomerAddress.label) == fields["label"].lower(),
-        )
-    ).scalar_one_or_none()
+    existing_query = db.select(CustomerAddress).where(
+        CustomerAddress.customer_user_id == customer.id,
+        func.lower(CustomerAddress.label) == fields["label"].lower(),
+    )
+    existing = db.session.execute(existing_query).scalar_one_or_none()
     if existing is not None and existing.is_active:
         return _error("An active address already uses that label.", 409)
+
+    if lookup:
+        # Release the database transaction while contacting the address service.
+        db.session.rollback()
+        try:
+            _locate_address(fields)
+        except GeocodingError as lookup_error:
+            return _error(lookup_error.message, lookup_error.status)
+        existing = db.session.execute(existing_query).scalar_one_or_none()
+        if existing is not None and existing.is_active:
+            return _error("An active address already uses that label.", 409)
 
     try:
         city = get_or_create_customer_city(fields["city_name"], fields["state_province"])
@@ -90,6 +150,7 @@ def create_customer_address(customer: User):
 
     return jsonify(address=_address_payload(address, city)), 201
 
+
 @customer_addresses_blueprint.put("/addresses/<int:address_id>")
 @customer_required
 def update_customer_address(address_id: int, customer: User):
@@ -107,10 +168,59 @@ def update_customer_address(address_id: int, customer: User):
     payload = _json_object()
     if payload is None:
         return _error("A JSON object is required.", 400)
-    fields, error = _address_fields(payload)
+    preserve_missing_location = False
+    if "latitude" not in payload and "longitude" not in payload:
+        existing_city = db.session.get(City, address.city_id)
+        city_name = payload.get("city")
+        state_province = payload.get("stateProvince")
+        address_text = payload.get("addressText")
+        unchanged = (
+            isinstance(address_text, str)
+            and address_text.strip() == address.address_text
+            and existing_city is not None
+            and isinstance(city_name, str)
+            and city_name.strip().casefold() == existing_city.name.strip().casefold()
+            and isinstance(state_province, str)
+            and state_province.strip().casefold() == existing_city.state_province.strip().casefold()
+        )
+        if unchanged:
+            if address.latitude is None and address.longitude is None:
+                preserve_missing_location = True
+            else:
+                payload = {
+                    **payload,
+                    "latitude": address.latitude,
+                    "longitude": address.longitude,
+                }
+        if "isDefault" not in payload:
+            payload["isDefault"] = bool(address.is_default)
+    lookup = _needs_lookup(payload)
+    fields, error = _address_fields(payload, lookup_location=lookup)
     if error is not None:
         return _error(error, 400)
     assert fields is not None
+
+    if preserve_missing_location:
+        fields["latitude"] = None
+        fields["longitude"] = None
+    elif lookup:
+        db.session.rollback()
+        try:
+            _locate_address(fields)
+        except GeocodingError as lookup_error:
+            return _error(lookup_error.message, lookup_error.status)
+        address = db.session.execute(
+            db.select(CustomerAddress)
+            .where(
+                CustomerAddress.id == address_id,
+                CustomerAddress.customer_user_id == customer.id,
+                CustomerAddress.is_active == true(),
+            )
+            .with_hint(CustomerAddress, "WITH (UPDLOCK, HOLDLOCK)", dialect_name="mssql")
+            .execution_options(populate_existing=True)
+        ).scalar_one_or_none()
+        if address is None:
+            return _error("Address not found.", 404)
 
     duplicate = db.session.execute(
         db.select(CustomerAddress.id).where(
@@ -142,6 +252,7 @@ def update_customer_address(address_id: int, customer: User):
             409,
         )
     return jsonify(address=_address_payload(address, city))
+
 
 @customer_addresses_blueprint.delete("/addresses/<int:address_id>")
 @customer_required

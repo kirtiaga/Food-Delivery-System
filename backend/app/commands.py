@@ -1,23 +1,57 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import click
+from flask import current_app
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from werkzeug.security import generate_password_hash
 
+from .auth import AUTH_RATE_LIMITS
 from .extensions import db
-from .models import RevokedJWT, User
+from .models import AuthRateLimit, RevokedJWT, User
 from .trip_matching import close_expired_saver_trips as close_expired_saver_trips_service
 from .validation import is_valid_email
 
 
-def register_commands(app):
-    @app.cli.command("purge-expired-revoked-jwts")
-    def purge_expired_revoked_jwts():
-        """Remove JWT revocation records after their tokens expire."""
-        now = datetime.now(UTC).replace(tzinfo=None)
-        result = db.session.execute(db.delete(RevokedJWT).where(RevokedJWT.expires_at <= now))
+def purge_expired_auth_rate_limits() -> int:
+    limits = current_app.config.get("AUTH_RATE_LIMITS", AUTH_RATE_LIMITS)
+    max_window_seconds = max(window_seconds for _, window_seconds in limits.values())
+    cutoff = datetime.now(UTC).replace(tzinfo=None) - timedelta(seconds=max_window_seconds)
+    result = db.session.execute(
+        db.delete(AuthRateLimit).where(AuthRateLimit.window_started_at <= cutoff)
+    )
+    db.session.commit()
+    return result.rowcount or 0
+
+
+def purge_expired_revoked_jwts() -> int:
+    now = datetime.now(UTC).replace(tzinfo=None)
+    result = db.session.execute(db.delete(RevokedJWT).where(RevokedJWT.expires_at <= now))
+    db.session.commit()
+    return result.rowcount or 0
+
+
+def close_expired_saver_trips() -> int:
+    try:
+        closed_count = close_expired_saver_trips_service()
         db.session.commit()
-        click.echo(f"Purged {result.rowcount or 0} expired JWT revocation records.")
+    except SQLAlchemyError:
+        db.session.rollback()
+        raise
+    return closed_count
+
+
+def register_commands(app):
+    @app.cli.command("purge-expired-auth-rate-limits")
+    def purge_expired_auth_rate_limits_command():
+        """Remove authentication throttle rows outside their configured window."""
+        count = purge_expired_auth_rate_limits()
+        click.echo(f"Purged {count} expired authentication rate-limit row(s).")
+
+    @app.cli.command("purge-expired-revoked-jwts")
+    def purge_expired_revoked_jwts_command():
+        """Remove JWT revocation records after their tokens expire."""
+        count = purge_expired_revoked_jwts()
+        click.echo(f"Purged {count} expired JWT revocation records.")
 
     @app.cli.command("create-admin")
     def create_admin():
@@ -62,10 +96,8 @@ def register_commands(app):
     def close_expired_saver_trips_command():
         """Close expired open Saver trips; invoke from an external scheduler."""
         try:
-            closed_count = close_expired_saver_trips_service()
-            db.session.commit()
+            closed_count = close_expired_saver_trips()
         except SQLAlchemyError as error:
-            db.session.rollback()
             raise click.ClickException("Expired Saver trips could not be closed.") from error
 
         click.echo(f"Closed {closed_count} expired Saver trip(s).")

@@ -1,7 +1,13 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import App from './App.jsx';
+
+// Notification behavior is covered separately in AccountFeatures.test.jsx.
+vi.mock('./api.js', async (importOriginal) => ({
+  ...(await importOriginal()),
+  getNotifications: async () => ({ notifications: [], unreadCount: 0 }),
+}));
 
 function jsonResponse(body, status = 200) {
   return {
@@ -156,8 +162,272 @@ describe('authentication screens', () => {
     expect(screen.getByText('2 of 4')).toBeVisible();
     expect(screen.getByText(/Paneer Bowl/)).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel order' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Go back' }));
+    expect(globalThis.fetch.mock.calls.some(([url]) => url.endsWith('/cancel'))).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel order' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, cancel order' }));
     expect(await screen.findByText('CANCELLED', { selector: '.order-status' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Cancel order' })).not.toBeInTheDocument();
+  });
+
+  it('keeps loaded order details visible when a polling refresh fails', async () => {
+    window.history.pushState({}, '', '/orders/7');
+    let orderRequests = 0;
+    globalThis.fetch.mockImplementation(async (url) => {
+      if (url.endsWith('/api/auth/me')) {
+        return jsonResponse({
+          user: { id: 7, fullName: 'Alex Customer', email: 'alex@example.com', role: 'CUSTOMER' },
+        });
+      }
+      if (url.endsWith('/api/orders/7')) {
+        orderRequests += 1;
+        if (orderRequests > 1) return jsonResponse({ error: 'Temporarily unavailable.' }, 503);
+        return jsonResponse({
+          order: {
+            id: 7,
+            orderNumber: 'FD-ORDER-7',
+            status: 'PLACED',
+            restaurant: 'Curry Corner',
+            deliveryType: 'SAVER',
+            placedAt: '2026-12-24T10:00:00Z',
+            deliveryAddress: '12 Main Road',
+            deliveryCity: 'Jaipur',
+            grandTotal: '145.00',
+            paymentMethod: 'COD',
+            paymentStatus: 'PENDING',
+            cancellationAllowed: true,
+            items: [],
+            history: [],
+            trip: null,
+          },
+        });
+      }
+      return jsonResponse({}, 404);
+    });
+
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: 'Order FD-ORDER-7' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh order' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('couldn’t load this order');
+    expect(screen.getByRole('heading', { name: 'Order FD-ORDER-7' })).toBeVisible();
+  });
+
+  it('ignores an older order response that arrives after a newer refresh', async () => {
+    window.history.pushState({}, '', '/orders/7');
+    let orderRequests = 0;
+    let resolveOlderRequest;
+    const orderResponse = (status) =>
+      jsonResponse({
+        order: {
+          id: 7,
+          orderNumber: 'FD-ORDER-7',
+          status,
+          restaurant: 'Curry Corner',
+          deliveryType: 'SAVER',
+          placedAt: '2026-12-24T10:00:00Z',
+          deliveryAddress: '12 Main Road',
+          deliveryCity: 'Jaipur',
+          grandTotal: '145.00',
+          paymentMethod: 'COD',
+          paymentStatus: 'PENDING',
+          cancellationAllowed: false,
+          items: [],
+          history: [],
+          trip: null,
+        },
+      });
+    globalThis.fetch.mockImplementation(async (url) => {
+      if (url.endsWith('/api/auth/me')) {
+        return jsonResponse({
+          user: { id: 7, fullName: 'Alex Customer', email: 'alex@example.com', role: 'CUSTOMER' },
+        });
+      }
+      if (url.endsWith('/api/orders/7')) {
+        orderRequests += 1;
+        if (orderRequests === 1) return orderResponse('PLACED');
+        if (orderRequests === 2) {
+          return new Promise((resolve) => {
+            resolveOlderRequest = resolve;
+          });
+        }
+        return orderResponse('DELIVERED');
+      }
+      return jsonResponse({}, 404);
+    });
+
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: 'Order FD-ORDER-7' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh order' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh order' }));
+    expect(await screen.findByText('DELIVERED', { selector: '.order-status' })).toBeVisible();
+    await act(async () => resolveOlderRequest(orderResponse('PLACED')));
+
+    expect(screen.getByText('DELIVERED', { selector: '.order-status' })).toBeVisible();
+  });
+
+  it('lets a customer retry and review a delivered order', async () => {
+    window.history.pushState({}, '', '/orders/7');
+    let review = null;
+    let reviewAttempts = 0;
+    globalThis.fetch.mockImplementation(async (url, options = {}) => {
+      if (url.endsWith('/api/auth/me')) {
+        return jsonResponse({
+          user: { id: 7, fullName: 'Alex Customer', email: 'alex@example.com', role: 'CUSTOMER' },
+        });
+      }
+      if (url.endsWith('/api/orders/7/review') && options.method === 'POST') {
+        reviewAttempts += 1;
+        if (reviewAttempts === 1) {
+          return jsonResponse({ error: 'Review could not be saved.' }, 503);
+        }
+        const submitted = JSON.parse(options.body);
+        review = {
+          rating: submitted.rating,
+          comment: submitted.comment,
+          createdAt: '2026-12-26T10:00:00Z',
+        };
+        return jsonResponse({ review });
+      }
+      if (url.endsWith('/api/orders/7')) {
+        return jsonResponse({
+          order: {
+            id: 7,
+            orderNumber: 'FD-ORDER-7',
+            status: 'DELIVERED',
+            restaurant: 'Curry Corner',
+            deliveryType: 'EXPRESS',
+            placedAt: '2026-12-24T10:00:00Z',
+            deliveryAddress: '12 Main Road',
+            deliveryCity: 'Jaipur',
+            grandTotal: '165.00',
+            paymentMethod: 'COD',
+            paymentStatus: 'PAID',
+            cancellationAllowed: false,
+            items: [],
+            history: [],
+            trip: null,
+            review,
+          },
+        });
+      }
+      return jsonResponse({}, 404);
+    });
+
+    render(<App />);
+
+    expect(await screen.findByRole('heading', { name: 'How was your order?' })).toBeVisible();
+    fireEvent.click(screen.getByRole('radio', { name: /5 stars/ }));
+    fireEvent.change(screen.getByLabelText('Comment (optional)'), {
+      target: { value: 'Tasty meal.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit review' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Food Delivery is temporarily unavailable. Please try again in a few moments.',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Submit review' }));
+
+    expect(await screen.findByRole('region', { name: 'Your review' })).toBeVisible();
+    expect(screen.getByText('Tasty meal.')).toBeVisible();
+    expect(reviewAttempts).toBe(2);
+    const submitCall = globalThis.fetch.mock.calls.find(([url]) =>
+      url.endsWith('/api/orders/7/review'),
+    );
+    expect(JSON.parse(submitCall[1].body)).toEqual({ rating: 5, comment: 'Tasty meal.' });
+  });
+
+  it('preserves a review draft when order polling fails', async () => {
+    window.history.pushState({}, '', '/orders/7');
+    let pollOrder;
+    const originalSetInterval = window.setInterval.bind(window);
+    vi.spyOn(window, 'setInterval').mockImplementation((callback, delay, ...args) => {
+      if (delay === 7000) {
+        pollOrder = callback;
+        return originalSetInterval(() => {}, 60000);
+      }
+      return originalSetInterval(callback, delay, ...args);
+    });
+
+    let failLoading = false;
+    let orderRequests = 0;
+    globalThis.fetch.mockImplementation(async (url) => {
+      if (url.endsWith('/api/auth/me')) {
+        return jsonResponse({
+          user: { id: 7, fullName: 'Alex Customer', email: 'alex@example.com', role: 'CUSTOMER' },
+        });
+      }
+      if (url.endsWith('/api/orders/7')) {
+        orderRequests += 1;
+        if (failLoading) return jsonResponse({ error: 'Temporarily unavailable.' }, 503);
+        return jsonResponse({
+          order: {
+            id: 7,
+            orderNumber: 'FD-ORDER-7',
+            status: 'DELIVERED',
+            restaurant: 'Curry Corner',
+            deliveryType: 'EXPRESS',
+            placedAt: '2026-12-24T10:00:00Z',
+            deliveryAddress: '12 Main Road',
+            deliveryCity: 'Jaipur',
+            grandTotal: '165.00',
+            paymentMethod: 'COD',
+            paymentStatus: 'PAID',
+            cancellationAllowed: false,
+            items: [],
+            history: [],
+            trip: null,
+            review: null,
+          },
+        });
+      }
+      return jsonResponse({}, 404);
+    });
+
+    render(<App />);
+    const oneStar = await screen.findByRole('radio', { name: '1 star' });
+    expect(screen.getByRole('radio', { name: '2 stars' })).toBeInTheDocument();
+    fireEvent.click(oneStar);
+    fireEvent.change(screen.getByLabelText('Comment (optional)'), {
+      target: { value: 'Draft review comment.' },
+    });
+    await waitFor(() => expect(pollOrder).toBeTypeOf('function'));
+
+    failLoading = true;
+    await act(async () => {
+      await pollOrder();
+    });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('We couldn’t load this order.');
+    expect(screen.getByRole('heading', { name: 'Order FD-ORDER-7' })).toBeVisible();
+    expect(screen.getByRole('radio', { name: '1 star' })).toBeChecked();
+    expect(screen.getByLabelText('Comment (optional)')).toHaveValue('Draft review comment.');
+
+    failLoading = false;
+    const previousRequests = orderRequests;
+    await act(async () => {
+      await pollOrder();
+    });
+    expect(orderRequests).toBe(previousRequests + 1);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: '1 star' })).toBeChecked();
+    expect(screen.getByLabelText('Comment (optional)')).toHaveValue('Draft review comment.');
+  });
+
+  it('shows a retry action when the initial order request fails', async () => {
+    window.history.pushState({}, '', '/orders/7');
+    globalThis.fetch.mockImplementation(async (url) => {
+      if (url.endsWith('/api/auth/me')) {
+        return jsonResponse({
+          user: { id: 7, fullName: 'Alex Customer', email: 'alex@example.com', role: 'CUSTOMER' },
+        });
+      }
+      return jsonResponse({ error: 'Order not found.' }, 404);
+    });
+
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: 'Orders couldn’t load' })).toBeVisible();
+    expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(1);
   });
 
   it('registers a customer account and opens the authenticated page', async () => {
@@ -175,6 +445,12 @@ describe('authentication screens', () => {
           },
         });
       }
+      if (url.includes('/api/restaurants?')) {
+        return jsonResponse({
+          restaurants: [],
+          pagination: { limit: 20, offset: 0, hasMore: false },
+        });
+      }
       return jsonResponse({ error: 'Authentication required.' }, 401);
     });
 
@@ -190,6 +466,13 @@ describe('authentication screens', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
 
     expect(await screen.findByRole('heading', { name: 'Explore restaurants' })).toBeVisible();
+    await waitFor(() => {
+      expect(globalThis.fetch.mock.calls.some(([url]) => url.includes('/api/restaurants?'))).toBe(
+        true,
+      );
+      expect(screen.queryByText('Loading restaurants...')).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole('heading', { name: 'Explore restaurants' })).toBeVisible();
     expect(screen.queryByText('CUSTOMER')).not.toBeInTheDocument();
   });
 
@@ -259,7 +542,9 @@ describe('authentication screens', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Submit application' }));
 
-    expect(await screen.findByText('Your rider application is pending approval.')).toBeVisible();
+    expect(
+      await screen.findByText('Your rider account is ready. Sign in to upload your documents.'),
+    ).toBeVisible();
     const registerCall = globalThis.fetch.mock.calls.find(([url]) => url.endsWith('/register'));
     expect(JSON.parse(registerCall[1].body)).toEqual({
       fullName: 'Alex Rider',
@@ -331,6 +616,21 @@ describe('authentication screens', () => {
     });
   });
 
+  function submittedBicycleVerification(name) {
+    return {
+      aadhaarName: name,
+      nameMatches: true,
+      submittedAt: '2026-12-27T06:00:00Z',
+      revision: 1,
+      complete: true,
+      requiredDocuments: ['AADHAAR', 'PHOTO'],
+      documents: [
+        { type: 'AADHAAR', contentType: 'image/png' },
+        { type: 'PHOTO', contentType: 'image/png' },
+      ],
+    };
+  }
+
   it('allows an administrator to approve a pending rider application', async () => {
     globalThis.fetch.mockImplementation(async (url) => {
       if (url.endsWith('/me')) {
@@ -351,8 +651,25 @@ describe('authentication screens', () => {
               },
               status: 'PENDING',
               vehicleType: 'BICYCLE',
+              verification: submittedBicycleVerification('Alex Rider'),
             },
           ],
+        });
+      }
+      if (url.endsWith('/api/auth/applications/8')) {
+        return jsonResponse({
+          application: {
+            user: {
+              id: 8,
+              fullName: 'Alex Rider',
+              email: 'rider@example.com',
+              phone: '+919876543210',
+              role: 'RIDER',
+            },
+            status: 'PENDING',
+            vehicleType: 'BICYCLE',
+            verification: submittedBicycleVerification('Alex Rider'),
+          },
         });
       }
       if (url.endsWith('/applications/8/decision')) {
@@ -367,9 +684,16 @@ describe('authentication screens', () => {
     window.history.pushState({}, '', '/');
     render(<App />);
 
-    expect(await screen.findByRole('heading', { name: 'Pending applications' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Applications' })).toBeVisible();
     expect(await screen.findByText('Alex Rider')).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    expect(screen.queryByText('+919876543210')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'View details for Alex Rider' }));
+    const approve = await screen.findByRole('button', { name: 'Approve' });
+    expect(screen.getByText('+919876543210')).toBeVisible();
+    expect(approve).toBeDisabled();
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(approve);
 
     await waitFor(() => {
       expect(screen.getByText('There are no pending applications.')).toBeVisible();
@@ -378,7 +702,61 @@ describe('authentication screens', () => {
       url.endsWith('/applications/8/decision'),
     );
     expect(decisionCall[1].method).toBe('POST');
-    expect(JSON.parse(decisionCall[1].body)).toEqual({ decision: 'APPROVE' });
+    expect(JSON.parse(decisionCall[1].body)).toEqual({
+      decision: 'APPROVE',
+      revision: 1,
+      identityVerified: true,
+    });
+  });
+
+  it('keeps application pagination aligned after approving a row', async () => {
+    let pending = Array.from({ length: 51 }, (_, index) => ({
+      user: {
+        id: index + 1,
+        fullName: `Rider ${index + 1}`,
+        email: `rider${index + 1}@example.com`,
+        phone: '+919876543210',
+        role: 'RIDER',
+      },
+      status: 'PENDING',
+      vehicleType: 'BICYCLE',
+      verification: submittedBicycleVerification(`Rider ${index + 1}`),
+    }));
+    globalThis.fetch.mockImplementation(async (url) => {
+      if (url.endsWith('/api/auth/me')) {
+        return jsonResponse({
+          user: { id: 1, fullName: 'Admin User', email: 'admin@example.com', role: 'ADMIN' },
+        });
+      }
+      if (url.includes('/api/auth/applications?')) {
+        const offset = Number(new URL(url, window.location.origin).searchParams.get('offset'));
+        return jsonResponse({
+          applications: pending.slice(offset, offset + 50),
+          hasMore: offset + 50 < pending.length,
+        });
+      }
+      if (url.endsWith('/api/auth/applications/1')) {
+        return jsonResponse({ application: pending.find((item) => item.user.id === 1) });
+      }
+      if (url.endsWith('/api/auth/applications/1/decision')) {
+        pending = pending.filter((application) => application.user.id !== 1);
+        return jsonResponse({ user: { id: 1, role: 'RIDER' }, approvalStatus: 'APPROVED' });
+      }
+      return jsonResponse({}, 404);
+    });
+
+    window.history.pushState({}, '', '/');
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: 'Applications' })).toBeVisible();
+    expect(await screen.findByText('Rider 1')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'View details for Rider 1' }));
+    const approve = await screen.findByRole('button', { name: 'Approve' });
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(approve);
+    await waitFor(() => expect(screen.queryByText('Rider 1')).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'Load more applications' }));
+
+    expect(await screen.findByText('Rider 51')).toBeVisible();
   });
 
   it('restores a session with the refresh cookie', async () => {
@@ -464,6 +842,17 @@ describe('authentication screens', () => {
               address: '1 Curry Corner Road',
               city: 'Bengaluru',
               stateProvince: 'Karnataka',
+              averageRating: '4.50',
+              reviewCount: 2,
+            },
+            {
+              id: 8,
+              name: 'Dosa House',
+              address: '2 Dosa House Road',
+              city: 'Bengaluru',
+              stateProvince: 'Karnataka',
+              averageRating: '3.00',
+              reviewCount: 1,
             },
           ],
           pagination: { limit: 20, offset: 0, hasMore: false },
@@ -499,13 +888,67 @@ describe('authentication screens', () => {
     expect(await screen.findByRole('heading', { name: 'Explore restaurants' })).toBeVisible();
     expect(screen.queryByText('You are signed in')).not.toBeInTheDocument();
     expect(screen.queryByText('CUSTOMER')).not.toBeInTheDocument();
-    expect(await screen.findByText('Curry Corner')).toBeVisible();
-    fireEvent.click(screen.getByRole('link', { name: 'View menu' }));
+    const curryCorner = await screen.findByRole('heading', { name: 'Curry Corner' });
+    expect(curryCorner).toBeVisible();
+    const curryCornerCard = within(curryCorner.closest('article'));
+    expect(curryCorner.closest('article')).toHaveTextContent('Rated out of 5: 4.5 · 2 reviews');
+    expect(
+      screen.getByRole('heading', { name: 'Dosa House' }).closest('article'),
+    ).toHaveTextContent('Rated out of 5: 3.0 · 1 review');
+    fireEvent.click(curryCornerCard.getByRole('link', { name: 'View menu' }));
 
     expect(await screen.findByRole('heading', { name: 'Menu' })).toBeVisible();
     expect(await screen.findByText('Paneer Bowl')).toBeVisible();
     expect(screen.getByText('Currently unavailable')).toBeVisible();
     expect(screen.getByText('₹240.00')).toBeVisible();
+  });
+
+  it('shows the menu when the cart request fails and lets the customer retry the cart', async () => {
+    let cartRequests = 0;
+    globalThis.fetch.mockImplementation(async (url) => {
+      if (url.endsWith('/api/auth/me')) {
+        return jsonResponse({
+          user: { id: 5, fullName: 'Alex Customer', email: 'alex@example.com', role: 'CUSTOMER' },
+        });
+      }
+      if (url.endsWith('/api/restaurants/7/menu')) {
+        return jsonResponse({
+          restaurant: {
+            id: 7,
+            name: 'Curry Corner',
+            address: '1 Curry Corner Road',
+            city: 'Bengaluru',
+            stateProvince: 'Karnataka',
+          },
+          items: [{ id: 10, name: 'Paneer Bowl', price: '240.00', available: true }],
+        });
+      }
+      if (url.endsWith('/api/customer/cart')) {
+        cartRequests += 1;
+        return cartRequests === 1
+          ? jsonResponse({ error: 'Cart unavailable.' }, 503)
+          : jsonResponse({
+              cart: {
+                restaurant: { id: 7, name: 'Curry Corner' },
+                items: [{ menuItemId: 10, name: 'Paneer Bowl', price: '240.00', quantity: 1 }],
+              },
+            });
+      }
+      return jsonResponse({}, 404);
+    });
+
+    window.history.pushState({}, '', '/restaurants/7');
+    render(<App />);
+
+    expect(await screen.findByRole('heading', { name: 'Curry Corner' })).toBeVisible();
+    expect(screen.getByText('Paneer Bowl')).toBeVisible();
+    expect(screen.getByRole('alert')).toHaveTextContent('your cart could not');
+    expect(screen.getByRole('button', { name: 'Add to cart' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry cart' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    expect(cartRequests).toBe(2);
+    expect(screen.getByRole('button', { name: 'Increase Paneer Bowl quantity' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Decrease Paneer Bowl quantity' })).toBeVisible();
   });
 
   it('filters restaurants by a typed city name', async () => {
@@ -551,6 +994,7 @@ describe('authentication screens', () => {
     window.history.pushState({}, '', '/');
     render(<App />);
     expect(await screen.findByText('Bengaluru Bistro')).toBeVisible();
+    expect(screen.getByText('No reviews yet')).toBeVisible();
 
     fireEvent.change(screen.getByLabelText('Filter by city'), {
       target: { value: 'Mangaluru' },
@@ -658,7 +1102,7 @@ describe('authentication screens', () => {
     render(<App />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Catalog is temporarily unavailable.',
+      'Food Delivery is temporarily unavailable. Please try again in a few moments.',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
@@ -752,7 +1196,11 @@ describe('authentication screens', () => {
     window.history.pushState({}, '', '/restaurants/7');
     render(<App />);
 
-    expect(await screen.findByRole('heading', { name: 'Your delivery trips' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible();
+    expect(window.location.pathname).toBe('/login');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'You do not have permission to access this page.',
+    );
     expect(globalThis.fetch.mock.calls.some(([url]) => url.includes('/api/restaurants/'))).toBe(
       false,
     );
@@ -788,6 +1236,39 @@ describe('authentication screens', () => {
     expect(await screen.findByText('4', { selector: '.quantity-control span' })).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Decrease Paneer Bowl quantity' }));
     expect(await screen.findByText('3', { selector: '.quantity-control span' })).toBeVisible();
+  });
+
+  it('lets a customer clear the current cart from checkout', async () => {
+    globalThis.fetch.mockImplementation(async (url, options = {}) => {
+      if (url.endsWith('/api/auth/me')) {
+        return jsonResponse({
+          user: { id: 5, fullName: 'Alex Customer', email: 'alex@example.com', role: 'CUSTOMER' },
+        });
+      }
+      if (url.endsWith('/api/customer/cart') && options.method === 'DELETE') {
+        return jsonResponse({ cart: null });
+      }
+      if (url.endsWith('/api/customer/cart')) {
+        return jsonResponse({
+          cart: {
+            restaurant: { id: 7, name: 'Curry Corner' },
+            items: [{ menuItemId: 10, name: 'Paneer Bowl', price: '240.00', quantity: 1 }],
+            subtotal: '240.00',
+          },
+        });
+      }
+      if (url.endsWith('/api/customer/addresses')) return jsonResponse({ addresses: [] });
+      return jsonResponse({}, 404);
+    });
+
+    window.history.pushState({}, '', '/checkout');
+    render(<App />);
+    expect(await screen.findByText('Paneer Bowl')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear cart' }));
+    expect(screen.getByText('Paneer Bowl')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, clear cart' }));
+
+    expect(await screen.findByText(/Your cart is empty/)).toBeVisible();
   });
 
   it('lets a restaurant add menu items and update item prices', async () => {
@@ -828,7 +1309,7 @@ describe('authentication screens', () => {
 
     expect(await screen.findByText('Masala Dosa')).toBeVisible();
     fireEvent.change(screen.getByLabelText('Price'), { target: { value: '99.00' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save price' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save price: Masala Dosa' }));
     expect(await screen.findByText('Menu price updated.')).toBeVisible();
     expect(items[0].price).toBe('99.00');
 

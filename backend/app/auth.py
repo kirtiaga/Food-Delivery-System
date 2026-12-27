@@ -1,13 +1,15 @@
 import hashlib
 import hmac
+import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from flask import Blueprint, current_app, jsonify, request
+from flask import Blueprint, Response, current_app, g, jsonify, request
 from flask_jwt_extended import (
     create_access_token,
     create_refresh_token,
     decode_token,
+    get_jwt,
     get_jwt_identity,
     jwt_required,
     set_access_cookies,
@@ -17,11 +19,24 @@ from flask_jwt_extended import (
 from flask_jwt_extended.exceptions import JWTDecodeError
 from jwt.exceptions import InvalidTokenError
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import aliased
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from .city_services import get_or_create_city
+from .email_service import queue_application_decision_email, queue_registration_email
 from .extensions import db
-from .models import AuthRateLimit, City, Restaurant, RestaurantUser, RevokedJWT, RiderProfile, User
+from .models import (
+    ApplicationReview,
+    AuthRateLimit,
+    City,
+    Restaurant,
+    RestaurantUser,
+    RevokedJWT,
+    RiderProfile,
+    RiderVerification,
+    User,
+)
+from .tab_sessions import TAB_ID, tab_cookie_header
 from .validation import is_valid_email
 
 auth_blueprint = Blueprint("auth", __name__)
@@ -36,11 +51,52 @@ RESTAURANT_NAME_MAX_LENGTH = 150
 ADDRESS_MAX_LENGTH = 500
 CITY_NAME_MAX_LENGTH = 100
 STATE_PROVINCE_MAX_LENGTH = 100
-AUTH_RATE_LIMITS = {"login": (5, 900), "register": (10, 3600)}
+AUTH_RATE_LIMITS = {
+    "login": (5, 900),
+    "register": (10, 3600),
+    "forgot-password": (5, 900),
+    "reset-password": (10, 900),
+}
+SESSION_MAX_LIFETIME = timedelta(days=7)
+REFRESH_REUSE_GRACE_PERIOD = timedelta(seconds=10)
+
+
+def _commit_auth_rate_limit(endpoint: str, entry: AuthRateLimit) -> None:
+    if endpoint == "login":
+        # Read the stored timestamp because SQL Server rounds it to milliseconds.
+        db.session.flush()
+        db.session.refresh(entry, attribute_names=["window_started_at"])
+        reservation = (entry.key, entry.window_started_at)
+    db.session.commit()
+    if endpoint == "login":
+        g.login_rate_limit = reservation
+
+
+def _release_successful_login_attempt() -> None:
+    key, window_started_at = g.pop("login_rate_limit")
+    # Remove only this request's reservation, preserving failures from other requests.
+    db.session.execute(
+        db.update(AuthRateLimit)
+        .where(
+            AuthRateLimit.key == key,
+            AuthRateLimit.window_started_at == window_started_at,
+            AuthRateLimit.request_count > 0,
+        )
+        .values(request_count=AuthRateLimit.request_count - 1)
+        .execution_options(synchronize_session=False)
+    )
+    db.session.commit()
+
+
+def _successful_login_response(user: User):
+    response = _session_response(user)
+    _release_successful_login_attempt()
+    return response
 
 
 def _auth_rate_limit(endpoint: str):
-    limit, window_seconds = current_app.config.get("AUTH_RATE_LIMITS", AUTH_RATE_LIMITS)[endpoint]
+    configured_limits = current_app.config.get("AUTH_RATE_LIMITS", AUTH_RATE_LIMITS)
+    limit, window_seconds = configured_limits.get(endpoint, AUTH_RATE_LIMITS[endpoint])
     now = datetime.now(UTC).replace(tzinfo=None)
     client_address = request.remote_addr or "unknown"
     key = hashlib.sha256(f"{endpoint}:{client_address}".encode()).hexdigest()
@@ -55,17 +111,18 @@ def _auth_rate_limit(endpoint: str):
                 .with_hint(AuthRateLimit, "WITH (UPDLOCK, HOLDLOCK)", dialect_name="mssql")
             ).scalar_one_or_none()
             if entry is None:
-                db.session.add(
-                    AuthRateLimit(
-                        key=key,
-                        window_started_at=now,
-                        request_count=1,
-                    )
+                entry = AuthRateLimit(
+                    key=key,
+                    window_started_at=now,
+                    request_count=1,
                 )
-                db.session.commit()
+                db.session.add(entry)
+                _commit_auth_rate_limit(endpoint, entry)
                 return None
 
-            if entry.window_started_at <= window_start:
+            if entry.window_started_at <= window_start or (
+                endpoint == "login" and entry.request_count == 0
+            ):
                 entry.window_started_at = now
                 entry.request_count = 1
             elif entry.request_count >= limit:
@@ -83,7 +140,7 @@ def _auth_rate_limit(endpoint: str):
                 return response, 429
             else:
                 entry.request_count += 1
-            db.session.commit()
+            _commit_auth_rate_limit(endpoint, entry)
             return None
         except IntegrityError:
             db.session.rollback()
@@ -120,22 +177,77 @@ def _cookie_max_age(config_key: str) -> int:
     return int(expiration)
 
 
-def _session_response(user: User, status: int = 200):
-    response = jsonify({"user": user.to_public_dict()})
+def _session_response(
+    user: User,
+    status: int = 200,
+    *,
+    session: tuple[str, int] | None = None,
+):
+    now = datetime.now(UTC)
+    is_new_session = session is None
+    if session is None:
+        session = (str(uuid.uuid4()), int((now + SESSION_MAX_LIFETIME).timestamp()))
+    session_id, session_expires_at = session
+    remaining = session_expires_at - int(now.timestamp())
+    credential_version = user.credential_version or 0
+    if not is_new_session:
+        # A refresh must never upgrade a session to credentials created by a later reset.
+        credential_version = get_jwt().get("credential_version", 0)
+    claims = {
+        "sid": session_id,
+        "session_exp": session_expires_at,
+        "credential_version": credential_version,
+    }
+
+    access_seconds = _cookie_max_age("JWT_ACCESS_TOKEN_EXPIRES")
+    refresh_seconds = _cookie_max_age("JWT_REFRESH_TOKEN_EXPIRES")
+    access_expires_at = min(int(now.timestamp()) + access_seconds, session_expires_at)
+    refresh_expires_at = min(int(now.timestamp()) + refresh_seconds, session_expires_at)
+
+    response = jsonify({"user": _session_user_data(user)})
     set_access_cookies(
         response,
-        create_access_token(identity=str(user.id)),
-        max_age=_cookie_max_age("JWT_ACCESS_TOKEN_EXPIRES"),
+        create_access_token(
+            identity=str(user.id),
+            additional_claims={**claims, "exp": access_expires_at},
+        ),
+        max_age=access_seconds if is_new_session else max(1, min(access_seconds, remaining)),
     )
     set_refresh_cookies(
         response,
-        create_refresh_token(identity=str(user.id)),
-        max_age=_cookie_max_age("JWT_REFRESH_TOKEN_EXPIRES"),
+        create_refresh_token(
+            identity=str(user.id),
+            additional_claims={**claims, "exp": refresh_expires_at},
+        ),
+        max_age=refresh_seconds if is_new_session else max(1, min(refresh_seconds, remaining)),
     )
     return response, status
 
 
+def _is_rider_applicant(user: User) -> bool:
+    return (
+        user.role == "RIDER"
+        and not user.is_active
+        and user.approval_status in {"PENDING", "REJECTED"}
+    )
+
+
+def _session_user_data(user: User) -> dict:
+    data = user.to_public_dict()
+    if _is_rider_applicant(user):
+        return {**data, "approvalStatus": user.approval_status}
+    return data
+
+
 def current_user_from_token() -> User | None:
+    user = session_user_from_token()
+    if user is None or not user.is_active or user.approval_status != "APPROVED":
+        return None
+    return user
+
+
+def session_user_from_token() -> User | None:
+    """Return an approved user or a rider restricted to application verification."""
     identity = get_jwt_identity()
     try:
         user_id = int(identity)
@@ -143,26 +255,136 @@ def current_user_from_token() -> User | None:
         return None
 
     user = db.session.get(User, user_id)
-    return (
-        user if user is not None and user.is_active and user.approval_status == "APPROVED" else None
-    )
+    if user is None:
+        return None
+    approved = user.is_active and user.approval_status == "APPROVED"
+    if not approved and not _is_rider_applicant(user):
+        return None
+    version = get_jwt().get("credential_version", 0)
+    if type(version) is not int or version != (user.credential_version or 0):
+        return None
+    return user
 
 
-def _revoked_jwt_from_cookie(raw_token: str | None) -> RevokedJWT | None:
-    if not raw_token:
-        return None
-    try:
-        claims = decode_token(raw_token, allow_expired=True)
-    except (InvalidTokenError, JWTDecodeError):
-        return None
+def _revoked_jwt_from_claims(claims: dict[str, Any]) -> RevokedJWT | None:
     jti = claims.get("jti")
     expires_at = claims.get("exp")
-    if not isinstance(jti, str) or not isinstance(expires_at, (int, float)):
+    if (
+        not isinstance(jti, str)
+        or not jti
+        or not isinstance(expires_at, (int, float))
+        or isinstance(expires_at, bool)
+    ):
         return None
     return RevokedJWT(
         jti=jti,
         expires_at=datetime.fromtimestamp(expires_at, UTC).replace(tzinfo=None),
     )
+
+
+def _session_from_claims(claims: dict[str, Any]) -> tuple[str, int] | None:
+    session_id = claims.get("sid")
+    session_expires_at = claims.get("session_exp")
+    if (
+        not isinstance(session_id, str)
+        or not session_id
+        or len(session_id) > 36
+        or not isinstance(session_expires_at, int)
+        or isinstance(session_expires_at, bool)
+    ):
+        return None
+    return session_id, session_expires_at
+
+
+def _naive_utc(timestamp: float) -> datetime:
+    return datetime.fromtimestamp(timestamp, UTC).replace(tzinfo=None)
+
+
+def _family_revocation(session: tuple[str, int]) -> RevokedJWT:
+    session_id, session_expires_at = session
+    return RevokedJWT(jti=session_id, expires_at=_naive_utc(session_expires_at))
+
+
+def _rotation_grace_key(jti: str) -> str:
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, f"food-delivery:refresh-grace:{jti}"))
+
+
+def _save_revocations(records: list[RevokedJWT]) -> None:
+    values = {record.jti: record.expires_at for record in records}
+    for attempt in range(2):
+        try:
+            for jti, expires_at in values.items():
+                if db.session.get(RevokedJWT, jti, populate_existing=True) is None:
+                    db.session.add(RevokedJWT(jti=jti, expires_at=expires_at))
+            db.session.commit()
+            return
+        except IntegrityError:
+            db.session.rollback()
+            if attempt == 1:
+                raise
+
+
+def _refresh_error(message: str, *, clear_cookies: bool = False, concurrent: bool = False):
+    payload = {"error": message}
+    if concurrent:
+        payload["code"] = "refresh_reused"
+    response = jsonify(payload)
+    if clear_cookies:
+        unset_jwt_cookies(response)
+    return response, 401
+
+
+def _handle_refresh_reuse(claims: dict[str, Any]) -> bool:
+    """Revoke the session family unless this is a recent duplicate refresh."""
+    session = _session_from_claims(claims)
+    if session is None:
+        return False
+    session_id, _ = session
+    if db.session.get(RevokedJWT, session_id, populate_existing=True) is not None:
+        return False
+    grace = db.session.get(RevokedJWT, _rotation_grace_key(claims["jti"]), populate_existing=True)
+    now = datetime.now(UTC).replace(tzinfo=None)
+    if grace is not None and now < grace.expires_at:
+        return True
+    _save_revocations([_family_revocation(session)])
+    return False
+
+
+def is_token_revoked(claims: dict[str, Any]) -> bool:
+    g.pop("refresh_reuse_grace", False)
+    session = _session_from_claims(claims)
+    # Tokens issued before session families require a new sign-in.
+    if session is None:
+        return True
+    session_id, session_expires_at = session
+    if datetime.now(UTC).timestamp() >= session_expires_at:
+        return True
+
+    jti = claims["jti"]
+    revoked = set(
+        db.session.execute(
+            db.select(RevokedJWT.jti).where(RevokedJWT.jti.in_([jti, session_id]))
+        ).scalars()
+    )
+    if not revoked:
+        return _credentials_changed(claims)
+    if claims.get("type") == "refresh" and jti in revoked and session_id not in revoked:
+        g.refresh_reuse_grace = _handle_refresh_reuse(claims)
+    return True
+
+
+def _credentials_changed(claims: dict[str, Any]) -> bool:
+    try:
+        user_id = int(claims.get("sub"))
+    except (TypeError, ValueError):
+        return False
+    version = claims.get("credential_version", 0)
+    current_version = db.session.execute(
+        db.select(User.credential_version).where(User.id == user_id)
+    ).scalar_one_or_none()
+    if current_version is None:
+        return False
+    return type(version) is not int or version != current_version
 
 
 def _admin_user() -> User | None:
@@ -240,6 +462,8 @@ def register():
         and existing_user.approval_status == "REJECTED"
         and role in PENDING_ROLES
     )
+    if reapplication and not check_password_hash(existing_user.password_hash, password):
+        reapplication = False
     if existing_user is not None and not reapplication:
         return jsonify(error="An account with that email or phone already exists."), 409
 
@@ -281,6 +505,10 @@ def register():
             else:
                 rider.vehicle_type = vehicle_type
                 rider.is_available = False
+                verification = db.session.get(RiderVerification, user.id, populate_existing=True)
+                if verification is not None:
+                    verification.submitted_at = None
+                    verification.revision += 1
         elif role == "RESTAURANT":
             if reapplication:
                 association = db.session.execute(
@@ -314,6 +542,7 @@ def register():
                 restaurant.name = restaurant_name.strip()
                 restaurant.address_text = address_text.strip()
                 restaurant.is_active = False
+        queue_registration_email(db.session(), user)
         db.session.commit()
     except IntegrityError:
         db.session.rollback()
@@ -355,6 +584,8 @@ def login():
     ).scalar_one_or_none()
     if user is None or not check_password_hash(user.password_hash, password):
         return jsonify(error="Invalid email or password."), 401
+    if _is_rider_applicant(user):
+        return _successful_login_response(user)
     if user.approval_status == "PENDING":
         return jsonify(error="Your application is awaiting admin approval."), 403
     if user.approval_status == "REJECTED":
@@ -362,47 +593,50 @@ def login():
     if not user.is_active:
         return jsonify(error="Invalid email or password."), 401
 
-    return _session_response(user)
+    return _successful_login_response(user)
 
 
-@auth_blueprint.get("/applications")
-@jwt_required()
-def pending_applications():
-    admin = _admin_user()
-    if admin is None:
-        return jsonify(error="Administrator access is required."), 403
+def _application_details(users: list[User]) -> list[dict[str, Any]]:
+    from .rider_verification import verification_details
+    from .time_utils import iso_utc
 
-    try:
-        limit = min(max(int(request.args.get("limit", 50)), 1), 100)
-        offset = max(int(request.args.get("offset", 0)), 0)
-    except ValueError:
-        return jsonify(error="Limit and offset must be integers."), 400
-
-    user_rows = (
-        db.session.execute(
-            db.select(User)
-            .where(
-                User.approval_status == "PENDING",
-                User.role.in_(PENDING_ROLES),
+    reviews_by_user: dict[int, list[dict[str, Any]]] = {user.id: [] for user in users}
+    if users:
+        admin_alias = aliased(User)
+        review_rows = db.session.execute(
+            db.select(ApplicationReview, admin_alias.full_name)
+            .join(admin_alias, admin_alias.id == ApplicationReview.admin_user_id)
+            .where(ApplicationReview.user_id.in_(list(reviews_by_user)))
+            .order_by(ApplicationReview.id.desc())
+        ).all()
+        for review, admin_name in review_rows:
+            reviews_by_user[review.user_id].append(
+                {
+                    "id": review.id,
+                    "decision": review.decision,
+                    "reason": review.reason,
+                    "reviewedAt": iso_utc(review.reviewed_at),
+                    "reviewedBy": admin_name,
+                    "aadhaarName": review.aadhaar_name,
+                }
             )
-            .order_by(User.created_at, User.id)
-            .offset(offset)
-            .limit(limit + 1)
-        )
-        .scalars()
-        .all()
-    )
-    has_more = len(user_rows) > limit
-    users = user_rows[:limit]
     applications = []
     for user in users:
         application: dict[str, Any] = {
-            "user": {**user.to_public_dict(), "phone": user.phone},
+            "user": {**user.to_public_dict(), "phone": user.phone, "isActive": user.is_active},
             "status": user.approval_status,
+            "createdAt": iso_utc(user.created_at),
+            "review": (
+                reviews_by_user[user.id][0]
+                if user.approval_status != "PENDING" and reviews_by_user[user.id]
+                else None
+            ),
+            "reviews": reviews_by_user[user.id],
         }
         if user.role == "RIDER":
             rider = db.session.get(RiderProfile, user.id)
             application["vehicleType"] = rider.vehicle_type if rider else None
+            application["verification"] = verification_details(user)
         else:
             restaurant_data = db.session.execute(
                 db.select(Restaurant, City)
@@ -418,9 +652,65 @@ def pending_applications():
                     "address": restaurant.address_text,
                     "city": city.name,
                     "stateProvince": city.state_province,
+                    "countryCode": city.country_code,
+                    "isActive": restaurant.is_active,
                 }
         applications.append(application)
 
+    return applications
+
+
+@auth_blueprint.get("/applications/<int:user_id>")
+@jwt_required()
+def application_detail(user_id: int):
+    if _admin_user() is None:
+        return jsonify(error="Administrator access is required."), 403
+    user = db.session.get(User, user_id)
+    if user is None or user.role not in PENDING_ROLES:
+        return jsonify(error="Application not found."), 404
+    return jsonify(application=_application_details([user])[0])
+
+
+@auth_blueprint.get("/applications")
+@jwt_required()
+def pending_applications():
+    admin = _admin_user()
+    if admin is None:
+        return jsonify(error="Administrator access is required."), 403
+
+    try:
+        limit = min(max(int(request.args.get("limit", 50)), 1), 100)
+        offset = max(int(request.args.get("offset", 0)), 0)
+    except ValueError:
+        return jsonify(error="Limit and offset must be integers."), 400
+
+    status = request.args.get("status", "PENDING")
+    role = request.args.get("role")
+    if status not in {"PENDING", "APPROVED", "REJECTED"}:
+        return jsonify(error="Choose a valid application status."), 400
+    if role is not None and role not in PENDING_ROLES:
+        return jsonify(error="Choose rider or restaurant applications."), 400
+
+    query = db.select(User).where(
+        User.approval_status == status,
+        User.role.in_(PENDING_ROLES if role is None else {role}),
+    )
+    if status == "PENDING":
+        query = query.order_by(User.created_at, User.id)
+    else:
+        last_review = (
+            db.select(db.func.max(ApplicationReview.reviewed_at))
+            .where(ApplicationReview.user_id == User.id)
+            .correlate(User)
+            .scalar_subquery()
+        )
+        query = query.order_by(
+            db.func.coalesce(last_review, User.created_at).desc(), User.id.desc()
+        )
+
+    user_rows = db.session.execute(query.offset(offset).limit(limit + 1)).scalars().all()
+    has_more = len(user_rows) > limit
+    applications = _application_details(user_rows[:limit])
     return jsonify(applications=applications, limit=limit, offset=offset, hasMore=has_more)
 
 
@@ -459,7 +749,61 @@ def decide_application(user_id: int):
     elif db.session.get(RiderProfile, user.id) is None:
         return jsonify(error="Rider application details are unavailable."), 409
 
+    from .rider_verification import verification_details
+    from .time_utils import utc_now
+    from .validation import utf16_length
+
     approved = decision == "APPROVE"
+    reason = payload.get("reason")
+    if reason is not None:
+        if not isinstance(reason, str):
+            db.session.rollback()
+            return jsonify(error="Enter a valid reason for this decision."), 400
+        reason = reason.strip()
+        length = utf16_length(reason)
+        if length is None or length > 500:
+            db.session.rollback()
+            return jsonify(error="The reason must be 500 characters or fewer."), 400
+        reason = reason or None
+
+    verification = None
+    if user.role == "RIDER":
+        verification = db.session.get(RiderVerification, user.id, populate_existing=True)
+        if approved:
+            if not verification_details(user)["complete"]:
+                db.session.rollback()
+                return (
+                    jsonify(error="The rider must submit all required documents before approval."),
+                    409,
+                )
+            if payload.get("identityVerified") is not True:
+                db.session.rollback()
+                return (
+                    jsonify(error="Confirm that you verified the rider's identity and documents."),
+                    400,
+                )
+        if verification is not None or "revision" in payload:
+            current_revision = verification.revision if verification else 0
+            if (
+                type(payload.get("revision")) is not int
+                or payload.get("revision") != current_revision
+            ):
+                db.session.rollback()
+                return (
+                    jsonify(error="This application has changed. Refresh and review it again."),
+                    409,
+                )
+
+    db.session.add(
+        ApplicationReview(
+            user_id=user.id,
+            admin_user_id=admin.id,
+            decision="APPROVED" if approved else "REJECTED",
+            reason=reason,
+            aadhaar_name=verification.aadhaar_name if verification else None,
+            reviewed_at=utc_now(),
+        )
+    )
     user.approval_status = "APPROVED" if approved else "REJECTED"
     user.is_active = approved
     if restaurant is not None:
@@ -468,6 +812,7 @@ def decide_application(user_id: int):
             city = db.session.get(City, restaurant.city_id)
             if city is not None:
                 city.is_active = True
+    queue_application_decision_email(db.session(), user, approved=approved, reason=reason)
     db.session.commit()
     return jsonify(
         user=user.to_public_dict(),
@@ -478,29 +823,82 @@ def decide_application(user_id: int):
 @auth_blueprint.get("/me")
 @jwt_required()
 def current_session():
-    user = current_user_from_token()
+    user = session_user_from_token()
     if user is None:
         response = jsonify(error="The account is unavailable.")
         unset_jwt_cookies(response)
         return response, 401
-    return jsonify(user=user.to_public_dict())
+    return jsonify(user=_session_user_data(user))
 
 
 @auth_blueprint.post("/refresh")
 @jwt_required(refresh=True)
 def refresh_session():
-    user = current_user_from_token()
+    user = session_user_from_token()
     if user is None:
-        response = jsonify(error="The account is unavailable.")
-        unset_jwt_cookies(response)
-        return response, 401
+        return _refresh_error("The account is unavailable.", clear_cookies=True)
 
-    response = jsonify(user=user.to_public_dict())
-    set_access_cookies(
-        response,
-        create_access_token(identity=str(user.id)),
-        max_age=_cookie_max_age("JWT_ACCESS_TOKEN_EXPIRES"),
+    claims = get_jwt()
+    revoked = _revoked_jwt_from_claims(claims)
+    session = _session_from_claims(claims)
+    now = datetime.now(UTC)
+    if revoked is None or session is None or session[1] - int(now.timestamp()) < 1:
+        return _refresh_error("The refresh token is no longer valid.")
+
+    response, _ = _session_response(user, session=session)
+    revoked.expires_at = _naive_utc(session[1])
+    grace = RevokedJWT(
+        jti=_rotation_grace_key(revoked.jti),
+        expires_at=(now + REFRESH_REUSE_GRACE_PERIOD).replace(tzinfo=None),
     )
+    db.session.add_all([revoked, grace])
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        if db.session.get(RevokedJWT, claims["jti"], populate_existing=True) is None:
+            raise
+        concurrent = _handle_refresh_reuse(claims)
+        return _refresh_error("The refresh token is no longer valid.", concurrent=concurrent)
+    return response
+
+
+@auth_blueprint.post("/migrate-tab")
+def migrate_tab_session():
+    """Move a pre-existing shared browser session into the tab that reloads it."""
+    tab_id = request.headers.get("X-Auth-Tab", "")
+    if not TAB_ID.fullmatch(tab_id) or request.environ.get("food_delivery.tab_id"):
+        return jsonify(error="Invalid tab session."), 400
+
+    access_csrf = request.cookies.get("csrf_access_token", "")
+    refresh_csrf = request.cookies.get("csrf_refresh_token", "")
+    provided_csrf = request.headers.get("X-CSRF-TOKEN", "")
+    if not any(
+        token and hmac.compare_digest(token, provided_csrf) for token in (access_csrf, refresh_csrf)
+    ):
+        return jsonify(error="A valid CSRF token is required."), 401
+
+    legacy = Response()
+    now = int(datetime.now(UTC).timestamp())
+    for cookie_name, setter in (
+        ("access_token_cookie", set_access_cookies),
+        ("refresh_token_cookie", set_refresh_cookies),
+    ):
+        raw_token = request.cookies.get(cookie_name)
+        if not raw_token:
+            continue
+        try:
+            claims = decode_token(raw_token, allow_expired=True)
+        except (InvalidTokenError, JWTDecodeError):
+            continue
+        remaining = int(claims.get("exp", 0)) - now
+        if remaining > 0:
+            setter(legacy, raw_token, max_age=remaining)
+
+    response = jsonify(message="Session moved to this tab.")
+    for header in legacy.headers.getlist("Set-Cookie"):
+        response.headers.add("Set-Cookie", tab_cookie_header(header, tab_id))
+    unset_jwt_cookies(response)
     return response
 
 
@@ -517,15 +915,22 @@ def logout():
     )
     if not has_session_cookie or not has_valid_csrf:
         return jsonify(error="A valid CSRF token is required to log out."), 401
-    revoked_tokens = [
-        revoked
-        for cookie_name in ("access_token_cookie", "refresh_token_cookie")
-        if (revoked := _revoked_jwt_from_cookie(request.cookies.get(cookie_name))) is not None
-    ]
-    for revoked in revoked_tokens:
-        if db.session.get(RevokedJWT, revoked.jti) is None:
-            db.session.add(revoked)
-    db.session.commit()
+    revoked_tokens: list[RevokedJWT] = []
+    for cookie_name in ("access_token_cookie", "refresh_token_cookie"):
+        raw_token = request.cookies.get(cookie_name)
+        if not raw_token:
+            continue
+        try:
+            claims = decode_token(raw_token, allow_expired=True)
+        except (InvalidTokenError, JWTDecodeError):
+            continue
+        revoked = _revoked_jwt_from_claims(claims)
+        if revoked is not None:
+            revoked_tokens.append(revoked)
+        session = _session_from_claims(claims)
+        if session is not None:
+            revoked_tokens.append(_family_revocation(session))
+    _save_revocations(revoked_tokens)
     response = jsonify(message="Logged out.")
     unset_jwt_cookies(response)
     return response

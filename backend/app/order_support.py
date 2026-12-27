@@ -1,10 +1,11 @@
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any
 
-from flask import Response, jsonify, request
+from flask import Response, current_app, jsonify, request
 from sqlalchemy import true, update
 
 from .city_services import get_or_create_city
+from .delivery_estimates import delivery_estimates
 from .extensions import db
 from .models import City, CustomerAddress, CustomerCart, CustomerCartItem, MenuItem, Restaurant
 
@@ -72,7 +73,9 @@ def _address_payload(address: CustomerAddress, city: City) -> dict[str, Any]:
     }
 
 
-def _address_fields(payload: dict[str, Any]) -> tuple[dict[str, Any] | None, str | None]:
+def _address_fields(
+    payload: dict[str, Any], *, lookup_location: bool = False
+) -> tuple[dict[str, Any] | None, str | None]:
     label = payload.get("label")
     address_text = payload.get("addressText")
     city_name = payload.get("city")
@@ -91,7 +94,7 @@ def _address_fields(payload: dict[str, Any]) -> tuple[dict[str, Any] | None, str
         minimum=Decimal("-180"),
         maximum=Decimal("180"),
     )
-    if latitude is None or longitude is None:
+    if not lookup_location and (latitude is None or longitude is None):
         return None, "A valid delivery location is required to save this address."
 
     is_default = payload.get("isDefault", False)
@@ -139,6 +142,11 @@ def _cart_payload(cart: CustomerCart | None) -> dict[str, Any]:
             "EXPRESS": f"{EXPRESS_FEE:.2f}",
             "SAVER": f"{SAVER_FEE:.2f}",
         },
+        "deliveryEstimates": delivery_estimates(),
+        "onlinePaymentsEnabled": bool(
+            str(current_app.config.get("STRIPE_SECRET_KEY") or "").strip()
+            and str(current_app.config.get("STRIPE_WEBHOOK_SECRET") or "").strip()
+        ),
     }
     if cart is None:
         return {"cart": None, "configuration": configuration}

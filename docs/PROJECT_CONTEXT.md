@@ -64,7 +64,7 @@ still constrains batch matching.
 ## Order lifecycle
 
 ```text
-PLACED -> ACCEPTED -> PREPARING -> OUT_FOR_DELIVERY -> DELIVERED
+PLACED -> ACCEPTED -> PREPARING -> PREPARED -> OUT_FOR_DELIVERY -> DELIVERED
 PLACED -> CANCELLED
 PLACED -> CANCELLED (restaurant rejection)
 ```
@@ -73,11 +73,12 @@ Role permissions:
 
 - System creates `PLACED`
 - Customer cancels eligible `PLACED` orders
-- Restaurant accepts, rejects, or prepares orders
+- Restaurant accepts, rejects, starts preparing, or marks orders prepared
 - Rider performs pickup and delivery handover transitions
 
-The rider cannot mark pickup until every active order in the trip is
-`PREPARING`. Pickup moves all active trip orders to `OUT_FOR_DELIVERY`.
+A closed trip becomes available to riders only when every active order in the
+trip is `PREPARED`. The rider cannot mark pickup until every active order is
+`PREPARED`. Pickup moves all active trip orders to `OUT_FOR_DELIVERY`.
 
 ## Trip lifecycle
 
@@ -103,9 +104,12 @@ The trip/batch status applies to Express and Saver:
 4. Checkout
 5. Order tracking
 6. My orders
+7. Review a delivered order
 
 Tracking updates order status and, for Saver, batch countdown and order count.
-The cancel action appears only while cancellation is allowed.
+The cancel action appears only while cancellation is allowed. Customers can
+leave one 1–5 rating and optional comment after an order is delivered, and can
+see their review in that order's details.
 
 ## Restaurant screens
 
@@ -114,8 +118,8 @@ The cancel action appears only while cancellation is allowed.
 3. Batch/trip status
 4. Menu management
 
-The restaurant can accept or reject placed orders and mark accepted orders
-preparing. The restaurant can move all batch orders one stage as a convenience
+The restaurant can accept or reject placed orders, mark accepted orders
+preparing, and mark preparing orders prepared. The restaurant can move all batch orders one stage as a convenience
 operation only when each individual transition is valid.
 
 The restaurant workspace reads active orders through
@@ -137,12 +141,12 @@ unchanged.
 6. Completion
 
 The rider workspace allows an approved rider to go available, accept one
-closed trip, confirm pickup once every active order is preparing, and complete
+closed trip with prepared orders, confirm pickup once every active order is prepared, and complete
 nearest-first drops. Completing a COD drop marks its order delivered and its
 payment paid. A rider must opt in again after completing a trip.
 
-Only one rider may accept a trip. Pickup is disabled until all active orders are
-preparing. Delivered appears for one nearest-first drop at a time.
+Only one rider may accept a trip. Pickup is unavailable until all active orders are
+prepared. Delivered appears for one nearest-first drop at a time.
 
 ## Core entities
 
@@ -154,6 +158,7 @@ preparing. Delivered appears for one nearest-first drop at a time.
 - `orders`
 - `order_items`
 - `payments`
+- `customer_reviews`
 
 Use SQL Server migrations or ordered versioned SQL scripts. Apply constraints,
 indexes, transactions, and foreign keys that preserve business rules.
@@ -168,13 +173,20 @@ SQLAlchemy models do not create or migrate database tables.
 - `POST /api/auth/refresh`
 - `POST /api/auth/logout`
 - `GET /api/auth/applications`
+- `GET /api/auth/applications/:userId`
 - `POST /api/auth/applications/:userId/decision`
+- `GET /api/verification`
+- `PUT /api/verification/documents/:type`
+- `POST /api/verification/submit`
+- `POST /api/verification/reopen`
+- `GET /api/verification/:userId/documents/:type`
 - `GET /api/restaurants?limit=20&offset=0&city=:city`
 - `GET /api/restaurants/:id/menu`
 - `POST /api/batches/check`
 - `POST /api/orders`
 - `GET /api/orders`
 - `GET /api/orders/:id`
+- `POST /api/orders/:id/review`
 - `PATCH /api/orders/:id/status`
 - `GET /api/trips/available`
 - `POST /api/trips/:id/accept`
@@ -190,12 +202,17 @@ Restaurant browsing and menu reads require an approved, active CUSTOMER
 session. The restaurant list includes active restaurants in active cities,
 supports pagination and an optional case-insensitive exact city filter, and
 returns active menu items with availability; unavailable items remain visible
-to customers.
+to customers. Restaurant list results include a two-decimal average review
+rating and review count. Restaurants without reviews have a null average and
+zero count. Discovery cards show the average to one decimal place or "No
+reviews yet". Review comments are not included in the public catalog.
 
 Customers can list and view only their own orders. Order detail includes the
 persisted status timeline, order item snapshots, COD payment status, and Saver
 trip status/countdown. Customers may cancel an order while it is `PLACED`; a
-Saver order can be cancelled only while its trip remains open.
+Saver order can be cancelled only while its trip remains open. A customer may
+create one review for an owned order after its persisted status becomes
+`DELIVERED`; the review includes a rating from 1 to 5 and an optional comment.
 
 ## Roles and security
 
@@ -219,8 +236,18 @@ Requirements:
 - Secret-free logs and environment configuration
 - Four roles: `CUSTOMER`, `RESTAURANT`, `RIDER`, and provisioned-only `ADMIN`
 - Customers may self-register and become active immediately
-- Rider and Restaurant applicants may self-register but cannot sign in or
-  perform role actions until an ADMIN approves them
+- Rider and Restaurant applicants may self-register and cannot perform role
+  actions until an ADMIN approves them. Restaurant applicants cannot sign in
+  before approval. Pending and rejected riders may sign in only to upload
+  verification documents, view their application status, and resubmit
+- Riders submit their Aadhaar name and the required documents: Aadhaar card,
+  bike registration, driving license, and photo. Bicycle riders submit an
+  Aadhaar card and photo. Documents are private to the rider and administrators.
+  Rider approval requires an administrator to confirm identity and document
+  verification
+- Administrators review rider and restaurant applications in separate tabs,
+  see previous approvals and rejections, and open an application to view its
+  full details
 - Restaurant applications require business name, a typed city and
   state/province, and street address. New city records use country code `IN`;
   approval activates the restaurant and creates an OWNER association
@@ -233,11 +260,53 @@ Requirements:
   initial admin using the local Flask CLI command
 - Access and refresh JWTs in HttpOnly, SameSite=Lax cookies with double-submit
   CSRF protection for unsafe requests
+- Each browser tab has an independent login session. Reloading a tab preserves
+  its session, while a new tab starts signed out. Signed-in users can open
+  another account in a new tab. Refreshing or signing out affects only that tab
 - Access JWT lifetime is 15 minutes; refresh JWT lifetime is 7 days
 - Secure cookies are enabled by default; local HTTP development must explicitly
   set `JWT_COOKIE_SECURE=false`
-- Logout clears browser cookies; server-side revocation of copied tokens is a
-  tracked follow-up
+- Login allows five unsuccessful attempts per IP address in a fixed 15-minute
+  window. Successful sign-ins do not count toward this limit and do not clear
+  previous unsuccessful attempts
+- Logout clears browser cookies and revokes all access and refresh tokens
+  issued for that login session
+- Each successful refresh rotates the refresh token, and replayed refresh
+  tokens are rejected
+- Replaying a rotated refresh token more than 10 seconds after rotation revokes
+  the entire login session; an earlier duplicate is rejected without revoking
+  the replacement session
+- A login session ends 7 days after the original sign-in, regardless of refreshes
+- Frontend URLs are checked after the session loads. Unknown URLs, signed-out
+  visits to protected pages, and pages not permitted for the user's role redirect
+  to `/login`. Login, registration, and password recovery remain public.
+  A redirected signed-in user remains signed in and can return to their home page
+  or sign in with another account
+
+## Account recovery, notifications, payments, and navigation
+
+- Users can request a single-use password reset email through configured SMTP.
+  Resetting a password revokes existing sessions for that account.
+- Signed-in users receive persistent in-app notifications for order updates.
+- When SMTP is configured, users receive emails for registration, rider and
+  restaurant approval or rejection, and order updates including delivery.
+  Emails are sent after the database transaction commits.
+- Cash on delivery remains the default. When Stripe is configured, customers
+  can pay online before restaurant acceptance. Cancelling or rejecting a paid
+  online order initiates a refund. Riders collect no cash for prepaid orders.
+- Customers can save a typed delivery address for themselves or another person.
+  When Google Maps is configured, customers can select address suggestions and
+  move a pin on the map, and the backend uses Google Maps to look up typed
+  addresses. Otherwise, the backend uses the configured OpenStreetMap Nominatim
+  service. Browser geolocation is optional. Customers can save any valid written
+  address even if its map location cannot be found or the lookup service is
+  unavailable. With migration 014, such addresses and their orders have no
+  coordinates; riders use the written address, and these Saver orders are not
+  batched with other orders.
+- Riders have a local delivery-location diagram and can copy the next address.
+  Google Maps receives a destination only after the rider explicitly confirms.
+- Menu item names are unique among active items of the same restaurant.
+  Removing an item allows its name to be reused while preserving order history.
 
 ## Testing
 

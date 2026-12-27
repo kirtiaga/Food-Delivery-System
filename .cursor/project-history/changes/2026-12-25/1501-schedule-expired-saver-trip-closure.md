@@ -71,7 +71,7 @@ workflows are idle, so an external scheduler needs a safe command to close it.
 - Commit: `510d936` - implement the external scheduler CLI command and tests.
 - Push: `origin/feature/saver-trip-expiry-scheduler`.
 - Pull request: [#5](https://github.com/kirtiaga/Food-Delivery-System/pull/5),
-  open and targeting `dev`.
+  merged into `dev` with merge commit `9aff6dc`.
 
 **Follow-up:**
 
