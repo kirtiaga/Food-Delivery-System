@@ -325,6 +325,99 @@ describe('authentication screens', () => {
     expect(JSON.parse(submitCall[1].body)).toEqual({ rating: 5, comment: 'Tasty meal.' });
   });
 
+  it('preserves a review draft when order polling fails', async () => {
+    window.history.pushState({}, '', '/orders/7');
+    let pollOrder;
+    const originalSetInterval = window.setInterval.bind(window);
+    vi.spyOn(window, 'setInterval').mockImplementation((callback, delay, ...args) => {
+      if (delay === 7000) {
+        pollOrder = callback;
+        return originalSetInterval(() => {}, 60000);
+      }
+      return originalSetInterval(callback, delay, ...args);
+    });
+
+    let failLoading = false;
+    let orderRequests = 0;
+    globalThis.fetch.mockImplementation(async (url) => {
+      if (url.endsWith('/api/auth/me')) {
+        return jsonResponse({
+          user: { id: 7, fullName: 'Alex Customer', email: 'alex@example.com', role: 'CUSTOMER' },
+        });
+      }
+      if (url.endsWith('/api/orders/7')) {
+        orderRequests += 1;
+        if (failLoading) return jsonResponse({ error: 'Temporarily unavailable.' }, 503);
+        return jsonResponse({
+          order: {
+            id: 7,
+            orderNumber: 'FD-ORDER-7',
+            status: 'DELIVERED',
+            restaurant: 'Curry Corner',
+            deliveryType: 'EXPRESS',
+            placedAt: '2026-12-24T10:00:00Z',
+            deliveryAddress: '12 Main Road',
+            deliveryCity: 'Jaipur',
+            grandTotal: '165.00',
+            paymentMethod: 'COD',
+            paymentStatus: 'PAID',
+            cancellationAllowed: false,
+            items: [],
+            history: [],
+            trip: null,
+            review: null,
+          },
+        });
+      }
+      return jsonResponse({}, 404);
+    });
+
+    render(<App />);
+    const oneStar = await screen.findByRole('radio', { name: '1 star' });
+    expect(screen.getByRole('radio', { name: '2 stars' })).toBeInTheDocument();
+    fireEvent.click(oneStar);
+    fireEvent.change(screen.getByLabelText('Comment (optional)'), {
+      target: { value: 'Draft review comment.' },
+    });
+    await waitFor(() => expect(pollOrder).toBeTypeOf('function'));
+
+    failLoading = true;
+    await act(async () => {
+      await pollOrder();
+    });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('We couldn’t load this order.');
+    expect(screen.getByRole('heading', { name: 'Order FD-ORDER-7' })).toBeVisible();
+    expect(screen.getByRole('radio', { name: '1 star' })).toBeChecked();
+    expect(screen.getByLabelText('Comment (optional)')).toHaveValue('Draft review comment.');
+
+    failLoading = false;
+    const previousRequests = orderRequests;
+    await act(async () => {
+      await pollOrder();
+    });
+    expect(orderRequests).toBe(previousRequests + 1);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: '1 star' })).toBeChecked();
+    expect(screen.getByLabelText('Comment (optional)')).toHaveValue('Draft review comment.');
+  });
+
+  it('shows a retry action when the initial order request fails', async () => {
+    window.history.pushState({}, '', '/orders/7');
+    globalThis.fetch.mockImplementation(async (url) => {
+      if (url.endsWith('/api/auth/me')) {
+        return jsonResponse({
+          user: { id: 7, fullName: 'Alex Customer', email: 'alex@example.com', role: 'CUSTOMER' },
+        });
+      }
+      return jsonResponse({ error: 'Order not found.' }, 404);
+    });
+
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: 'Orders couldn’t load' })).toBeVisible();
+    expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(1);
+  });
+
   it('registers a customer account and opens the authenticated page', async () => {
     window.history.pushState({}, '', '/register');
     render(<App />);

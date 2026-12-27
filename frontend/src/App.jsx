@@ -1390,7 +1390,7 @@ function CustomerOrdersPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [now, setNow] = useState(0);
-  const [hasLoaded, setHasLoaded] = useState(false);
+  const [loadedView, setLoadedView] = useState(null);
   const loadRequestId = useRef(0);
 
   const load = useCallback(async () => {
@@ -1406,7 +1406,7 @@ function CustomerOrdersPage() {
         if (requestId !== loadRequestId.current) return;
         setOrders(response.orders);
       }
-      setHasLoaded(true);
+      setLoadedView(orderId || 'list');
     } catch {
       if (requestId !== loadRequestId.current) return;
       setError(
@@ -1492,13 +1492,20 @@ function CustomerOrdersPage() {
           Refresh {orderId ? 'order' : 'orders'}
         </button>
         {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
+          <>
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+            {!loading && loadedView === (orderId || 'list') && (
+              <button className="secondary-button" onClick={load} type="button">
+                Try again
+              </button>
+            )}
+          </>
         )}
         {loading ? (
           <LoadingState />
-        ) : error && !hasLoaded ? (
+        ) : error && loadedView !== (orderId || 'list') ? (
           <div className="restaurant-orders-empty">
             <h2>Orders couldn’t load</h2>
             <button className="secondary-button" onClick={load} type="button">
@@ -1583,6 +1590,7 @@ function CustomerOrdersPage() {
               </p>
               {order.status === 'DELIVERED' && (
                 <CustomerOrderReviewForm
+                  key={order.id}
                   onSubmitted={load}
                   orderId={order.id}
                   review={order.review}
