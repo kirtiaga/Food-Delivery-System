@@ -1,9 +1,10 @@
 import hashlib
 import hmac
+import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from flask import Blueprint, current_app, jsonify, request
+from flask import Blueprint, current_app, g, jsonify, request
 from flask_jwt_extended import (
     create_access_token,
     create_refresh_token,
@@ -38,6 +39,8 @@ ADDRESS_MAX_LENGTH = 500
 CITY_NAME_MAX_LENGTH = 100
 STATE_PROVINCE_MAX_LENGTH = 100
 AUTH_RATE_LIMITS = {"login": (5, 900), "register": (10, 3600)}
+SESSION_MAX_LIFETIME = timedelta(days=7)
+REFRESH_REUSE_GRACE_PERIOD = timedelta(seconds=10)
 
 
 def _auth_rate_limit(endpoint: str):
@@ -121,17 +124,41 @@ def _cookie_max_age(config_key: str) -> int:
     return int(expiration)
 
 
-def _session_response(user: User, status: int = 200):
+def _session_response(
+    user: User,
+    status: int = 200,
+    *,
+    session: tuple[str, int] | None = None,
+):
+    now = datetime.now(UTC)
+    is_new_session = session is None
+    if session is None:
+        session = (str(uuid.uuid4()), int((now + SESSION_MAX_LIFETIME).timestamp()))
+    session_id, session_expires_at = session
+    remaining = session_expires_at - int(now.timestamp())
+    claims = {"sid": session_id, "session_exp": session_expires_at}
+
+    access_seconds = _cookie_max_age("JWT_ACCESS_TOKEN_EXPIRES")
+    refresh_seconds = _cookie_max_age("JWT_REFRESH_TOKEN_EXPIRES")
+    access_expires_at = min(int(now.timestamp()) + access_seconds, session_expires_at)
+    refresh_expires_at = min(int(now.timestamp()) + refresh_seconds, session_expires_at)
+
     response = jsonify({"user": user.to_public_dict()})
     set_access_cookies(
         response,
-        create_access_token(identity=str(user.id)),
-        max_age=_cookie_max_age("JWT_ACCESS_TOKEN_EXPIRES"),
+        create_access_token(
+            identity=str(user.id),
+            additional_claims={**claims, "exp": access_expires_at},
+        ),
+        max_age=access_seconds if is_new_session else max(1, min(access_seconds, remaining)),
     )
     set_refresh_cookies(
         response,
-        create_refresh_token(identity=str(user.id)),
-        max_age=_cookie_max_age("JWT_REFRESH_TOKEN_EXPIRES"),
+        create_refresh_token(
+            identity=str(user.id),
+            additional_claims={**claims, "exp": refresh_expires_at},
+        ),
+        max_age=refresh_seconds if is_new_session else max(1, min(refresh_seconds, remaining)),
     )
     return response, status
 
@@ -165,14 +192,95 @@ def _revoked_jwt_from_claims(claims: dict[str, Any]) -> RevokedJWT | None:
     )
 
 
-def _revoked_jwt_from_cookie(raw_token: str | None) -> RevokedJWT | None:
-    if not raw_token:
+def _session_from_claims(claims: dict[str, Any]) -> tuple[str, int] | None:
+    session_id = claims.get("sid")
+    session_expires_at = claims.get("session_exp")
+    if (
+        not isinstance(session_id, str)
+        or not session_id
+        or len(session_id) > 36
+        or not isinstance(session_expires_at, int)
+        or isinstance(session_expires_at, bool)
+    ):
         return None
-    try:
-        claims = decode_token(raw_token, allow_expired=True)
-    except (InvalidTokenError, JWTDecodeError):
-        return None
-    return _revoked_jwt_from_claims(claims)
+    return session_id, session_expires_at
+
+
+def _naive_utc(timestamp: float) -> datetime:
+    return datetime.fromtimestamp(timestamp, UTC).replace(tzinfo=None)
+
+
+def _family_revocation(session: tuple[str, int]) -> RevokedJWT:
+    session_id, session_expires_at = session
+    return RevokedJWT(jti=session_id, expires_at=_naive_utc(session_expires_at))
+
+
+def _rotation_grace_key(jti: str) -> str:
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, f"food-delivery:refresh-grace:{jti}"))
+
+
+def _save_revocations(records: list[RevokedJWT]) -> None:
+    values = {record.jti: record.expires_at for record in records}
+    for attempt in range(2):
+        try:
+            for jti, expires_at in values.items():
+                if db.session.get(RevokedJWT, jti, populate_existing=True) is None:
+                    db.session.add(RevokedJWT(jti=jti, expires_at=expires_at))
+            db.session.commit()
+            return
+        except IntegrityError:
+            db.session.rollback()
+            if attempt == 1:
+                raise
+
+
+def _refresh_error(message: str, *, clear_cookies: bool = False, concurrent: bool = False):
+    payload = {"error": message}
+    if concurrent:
+        payload["code"] = "refresh_reused"
+    response = jsonify(payload)
+    if clear_cookies:
+        unset_jwt_cookies(response)
+    return response, 401
+
+
+def _handle_refresh_reuse(claims: dict[str, Any]) -> bool:
+    """Revoke the session family unless this is a recent duplicate refresh."""
+    session = _session_from_claims(claims)
+    if session is None:
+        return False
+    session_id, _ = session
+    if db.session.get(RevokedJWT, session_id, populate_existing=True) is not None:
+        return False
+    grace = db.session.get(RevokedJWT, _rotation_grace_key(claims["jti"]), populate_existing=True)
+    now = datetime.now(UTC).replace(tzinfo=None)
+    if grace is not None and now < grace.expires_at:
+        return True
+    _save_revocations([_family_revocation(session)])
+    return False
+
+
+def is_token_revoked(claims: dict[str, Any]) -> bool:
+    g.pop("refresh_reuse_grace", False)
+    session = _session_from_claims(claims)
+    # Tokens issued before session families require a new sign-in.
+    if session is None:
+        return True
+    session_id, session_expires_at = session
+    if datetime.now(UTC).timestamp() >= session_expires_at:
+        return True
+
+    jti = claims["jti"]
+    revoked = set(
+        db.session.execute(
+            db.select(RevokedJWT.jti).where(RevokedJWT.jti.in_([jti, session_id]))
+        ).scalars()
+    )
+    if not revoked:
+        return False
+    if claims.get("type") == "refresh" and jti in revoked and session_id not in revoked:
+        g.refresh_reuse_grace = _handle_refresh_reuse(claims)
+    return True
 
 
 def _admin_user() -> User | None:
@@ -501,35 +609,30 @@ def current_session():
 def refresh_session():
     user = current_user_from_token()
     if user is None:
-        response = jsonify(error="The account is unavailable.")
-        unset_jwt_cookies(response)
-        return response, 401
+        return _refresh_error("The account is unavailable.", clear_cookies=True)
 
-    revoked = _revoked_jwt_from_claims(get_jwt())
-    if revoked is None:
-        response = jsonify(error="The refresh token is no longer valid.")
-        unset_jwt_cookies(response)
-        return response, 401
+    claims = get_jwt()
+    revoked = _revoked_jwt_from_claims(claims)
+    session = _session_from_claims(claims)
+    now = datetime.now(UTC)
+    if revoked is None or session is None or session[1] - int(now.timestamp()) < 1:
+        return _refresh_error("The refresh token is no longer valid.")
 
-    response = jsonify(user=user.to_public_dict())
-    set_access_cookies(
-        response,
-        create_access_token(identity=str(user.id)),
-        max_age=_cookie_max_age("JWT_ACCESS_TOKEN_EXPIRES"),
+    response, _ = _session_response(user, session=session)
+    revoked.expires_at = _naive_utc(session[1])
+    grace = RevokedJWT(
+        jti=_rotation_grace_key(revoked.jti),
+        expires_at=(now + REFRESH_REUSE_GRACE_PERIOD).replace(tzinfo=None),
     )
-    set_refresh_cookies(
-        response,
-        create_refresh_token(identity=str(user.id)),
-        max_age=_cookie_max_age("JWT_REFRESH_TOKEN_EXPIRES"),
-    )
-    db.session.add(revoked)
+    db.session.add_all([revoked, grace])
     try:
         db.session.commit()
     except IntegrityError:
         db.session.rollback()
-        response = jsonify(error="The refresh token is no longer valid.")
-        unset_jwt_cookies(response)
-        return response, 401
+        if db.session.get(RevokedJWT, claims["jti"], populate_existing=True) is None:
+            raise
+        concurrent = _handle_refresh_reuse(claims)
+        return _refresh_error("The refresh token is no longer valid.", concurrent=concurrent)
     return response
 
 
@@ -546,15 +649,22 @@ def logout():
     )
     if not has_session_cookie or not has_valid_csrf:
         return jsonify(error="A valid CSRF token is required to log out."), 401
-    revoked_tokens = [
-        revoked
-        for cookie_name in ("access_token_cookie", "refresh_token_cookie")
-        if (revoked := _revoked_jwt_from_cookie(request.cookies.get(cookie_name))) is not None
-    ]
-    for revoked in revoked_tokens:
-        if db.session.get(RevokedJWT, revoked.jti) is None:
-            db.session.add(revoked)
-    db.session.commit()
+    revoked_tokens: list[RevokedJWT] = []
+    for cookie_name in ("access_token_cookie", "refresh_token_cookie"):
+        raw_token = request.cookies.get(cookie_name)
+        if not raw_token:
+            continue
+        try:
+            claims = decode_token(raw_token, allow_expired=True)
+        except (InvalidTokenError, JWTDecodeError):
+            continue
+        revoked = _revoked_jwt_from_claims(claims)
+        if revoked is not None:
+            revoked_tokens.append(revoked)
+        session = _session_from_claims(claims)
+        if session is not None:
+            revoked_tokens.append(_family_revocation(session))
+    _save_revocations(revoked_tokens)
     response = jsonify(message="Logged out.")
     unset_jwt_cookies(response)
     return response

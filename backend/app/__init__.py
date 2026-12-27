@@ -2,17 +2,15 @@ import os
 from collections.abc import Mapping
 from datetime import timedelta
 
-from flask import Flask, jsonify
-from flask_jwt_extended import unset_jwt_cookies
+from flask import Flask, g, jsonify
 
-from .auth import auth_blueprint
+from .auth import auth_blueprint, is_token_revoked
 from .catalog import catalog_blueprint
 from .commands import register_commands
 from .customer_checkout import orders_blueprint
 from .customer_orders import customer_orders_blueprint
 from .extensions import db, jwt
 from .health import health_blueprint
-from .models import RevokedJWT
 from .operations import restaurant_operations_blueprint, restaurant_orders_blueprint
 from .ordering import ordering_blueprint
 from .rider import rider_blueprint
@@ -66,13 +64,15 @@ def create_app(test_config: Mapping[str, object] | None = None) -> Flask:
 
     @jwt.token_in_blocklist_loader
     def is_revoked(_jwt_header, jwt_payload):
-        return db.session.get(RevokedJWT, jwt_payload["jti"]) is not None
+        return is_token_revoked(jwt_payload)
 
     @jwt.revoked_token_loader
     def revoked_token_response(_jwt_header, _jwt_payload):
-        response = jsonify(error="The token is no longer valid.")
-        unset_jwt_cookies(response)
-        return response, 401
+        # A late rejected request must not erase cookies issued by another refresh.
+        payload = {"error": "The token is no longer valid."}
+        if g.pop("refresh_reuse_grace", False):
+            payload["code"] = "refresh_reused"
+        return jsonify(payload), 401
 
     register_commands(app)
     app.register_blueprint(auth_blueprint, url_prefix="/api/auth")

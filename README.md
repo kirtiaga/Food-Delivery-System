@@ -235,9 +235,15 @@ approval; restaurant applicants type a city and state/province, and new Indian
 cities are added automatically. Restaurant coordinates are not collected or
 stored. Rider applicants must choose a vehicle type. Admin accounts are
 provisioned by a trusted operator with the Flask `create-admin` command and are
-not publicly registered. Logout revokes copied access and refresh tokens.
+not publicly registered. Logout revokes all access and refresh tokens issued
+for that login session.
 Each successful refresh also rotates the refresh token; a previously used
-refresh token cannot be replayed.
+refresh token cannot be replayed. A duplicate refresh within 10 seconds of
+rotation is rejected without changing cookies or revoking the replacement
+session. Reuse after that period revokes the entire login session. Every
+session ends 7 days after the original sign-in. Tokens issued before session
+families were introduced are rejected, so existing users must sign in again
+after this change is deployed.
 
 Run backend tests with:
 

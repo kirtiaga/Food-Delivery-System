@@ -246,9 +246,14 @@ Requirements:
 - Access JWT lifetime is 15 minutes; refresh JWT lifetime is 7 days
 - Secure cookies are enabled by default; local HTTP development must explicitly
   set `JWT_COOKIE_SECURE=false`
-- Logout clears browser cookies and revokes copied access and refresh tokens
+- Logout clears browser cookies and revokes all access and refresh tokens
+  issued for that login session
 - Each successful refresh rotates the refresh token, and replayed refresh
   tokens are rejected
+- Replaying a rotated refresh token more than 10 seconds after rotation revokes
+  the entire login session; an earlier duplicate is rejected without revoking
+  the replacement session
+- A login session ends 7 days after the original sign-in, regardless of refreshes
 
 ## Testing
 

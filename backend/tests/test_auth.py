@@ -1,8 +1,15 @@
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 
-from flask_jwt_extended import decode_token
+import pytest
+from flask_jwt_extended import (
+    create_access_token,
+    create_refresh_token,
+    decode_token,
+    get_csrf_token,
+)
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from backend.app.auth import _rotation_grace_key
 from backend.app.extensions import db
 from backend.app.models import (
     City,
@@ -514,8 +521,191 @@ def test_refresh_rotates_the_token_and_rejects_replay(client, app):
     )
 
     assert replayed.status_code == 401
+    assert "Set-Cookie" not in replayed.headers
+    assert client.get_cookie("access_token_cookie") is not None
+    assert (
+        client.get_cookie("refresh_token_cookie", path="/api/auth").value == original_refresh.value
+    )
+
+
+def _session_cookies(client):
+    return {
+        "access": client.get_cookie("access_token_cookie").value,
+        "refresh": client.get_cookie("refresh_token_cookie", path="/api/auth").value,
+        "access_csrf": client.get_cookie("csrf_access_token").value,
+        "refresh_csrf": client.get_cookie("csrf_refresh_token").value,
+    }
+
+
+def _restore_session(client, cookies):
+    client.set_cookie("access_token_cookie", cookies["access"], path="/")
+    client.set_cookie("refresh_token_cookie", cookies["refresh"], path="/api/auth")
+    client.set_cookie("csrf_access_token", cookies["access_csrf"], path="/")
+    client.set_cookie("csrf_refresh_token", cookies["refresh_csrf"], path="/")
+
+
+def _refresh(client):
+    return client.post("/api/auth/refresh", headers=_csrf_header(client, "csrf_refresh_token"))
+
+
+def _expire_rotation_grace(app, refresh_token):
+    with app.app_context():
+        jti = decode_token(refresh_token)["jti"]
+        grace = db.session.get(RevokedJWT, _rotation_grace_key(jti))
+        assert grace is not None
+        grace.expires_at = datetime.now(UTC).replace(tzinfo=None) - timedelta(seconds=1)
+        db.session.commit()
+
+
+def test_duplicate_refresh_within_grace_preserves_replacement_session(client):
+    assert _register(client).status_code == 201
+    original = _session_cookies(client)
+    assert _refresh(client).status_code == 200
+    replacement = _session_cookies(client)
+
+    _restore_session(client, original)
+    duplicate = _refresh(client)
+
+    assert duplicate.status_code == 401
+    assert duplicate.json["code"] == "refresh_reused"
+    assert "Set-Cookie" not in duplicate.headers
+
+    _restore_session(client, replacement)
+    assert client.get("/api/auth/me").status_code == 200
+    assert _refresh(client).status_code == 200
+
+
+@pytest.mark.parametrize("grace_expired", [False, True])
+def test_refresh_commit_conflict_handles_concurrent_rotation(
+    client, app, monkeypatch, grace_expired
+):
+    assert _register(client).status_code == 201
+    original = _session_cookies(client)
+    assert _refresh(client).status_code == 200
+    replacement = _session_cookies(client)
+    if grace_expired:
+        _expire_rotation_grace(app, original["refresh"])
+
+    _restore_session(client, original)
+    with monkeypatch.context() as patch:
+        patch.setattr("backend.app.is_token_revoked", lambda claims: False)
+        conflict = _refresh(client)
+
+    assert conflict.status_code == 401
+    assert conflict.json["error"] == "The refresh token is no longer valid."
+    assert "Set-Cookie" not in conflict.headers
+    assert (conflict.json.get("code") == "refresh_reused") is (not grace_expired)
+
+    _restore_session(client, replacement)
+    assert client.get("/api/auth/me").status_code == (401 if grace_expired else 200)
+    assert _refresh(client).status_code == (401 if grace_expired else 200)
+
+
+def test_refresh_replay_after_grace_revokes_only_its_session_family(client, app):
+    assert _register(client).status_code == 201
+    original = _session_cookies(client)
+    other_client = app.test_client()
+    assert (
+        other_client.post(
+            "/api/auth/login",
+            json={"email": "taylor@example.com", "password": "correct-horse-7"},
+        ).status_code
+        == 200
+    )
+    assert _refresh(client).status_code == 200
+    replacement = _session_cookies(client)
+    _expire_rotation_grace(app, original["refresh"])
+
+    _restore_session(client, original)
+    missing_csrf = client.post("/api/auth/refresh")
+    assert missing_csrf.status_code == 401
+    _restore_session(client, replacement)
+    assert client.get("/api/auth/me").status_code == 200
+
+    _restore_session(client, original)
+    replay = _refresh(client)
+    assert replay.status_code == 401
+    assert "Set-Cookie" not in replay.headers
+
+    _restore_session(client, replacement)
+    assert client.get("/api/auth/me").status_code == 401
+    assert _refresh(client).status_code == 401
+    assert other_client.get("/api/auth/me").status_code == 200
+    assert _refresh(other_client).status_code == 200
+
+
+def test_logout_with_older_access_token_revokes_rotated_session(client):
+    assert _register(client).status_code == 201
+    original = _session_cookies(client)
+    assert _refresh(client).status_code == 200
+    replacement = _session_cookies(client)
+
+    client.set_cookie("access_token_cookie", original["access"], path="/")
+    client.set_cookie("csrf_access_token", original["access_csrf"], path="/")
+    client.delete_cookie("refresh_token_cookie", path="/api/auth")
+    logout = client.post("/api/auth/logout", headers=_csrf_header(client))
+    assert logout.status_code == 200
     assert client.get_cookie("access_token_cookie") is None
-    assert client.get_cookie("refresh_token_cookie", path="/api/auth") is None
+
+    _restore_session(client, replacement)
+    assert client.get("/api/auth/me").status_code == 401
+    assert _refresh(client).status_code == 401
+
+
+def test_refresh_does_not_extend_absolute_session_lifetime(client, app):
+    assert _register(client).status_code == 201
+    initial = _session_cookies(client)
+    with app.app_context():
+        initial_claims = decode_token(initial["refresh"])
+    assert _refresh(client).status_code == 200
+
+    with app.app_context():
+        refreshed = decode_token(_session_cookies(client)["refresh"])
+        assert refreshed["sid"] == initial_claims["sid"]
+        assert refreshed["session_exp"] == initial_claims["session_exp"]
+        assert refreshed["exp"] == initial_claims["session_exp"]
+
+        session_end = int(datetime.now(UTC).timestamp()) + 60
+        claims = {"sid": initial_claims["sid"], "session_exp": session_end}
+        near_end = create_refresh_token(identity="1", additional_claims=claims)
+        csrf = get_csrf_token(near_end)
+
+    client.set_cookie("refresh_token_cookie", near_end, path="/api/auth")
+    client.set_cookie("csrf_refresh_token", csrf, path="/")
+    response = _refresh(client)
+    assert response.status_code == 200
+    with app.app_context():
+        cookies = _session_cookies(client)
+        assert decode_token(cookies["access"])["exp"] == session_end
+        assert decode_token(cookies["refresh"])["exp"] == session_end
+
+        expired_session = {
+            "sid": initial_claims["sid"],
+            "session_exp": int(datetime.now(UTC).timestamp()) - 1,
+        }
+        expired_access = create_access_token(identity="1", additional_claims=expired_session)
+        expired_refresh = create_refresh_token(identity="1", additional_claims=expired_session)
+        expired_csrf = get_csrf_token(expired_refresh)
+
+    client.set_cookie("access_token_cookie", expired_access, path="/")
+    client.set_cookie("refresh_token_cookie", expired_refresh, path="/api/auth")
+    client.set_cookie("csrf_refresh_token", expired_csrf, path="/")
+    assert client.get("/api/auth/me").status_code == 401
+    assert _refresh(client).status_code == 401
+
+
+def test_tokens_without_session_family_require_new_login(client, app):
+    assert _register(client).status_code == 201
+    with app.app_context():
+        access = create_access_token(identity="1")
+        refresh = create_refresh_token(identity="1")
+        csrf = get_csrf_token(refresh)
+    client.set_cookie("access_token_cookie", access, path="/")
+    client.set_cookie("refresh_token_cookie", refresh, path="/api/auth")
+    client.set_cookie("csrf_refresh_token", csrf, path="/")
+
+    assert client.get("/api/auth/me").status_code == 401
+    assert _refresh(client).status_code == 401
 
 
 def test_logout_requires_csrf_and_clears_session(client):

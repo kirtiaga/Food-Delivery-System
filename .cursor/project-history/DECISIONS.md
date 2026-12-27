@@ -878,3 +878,29 @@ rejected because it adds unrelated database work to user-facing requests.
 schema migration; the existing `WindowStartedAt` column is sufficient.
 
 **Supersedes:** None
+
+## 2026-12-27 - Revoke refresh token families and cap session lifetime
+
+**Context:** PR #9 review identified that replaying a rotated refresh token did
+not invalidate descendant tokens, and concurrent refreshes could log users out.
+
+**Decision:** The user approved linking all tokens from one login with a session
+family ID. Logout or refresh-token reuse more than 10 seconds after rotation
+revokes the whole family. A duplicate within 10 seconds is rejected without
+revoking the family or clearing cookies. Each session ends 7 days after the
+original sign-in.
+
+**Reason:** Family revocation limits the impact of a stolen refresh token, while
+the short grace period preserves legitimate concurrent refreshes across tabs.
+
+**Alternatives rejected:** Immediate family revocation on every reuse would log
+users out during concurrent tab refreshes. Rejecting only the replayed token
+would leave descendant tokens available to an attacker.
+
+**Consequences:** The existing `dbo.RevokedJWTs` table stores family revocations
+and short-lived grace markers; no migration is required. Users sign in again
+after 7 days. Tokens issued before this change lack family claims and require
+a new sign-in.
+
+**Supersedes:** The replay response behavior in "Rotate refresh tokens on
+successful refresh" (2026-12-26).

@@ -1,12 +1,59 @@
 export class ApiError extends Error {
-  constructor(message, status) {
+  constructor(message, status, code = null) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.code = code;
   }
 }
 
 let refreshRequest = null;
+const REFRESH_LOCK = 'food-delivery-auth-refresh';
+const REFRESH_RECOVERY_DELAY_MS = 150;
+
+function withRefreshLock(callback) {
+  if (typeof navigator !== 'undefined' && navigator.locks?.request) {
+    return navigator.locks.request(REFRESH_LOCK, callback);
+  }
+  return callback();
+}
+
+function refreshSession() {
+  if (!refreshRequest) {
+    const initialCsrf = readCookie('csrf_refresh_token');
+    refreshRequest = withRefreshLock(async () => {
+      const currentCsrf = readCookie('csrf_refresh_token');
+      // Another tab rotated the session while this tab waited for the lock.
+      if (initialCsrf && currentCsrf && currentCsrf !== initialCsrf) {
+        return null;
+      }
+      return request('/api/auth/refresh', { method: 'POST' }, false);
+    }).finally(() => {
+      refreshRequest = null;
+    });
+  }
+  return refreshRequest;
+}
+
+function isConcurrentRefresh(error) {
+  return error instanceof ApiError && error.status === 401 && error.code === 'refresh_reused';
+}
+
+function waitForRefreshWinner() {
+  return new Promise((resolve) => setTimeout(resolve, REFRESH_RECOVERY_DELAY_MS));
+}
+
+async function refreshOrRecover() {
+  try {
+    return await refreshSession();
+  } catch (error) {
+    if (!isConcurrentRefresh(error)) {
+      throw error;
+    }
+    await waitForRefreshWinner();
+    return null;
+  }
+}
 
 function readCookie(name) {
   const cookie = document.cookie.split('; ').find((part) => part.startsWith(`${name}=`));
@@ -41,18 +88,16 @@ async function request(path, options = {}, retryAfterRefresh = true) {
   if (!response.ok) {
     if (response.status === 401 && retryAfterRefresh && !path.startsWith('/api/auth/')) {
       try {
-        refreshRequest ??= request('/api/auth/refresh', { method: 'POST' }, false).finally(() => {
-          refreshRequest = null;
-        });
-        await refreshRequest;
-        return request(path, options, false);
+        await refreshOrRecover();
+        return await request(path, options, false);
       } catch {
-        refreshRequest = null;
+        // Preserve the original authentication error when refreshing or retrying fails.
       }
     }
     throw new ApiError(
       payload?.error || payload?.msg || `The request failed with status ${response.status}.`,
       response.status,
+      payload?.code || null,
     );
   }
 
@@ -240,7 +285,7 @@ export async function getCurrentUser() {
   }
 
   try {
-    await request('/api/auth/refresh', { method: 'POST' });
+    await refreshOrRecover();
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
       return null;
@@ -248,10 +293,21 @@ export async function getCurrentUser() {
     throw error;
   }
 
-  const response = await request('/api/auth/me');
-  return response.user;
+  try {
+    const response = await request('/api/auth/me');
+    return response.user;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) {
+      return null;
+    }
+    throw error;
+  }
 }
 
-export function logout() {
-  return request('/api/auth/logout', { method: 'POST' });
+export async function logout() {
+  if (refreshRequest) {
+    // Wait for an in-flight refresh so its response cannot restore cookies after logout.
+    await Promise.allSettled([refreshRequest]);
+  }
+  return withRefreshLock(() => request('/api/auth/logout', { method: 'POST' }));
 }
