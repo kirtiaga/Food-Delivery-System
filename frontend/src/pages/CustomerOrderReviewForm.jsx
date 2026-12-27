@@ -1,6 +1,14 @@
 import { useState } from 'react';
 import { createCustomerOrderReview } from '../api.js';
 
+const MIN_RATING = 1;
+const MAX_RATING = 5;
+const MAX_COMMENT_LENGTH = 1000;
+const RATING_OPTIONS = Array.from(
+  { length: MAX_RATING - MIN_RATING + 1 },
+  (_, index) => MIN_RATING + index,
+);
+
 export function CustomerOrderReviewForm({ orderId, review, onSubmitted }) {
   const [rating, setRating] = useState(null);
   const [comment, setComment] = useState('');
@@ -30,9 +38,11 @@ export function CustomerOrderReviewForm({ orderId, review, onSubmitted }) {
         <p>
           <span aria-hidden="true" className="customer-review-stars">
             {'★'.repeat(review.rating)}
-            {'☆'.repeat(5 - review.rating)}
+            {'☆'.repeat(MAX_RATING - review.rating)}
           </span>{' '}
-          <strong>{review.rating} out of 5</strong>
+          <strong>
+            {review.rating} out of {MAX_RATING}
+          </strong>
         </p>
         {review.comment ? <p>{review.comment}</p> : <p>No comment added.</p>}
       </section>
@@ -46,7 +56,7 @@ export function CustomerOrderReviewForm({ orderId, review, onSubmitted }) {
         <fieldset className="customer-review-rating" disabled={busy}>
           <legend>Rating</legend>
           <div className="customer-review-rating-options">
-            {[1, 2, 3, 4, 5].map((value) => (
+            {RATING_OPTIONS.map((value) => (
               <label key={value}>
                 <input
                   checked={rating === value}
@@ -56,7 +66,9 @@ export function CustomerOrderReviewForm({ orderId, review, onSubmitted }) {
                   value={value}
                 />
                 <span aria-hidden="true">{value} ★</span>
-                <span className="sr-only">{value} stars</span>
+                <span className="sr-only">
+                  {value} {value === 1 ? 'star' : 'stars'}
+                </span>
               </label>
             ))}
           </div>
@@ -65,7 +77,7 @@ export function CustomerOrderReviewForm({ orderId, review, onSubmitted }) {
           Comment (optional)
           <textarea
             id="customer-review-comment"
-            maxLength={1000}
+            maxLength={MAX_COMMENT_LENGTH}
             onChange={(event) => setComment(event.target.value)}
             value={comment}
           />
