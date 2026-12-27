@@ -1050,3 +1050,17 @@ and Stripe to enable those optional features.
 **Consequences:** Page content shifts while popups are visible and returns when they disappear. Manual dismissal remains available.
 
 **Supersedes:** Previous action popup placement and timing.
+
+## 2026-12-27 - Follow the system theme with a saved manual choice
+
+**Context:** The user requested a dark theme that also checks the user's system theme.
+
+**Decision:** Follow the system theme by default and provide System, Light, and Dark options on every page. Save the choice in browser local storage.
+
+**Reason:** The application adapts automatically while allowing users to choose their preferred appearance.
+
+**Alternatives rejected:** Always using dark mode ignores system preferences. Supporting only system detection prevents manual selection.
+
+**Consequences:** No database or backend changes are required. The preference is specific to the browser.
+
+**Supersedes:** None

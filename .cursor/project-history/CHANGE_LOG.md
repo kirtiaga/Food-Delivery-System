@@ -105,3 +105,4 @@ Each dated entry is stored as a separate file under `changes/YYYY-MM-DD/`.
 - [18:27 +05:30 - Add action feedback popups](changes/2026-12-27/1827-add-action-feedback-popups.md)
 - [18:34 +05:30 - Reserve space for action popups](changes/2026-12-27/1834-reserve-space-for-action-popups.md)
 - [18:40 +05:30 - Publish rider verification and feedback](changes/2026-12-27/1840-publish-rider-verification-and-feedback.md)
+- [18:43 +05:30 - Add system-aware dark theme](changes/2026-12-27/1843-add-system-aware-dark-theme.md)

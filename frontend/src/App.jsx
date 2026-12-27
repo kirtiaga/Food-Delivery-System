@@ -11,6 +11,7 @@ import {
 import { ForgotPasswordPage, ResetPasswordPage } from './pages/PasswordResetPages.jsx';
 import { Notifications } from './pages/Notifications.jsx';
 import { ActionPopups } from './pages/ActionPopups.jsx';
+import { ThemeSelector } from './pages/ThemeSelector.jsx';
 import './account-features.css';
 import { RestaurantMenuPage as MenuPage } from './pages/RestaurantPages.jsx';
 import { CityProvider, AuthProvider } from './context/AppContext.jsx';
@@ -149,6 +150,7 @@ export default function App() {
     <AuthProvider>
       <CityProvider>
         <BrowserRouter>
+          <ThemeSelector />
           <AppRoutes />
           <ActionPopups />
         </BrowserRouter>

@@ -1,0 +1,725 @@
+html:root[data-theme='dark'] {
+  color: #e8f0ed;
+  background: #101815;
+}
+html[data-theme='dark'] a {
+  color: #e8f0ed;
+}
+html[data-theme='dark'] a:hover {
+  color: #e8f0ed;
+}
+html[data-theme='dark'] .auth-card {
+  border: 1px solid #3b5048;
+  background: #1b2623;
+}
+html[data-theme='dark'] .brand-mark {
+  color: #fff;
+  background: #087c62;
+}
+html[data-theme='dark'] .eyebrow {
+  color: #e8f0ed;
+}
+html[data-theme='dark'] .intro {
+  color: #b8c9c2;
+}
+html[data-theme='dark'] .auth-form label {
+  color: #e8f0ed;
+}
+html[data-theme='dark'] .auth-form label span {
+  color: #b8c9c2;
+}
+html[data-theme='dark'] .auth-form input,
+html[data-theme='dark'] .auth-form select {
+  border: 1px solid #3b5048;
+  background: #16201d;
+  color: #e8f0ed;
+}
+html[data-theme='dark'] .auth-form input::placeholder {
+  color: #b8c9c2;
+}
+html[data-theme='dark'] .auth-form input:focus,
+html[data-theme='dark'] .auth-form select:focus {
+  border-color: #4eae91;
+}
+html[data-theme='dark'] .primary-button {
+  color: #fff;
+  background: #087c62;
+}
+html[data-theme='dark'] .primary-button:hover:not(:disabled) {
+  background: #06654f;
+}
+html[data-theme='dark'] .auth-switch {
+  color: #b8c9c2;
+}
+html[data-theme='dark'] .auth-aside .eyebrow {
+  color: #b7ebd8;
+}
+html[data-theme='dark'] .auth-aside > div > p:last-child {
+  color: #d3ebe2;
+}
+html[data-theme='dark'] .form-error {
+  color: #ffaaa2;
+}
+html[data-theme='dark'] .pending-notice {
+  border: 1px solid #3b5048;
+  color: #e8f0ed;
+  background: #203c32;
+}
+html[data-theme='dark'] .field-hint {
+  color: #b8c9c2;
+}
+html[data-theme='dark'] .loading-state {
+  color: #b8c9c2;
+}
+html[data-theme='dark'] .dashboard-brand {
+  color: #e8f0ed;
+}
+html[data-theme='dark'] .secondary-button {
+  border: 1px solid #3b5048;
+  color: #b8c9c2;
+  background: #1b2623;
+}
+html[data-theme='dark'] .secondary-button:hover:not(:disabled) {
+  background: #24332e;
+}
+html[data-theme='dark'] .welcome-icon {
+  color: #e8f0ed;
+  background: #203c32;
+}
+html[data-theme='dark'] .role-badge {
+  color: #e8f0ed;
+  background: #203c32;
+}
+html[data-theme='dark'] .admin-panel {
+  border: 1px solid #3b5048;
+  background: #1b2623;
+}
+html[data-theme='dark'] .application-card {
+  border: 1px solid #3b5048;
+  background: #16201d;
+}
+html[data-theme='dark'] .application-card p {
+  color: #b8c9c2;
+}
+html[data-theme='dark'] .application-details {
+  color: #b8c9c2;
+}
+html[data-theme='dark'] .empty-state {
+  color: #b8c9c2;
+  background: #16201d;
+}
+html[data-theme='dark'] .catalog-filter {
+  border: 1px solid #3b5048;
+  background: #1b2623;
+}
+html[data-theme='dark'] .catalog-filter label {
+  color: #e8f0ed;
+}
+html[data-theme='dark'] .catalog-filter input {
+  border: 1px solid #3b5048;
+  background: #16201d;
+}
+html[data-theme='dark'] .catalog-filter input:focus {
+  border-color: #4eae91;
+}
+html[data-theme='dark'] .catalog-status {
+  color: #b8c9c2;
+}
+html[data-theme='dark'] .catalog-result-context {
+  color: #b8c9c2;
+}
+html[data-theme='dark'] .restaurant-card,
+html[data-theme='dark'] .menu-panel {
+  border: 1px solid #3b5048;
+  background: #1b2623;
+}
+html[data-theme='dark'] .restaurant-location {
+  color: #e8f0ed;
+}
+html[data-theme='dark'] .restaurant-address {
+  color: #b8c9c2;
+}
+html[data-theme='dark'] .restaurant-rating {
+  color: #e8f0ed;
+}
+html[data-theme='dark'] .restaurant-rating > span {
+  color: #f2cf86;
+}
+html[data-theme='dark'] .restaurant-rating-empty {
+  color: #b8c9c2;
+}
+html[data-theme='dark'] .menu-item-card {
+  border-top: 1px solid #3b5048;
+}
+html[data-theme='dark'] .menu-item-card p {
+  color: #b8c9c2;
+}
+html[data-theme='dark'] .cart-add-control span {
+  color: #b8c9c2;
+}
+html[data-theme='dark'] .cart-add-control .cart-error {
+  color: #ffaaa2;
+}
+html[data-theme='dark'] .city-selection-form input {
+  border: 1px solid #3b5048;
+}
+html[data-theme='dark'] .checkout-panel {
+  border: 1px solid #3b5048;
+  background: #1b2623;
+}
+html[data-theme='dark'] .checkout-cart-item {
+  border-bottom: 1px solid #3b5048;
+}
+html[data-theme='dark'] .checkout-cart-item span {
+  color: #b8c9c2;
+}
+html[data-theme='dark'] .quantity-control {
+  border: 1px solid #3b5048;
+  background: #1b2623;
+}
+html[data-theme='dark'] .quantity-control button {
+  color: #e8f0ed;
+  background: #203c32;
+}
+html[data-theme='dark'] .quantity-control button:disabled {
+  color: #8e9e98;
+}
+html[data-theme='dark'] .quantity-control > span {
+  color: #e8f0ed;
+}
+html[data-theme='dark'] .checkout-cart-item select,
+html[data-theme='dark'] .checkout-address-select select {
+  border: 1px solid #3b5048;
+  background: #1b2623;
+}
+html[data-theme='dark'] .text-button {
+  color: #ffaaa2;
+  background: transparent;
+}
+html[data-theme='dark'] .delivery-choice {
+  border: 1px solid #3b5048;
+}
+html[data-theme='dark'] .address-form {
+  border: 1px solid #3b5048;
+  background: #16201d;
+}
+html[data-theme='dark'] .address-form input {
+  border: 1px solid #3b5048;
+}
+html[data-theme='dark'] .checkout-total {
+  border: 1px solid #3b5048;
+  background: #16201d;
+}
+html[data-theme='dark'] .checkout-total p {
+  color: #b8c9c2;
+}
+html[data-theme='dark'] .checkout-total p strong {
+  color: #e8f0ed;
+}
+html[data-theme='dark'] .checkout-total .grand-total {
+  border-top: 1px solid #3b5048;
+  color: #e8f0ed;
+}
+html[data-theme='dark'] .checkout-total .grand-total strong {
+  color: #e8f0ed;
+}
+html[data-theme='dark'] .order-confirmation {
+  background: #203c32;
+}
+html[data-theme='dark'] .availability {
+  color: #f2cf86;
+}
+html[data-theme='dark'] .availability.available {
+  color: #e8f0ed;
+}
+html[data-theme='dark'] .rider-feedback,
+html[data-theme='dark'] .rider-trip-card {
+  background: #1b2623;
+  border: 1px solid #3b5048;
+}
+html[data-theme='dark'] .rider-feedback {
+  color: #ffaaa2;
+}
+html[data-theme='dark'] .rider-trip-preview li {
+  border-top: 1px solid #3b5048;
+  color: #b8c9c2;
+}
+html[data-theme='dark'] .rider-trip-preview li span:last-child {
+  color: #e8f0ed;
+}
+html[data-theme='dark'] .rider-drop {
+  border-top: 1px solid #3b5048;
+}
+html[data-theme='dark'] .rider-drop-number {
+  background: #203c32;
+  color: #e8f0ed;
+}
+html[data-theme='dark'] .rider-drop-content span,
+html[data-theme='dark'] .rider-drop-content small {
+  color: #b8c9c2;
+}
+html[data-theme='dark'] .rider-trip-actions {
+  border-top: 1px solid #3b5048;
+}
+html[data-theme='dark'] .customer-orders-panel > h1 {
+  color: #e8f0ed;
+}
+html[data-theme='dark'] .customer-order-list-card,
+html[data-theme='dark'] .customer-order-card {
+  background: #1b2623;
+  border: 1px solid #3b5048;
+}
+html[data-theme='dark'] .customer-order-list-card {
+  color: #e8f0ed;
+}
+html[data-theme='dark'] .customer-order-list-card:hover {
+  border-color: #4eae91;
+}
+html[data-theme='dark'] .customer-order-list-icon {
+  background: #203c32;
+  color: #e8f0ed;
+}
+html[data-theme='dark'] .customer-order-list-main small,
+html[data-theme='dark'] .customer-order-info p {
+  color: #b8c9c2;
+}
+html[data-theme='dark'] .customer-order-heading h2 {
+  color: #e8f0ed;
+}
+html[data-theme='dark'] .customer-order-timeline li:not(:last-child)::before {
+  background: #24332e;
+}
+html[data-theme='dark'] .timeline-marker {
+  background: #0c8c73;
+  border: 3px solid #3b5048;
+}
+html[data-theme='dark'] .customer-order-timeline time,
+html[data-theme='dark'] .customer-order-timeline p {
+  color: #b8c9c2;
+}
+html[data-theme='dark'] .customer-trip-summary {
+  background: #16201d;
+  border: 1px solid #3b5048;
+}
+html[data-theme='dark'] .customer-trip-summary > div > span {
+  color: #b8c9c2;
+}
+html[data-theme='dark'] .customer-order-info {
+  border-top: 1px solid #3b5048;
+}
+html[data-theme='dark'] .customer-order-items {
+  border-top: 1px solid #3b5048;
+}
+html[data-theme='dark'] .customer-order-items li {
+  border-bottom: 1px solid #3b5048;
+}
+html[data-theme='dark'] .customer-review-panel,
+html[data-theme='dark'] .customer-review-summary {
+  border: 1px solid #3b5048;
+  background: #16201d;
+}
+html[data-theme='dark'] .customer-review-rating-options label {
+  border: 1px solid #3b5048;
+  background: #1b2623;
+}
+html[data-theme='dark'] .customer-review-rating-options input {
+  accent-color: #7ed9bb;
+}
+html[data-theme='dark'] .customer-review-comment textarea {
+  border: 1px solid #3b5048;
+}
+html[data-theme='dark'] .customer-review-stars {
+  color: #f2cf86;
+}
+html[data-theme='dark'] .customer-order-actions {
+  border-top: 1px solid #3b5048;
+}
+html[data-theme='dark'] .restaurant-orders-heading h1 {
+  color: #e8f0ed;
+}
+html[data-theme='dark'] .restaurant-orders-empty,
+html[data-theme='dark'] .restaurant-order-card {
+  border: 1px solid #3b5048;
+  background: #1b2623;
+}
+html[data-theme='dark'] .restaurant-orders-empty h2,
+html[data-theme='dark'] .restaurant-order-header h2 {
+  color: #e8f0ed;
+}
+html[data-theme='dark'] .restaurant-order-meta,
+html[data-theme='dark'] .restaurant-orders-empty p,
+html[data-theme='dark'] .restaurant-order-address {
+  color: #b8c9c2;
+}
+html[data-theme='dark'] .order-status {
+  background: #24332e;
+  color: #7ed9bb;
+}
+html[data-theme='dark'] .status-placed {
+  background: #3c301b;
+  color: #f2cf86;
+}
+html[data-theme='dark'] .restaurant-order-items {
+  border-top: 1px solid #3b5048;
+  border-bottom: 1px solid #3b5048;
+}
+html[data-theme='dark'] .restaurant-menu-workspace {
+  border-top: 1px solid #3b5048;
+}
+html[data-theme='dark'] .restaurant-menu-heading h2 {
+  color: #e8f0ed;
+}
+html[data-theme='dark'] .restaurant-menu-add-form {
+  border: 1px solid #3b5048;
+  background: #16201d;
+}
+html[data-theme='dark'] .restaurant-menu-add-form h3 {
+  color: #e8f0ed;
+}
+html[data-theme='dark'] .restaurant-menu-add-form label,
+html[data-theme='dark'] .restaurant-managed-menu label {
+  color: #b8c9c2;
+}
+html[data-theme='dark'] .restaurant-menu-add-form input,
+html[data-theme='dark'] .restaurant-menu-add-form select,
+html[data-theme='dark'] .restaurant-managed-menu input {
+  border: 1px solid #3b5048;
+  background: #1b2623;
+  color: #e8f0ed;
+}
+html[data-theme='dark'] .restaurant-menu-card {
+  border: 1px solid #3b5048;
+  background: #1b2623;
+}
+html[data-theme='dark'] .restaurant-menu-card h3 {
+  color: #e8f0ed;
+}
+html[data-theme='dark'] .restaurant-menu-count {
+  background: #24332e;
+  color: #b8c9c2;
+}
+html[data-theme='dark'] .restaurant-managed-menu li {
+  border-top: 1px solid #3b5048;
+}
+html[data-theme='dark'] .restaurant-managed-menu-details {
+  color: #e8f0ed;
+}
+html[data-theme='dark'] .restaurant-managed-menu-details span,
+html[data-theme='dark'] .restaurant-menu-empty {
+  color: #b8c9c2;
+}
+html[data-theme='dark'] .restaurant-menu-price-input {
+  border: 1px solid #3b5048;
+  background: #1b2623;
+  color: #b8c9c2;
+}
+html[data-theme='dark'] .restaurant-menu-price-input input {
+  background: transparent;
+}
+html[data-theme='dark'] .restaurant-menu-price-input:focus-within {
+  border-color: #4eae91;
+}
+html[data-theme='dark'] .restaurant-menu-notice {
+  color: #7ed9bb;
+}
+html[data-theme='dark'] .reject-button {
+  color: #ffaaa2;
+}
+html[data-theme='dark'] .confirm-action {
+  border: 1px solid #705a32;
+  background: #3c301b;
+  color: #e8f0ed;
+}
+html[data-theme='dark'] .menu-item-edit-form {
+  border: 1px solid #3b5048;
+  background: #16201d;
+}
+html[data-theme='dark'] .menu-item-edit-form input {
+  border: 1px solid #3b5048;
+}
+html[data-theme='dark'] .unavailable-label,
+html[data-theme='dark'] .checkout-cart-item span.unavailable-label,
+html[data-theme='dark'] .restaurant-managed-menu-details span.unavailable-label {
+  color: #ffaaa2;
+}
+html[data-theme='dark'] .delivery-preview,
+html[data-theme='dark'] .checkout-notice {
+  background: #203c32;
+  color: #e8f0ed;
+}
+html[data-theme='dark'] .checkout-notice {
+  background: #3c301b;
+  color: #e8f0ed;
+}
+html[data-theme='dark'] .estimated-delivery {
+  color: #e8f0ed;
+}
+html[data-theme='dark'] .restaurant-batch-card {
+  border: 1px solid #3b5048;
+  background: #1b2623;
+}
+html[data-theme='dark'] .restaurant-batch-card p,
+html[data-theme='dark'] .restaurant-batch-card li {
+  color: #b8c9c2;
+}
+html[data-theme='dark'] .history-panel {
+  border: 1px solid #3b5048;
+  background: #1b2623;
+}
+html[data-theme='dark'] .history-list li {
+  border-top: 1px solid #3b5048;
+}
+html[data-theme='dark'] .history-list span,
+html[data-theme='dark'] .history-list small {
+  color: #b8c9c2;
+}
+html[data-theme='dark'] .trip-completion {
+  border-color: #3b5048;
+  background: #203c32;
+}
+html[data-theme='dark'] button:focus-visible,
+html[data-theme='dark'] a:focus-visible,
+html[data-theme='dark'] summary:focus-visible,
+html[data-theme='dark'] select:focus-visible {
+  outline: 3px solid #8abcf5;
+}
+html[data-theme='dark'] .notifications-panel {
+  background: #1b2623;
+  color: #e8f0ed;
+  border: 1px solid #3b5048;
+}
+html[data-theme='dark'] .notifications-list li {
+  border-top: 1px solid #3b5048;
+}
+html[data-theme='dark'] .notifications-list .notification-unread {
+  background: #203c32;
+}
+html[data-theme='dark'] .notifications-list small {
+  color: #b8c9c2;
+}
+html[data-theme='dark'] .rider-navigation {
+  background: #16201d;
+  border: 1px solid #3b5048;
+}
+html[data-theme='dark'] .rider-route-map {
+  background: #203c32;
+}
+html[data-theme='dark'] .application-tabs {
+  border-bottom: 1px solid #3b5048;
+}
+html[data-theme='dark'] .application-tabs [role='tab'] {
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: #b8c9c2;
+}
+html[data-theme='dark'] .application-tabs [role='tab'][aria-selected='true'] {
+  border-bottom-color: #4eae91;
+  color: #e8f0ed;
+  background: #203c32;
+}
+html[data-theme='dark'] .application-tabs [role='tab']:focus-visible {
+  outline: 2px solid #7ed9bb;
+}
+html[data-theme='dark'] .application-status-tabs [role='tab'] {
+  border: 1px solid #3b5048;
+}
+html[data-theme='dark'] .application-status-tabs [role='tab'][aria-selected='true'] {
+  border-color: #4eae91;
+  background: #087c62;
+  color: #fff;
+}
+html[data-theme='dark'] .review-verification,
+html[data-theme='dark'] .review-history {
+  border-top: 1px solid #3b5048;
+}
+html[data-theme='dark'] .verification-names dt {
+  color: #b8c9c2;
+}
+html[data-theme='dark'] .application-card .verification-warning,
+html[data-theme='dark'] .verification-warning {
+  background: #3c301b;
+  color: #f2cf86;
+}
+html[data-theme='dark'] .rider-verification {
+  border: 1px solid #3b5048;
+  background: #1b2623;
+}
+html[data-theme='dark'] .rider-verification p {
+  color: #b8c9c2;
+}
+html[data-theme='dark'] .rider-verification .form-error {
+  color: #ffaaa2;
+}
+html[data-theme='dark'] .rider-verification .form-field label,
+html[data-theme='dark'] .rejection-form label {
+  color: #e8f0ed;
+}
+html[data-theme='dark'] .rider-verification input:not([type='checkbox']),
+html[data-theme='dark'] .rejection-form textarea {
+  border: 1px solid #3b5048;
+  background: #16201d;
+  color: #e8f0ed;
+}
+html[data-theme='dark'] .rider-verification input:focus,
+html[data-theme='dark'] .rejection-form textarea:focus {
+  outline: 2px solid #7ed9bb;
+}
+html[data-theme='dark'] .verification-list li {
+  border: 1px solid #3b5048;
+  background: #1b2623;
+}
+html[data-theme='dark'] .verification-download {
+  color: #e8f0ed;
+}
+html[data-theme='dark'] .verification-consent {
+  color: #e8f0ed;
+}
+html[data-theme='dark'] .verification-consent input {
+  accent-color: #7ed9bb;
+}
+html[data-theme='dark'] .rider-verification .verification-status,
+html[data-theme='dark'] .verification-status {
+  background: #203c32;
+  color: #e8f0ed;
+}
+html[data-theme='dark'] .application-summary {
+  border: 1px solid #3b5048;
+  background: #16201d;
+}
+html[data-theme='dark'] .application-summary:hover {
+  border-color: #4eae91;
+}
+html[data-theme='dark'] .application-summary-button {
+  background: transparent;
+  color: #b8c9c2;
+}
+html[data-theme='dark'] .application-summary-button:focus-visible {
+  outline: 2px solid #7ed9bb;
+}
+html[data-theme='dark'] .application-summary-name {
+  color: #e8f0ed;
+}
+html[data-theme='dark'] .application-summary-link {
+  color: #e8f0ed;
+}
+html[data-theme='dark'] .application-status {
+  background: #3c301b;
+  color: #f2cf86;
+}
+html[data-theme='dark'] .application-status.status-approved {
+  background: #203c32;
+  color: #e8f0ed;
+}
+html[data-theme='dark'] .application-status.status-rejected {
+  background: #422421;
+  color: #ffaaa2;
+}
+html[data-theme='dark'] .action-popups-visible {
+  background: #16201d;
+  border-bottom: 1px solid #3b5048;
+}
+html[data-theme='dark'] .action-popup {
+  border: 1px solid #3b5048;
+  border-left: 5px solid #4eae91;
+  background: #1b2623;
+  color: #e8f0ed;
+}
+html[data-theme='dark'] .action-popup-error {
+  border-color: #78413b;
+  border-left-color: #e58b82;
+}
+html[data-theme='dark'] .action-popup-icon {
+  background: #203c32;
+  color: #e8f0ed;
+}
+html[data-theme='dark'] .action-popup-error .action-popup-icon {
+  background: #422421;
+  color: #ffaaa2;
+}
+html[data-theme='dark'] .action-popup-content p {
+  color: #b8c9c2;
+}
+html[data-theme='dark'] .action-popup-close {
+  background: transparent;
+  color: #b8c9c2;
+}
+html[data-theme='dark'] .action-popup-close:hover {
+  background: #24332e;
+}
+html[data-theme='dark'] .action-popup-close:focus-visible {
+  outline: 2px solid #7ed9bb;
+}
+
+:root {
+  color-scheme: light;
+}
+
+.theme-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 8px clamp(12px, 6vw, 88px);
+  border-bottom: 1px solid #e4ebe7;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.theme-toolbar select {
+  min-height: 32px;
+  padding: 3px 8px;
+  border: 1px solid #cbd6d2;
+  border-radius: 8px;
+  background: #fff;
+  color: #172d28;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.auth-page {
+  min-height: calc(100vh - 50px);
+}
+
+html[data-theme='dark'] .theme-toolbar {
+  border-bottom-color: #3b5048;
+  color: #b8c9c2;
+}
+
+html[data-theme='dark'] .theme-toolbar select {
+  border-color: #4b6259;
+  background: #1b2623;
+  color: #e8f0ed;
+}
+
+html[data-theme='dark'] :where(input, select, textarea, button) {
+  color: #e8f0ed;
+}
+
+/* Native controls without an explicit background use the browser's dark colors. */
+html[data-theme='dark'] :where(input:not([type='checkbox'], [type='radio']), select, textarea) {
+  background-color: #16201d;
+}
+
+html[data-theme='dark'] input::file-selector-button {
+  margin-right: 8px;
+  border: 1px solid #3b5048;
+  border-radius: 6px;
+  background: #24332e;
+  color: #e8f0ed;
+}
+
+html[data-theme='dark'] .rider-route-map text {
+  fill: #e8f0ed;
+}
+
+html[data-theme='dark'] .rider-route-map g text {
+  fill: #fff;
+}
+
+html[data-theme='dark'] .rider-route-map polyline {
+  stroke: #8fb5a8;
+}
+
+html[data-theme='dark'] .rider-route-map [fill='#175cd3'] {
+  fill: #8abcf5;
+}
