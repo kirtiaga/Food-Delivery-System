@@ -182,6 +182,16 @@ temporary limitations.
   after a timeout.
 - Workaround: The restaurant can reject the unpaid order.
 
+## Configure SMTP for notification emails
+
+- Status: open
+- Added: 2026-12-27
+- Affected area: Registration, application decisions, order emails
+- Reason: Notification emails use the existing SMTP settings, which are not configured locally.
+- Needed next step: Add SMTP settings and `FRONTEND_URL` to the environment, restart the backend, and verify delivery with a real mailbox.
+- Limitation: Background notification emails are held in memory and are not retried if sending fails or the process stops.
+- Workaround: In-app order notifications remain available.
+
 ## Apply rider verification migration 013
 
 - Status: open

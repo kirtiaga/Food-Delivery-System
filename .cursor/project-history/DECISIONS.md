@@ -1120,3 +1120,17 @@ and Stripe to enable those optional features.
 **Consequences:** All action popups use the same 7-second duration.
 
 **Supersedes:** Previous 10-second popup duration.
+
+## 2026-12-27 - Send account and order notification emails
+
+**Context:** Email was previously used only for password reset. The user selected emails for registration, rider and restaurant approvals and rejections, and order updates including delivery.
+
+**Decision:** Reuse SMTP and send emails in the background after database commits. Customers receive every order update. Restaurants receive new-order and customer-cancellation emails. Riders receive assignment emails and cancellation emails for assigned orders.
+
+**Reason:** The user approved these events, and targeted operational emails limit unnecessary messages.
+
+**Alternatives rejected:** A persistent email outbox provides retries but requires a database migration. Emailing every participant about every status change creates more email volume.
+
+**Consequences:** No database migration is required. Emails remain optional until SMTP is configured. Failed or interrupted background emails are not retried.
+
+**Supersedes:** None

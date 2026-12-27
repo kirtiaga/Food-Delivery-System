@@ -276,6 +276,9 @@ Requirements:
 - Users can request a single-use password reset email through configured SMTP.
   Resetting a password revokes existing sessions for that account.
 - Signed-in users receive persistent in-app notifications for order updates.
+- When SMTP is configured, users receive emails for registration, rider and
+  restaurant approval or rejection, and order updates including delivery.
+  Emails are sent after the database transaction commits.
 - Cash on delivery remains the default. When Stripe is configured, customers
   can pay online before restaurant acceptance. Cancelling or rejecting a paid
   online order initiates a refund. Riders collect no cash for prepaid orders.

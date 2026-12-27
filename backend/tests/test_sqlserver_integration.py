@@ -102,6 +102,8 @@ def app():
             "SQLALCHEMY_DATABASE_URI": SQLSERVER_TEST_URL,
             "JWT_SECRET_KEY": "test-secret-key-long-enough-for-hs256-tests",
             "JWT_COOKIE_SECURE": False,
+            "SMTP_HOST": "",
+            "SMTP_FROM": "",
         }
     )
     with application.app_context():

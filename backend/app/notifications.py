@@ -4,6 +4,7 @@ from sqlalchemy import event, false, func, inspect, select, update
 from sqlalchemy.orm import Session
 
 from .auth import current_user_from_token
+from .email_service import queue_order_emails
 from .extensions import db
 from .models import (
     CustomerOrder,
@@ -89,10 +90,29 @@ def _assigned_rider(session: Session, order_id: int) -> int | None:
     ).scalar_one_or_none()
 
 
-def _add_notifications(session: Session, order, rider_id: int | None, description: str) -> None:
+def _add_notifications(
+    session: Session,
+    order,
+    rider_id: int | None,
+    description: str,
+    status: str,
+    *,
+    rejected_by_restaurant: bool = False,
+) -> None:
     message = f"Order {order.order_number} {description}."
-    for user_id in sorted(_recipients(session, order, rider_id)):
+    recipients = _recipients(session, order, rider_id)
+    for user_id in sorted(recipients):
         session.add(Notification(user_id=user_id, order_id=order.id, message=message))
+    queue_order_emails(
+        session,
+        order_id=order.id,
+        customer_id=order.customer_user_id,
+        recipient_ids=recipients,
+        status=status,
+        description=description,
+        rider_id=rider_id,
+        rejected_by_restaurant=rejected_by_restaurant,
+    )
 
 
 def _assignment_changed(session: Session, trip: DeliveryTrip, is_new: bool) -> bool:
@@ -124,13 +144,19 @@ def create_order_notifications(session: Session, flush_context, instances) -> No
             order = _order_context(session, history.order_id)
             if order is None:
                 continue
-            if (
+            rejected = (
                 history.to_status == "CANCELLED"
                 and history.note == "Restaurant rejected the order."
-            ):
+            )
+            if rejected:
                 description = "was rejected by the restaurant"
             _add_notifications(
-                session, order, _assigned_rider(session, history.order_id), description
+                session,
+                order,
+                _assigned_rider(session, history.order_id),
+                description,
+                history.to_status,
+                rejected_by_restaurant=rejected,
             )
 
         for trip, is_new in trips:
@@ -153,8 +179,18 @@ def create_order_notifications(session: Session, flush_context, instances) -> No
                 if order is None or order.order_status in {"CANCELLED", "DELIVERED"}:
                     continue
                 message = f"A rider has been assigned to order {order.order_number}."
-                for user_id in sorted(_recipients(session, order, trip.rider_user_id)):
+                recipients = _recipients(session, order, trip.rider_user_id)
+                for user_id in sorted(recipients):
                     session.add(Notification(user_id=user_id, order_id=order.id, message=message))
+                queue_order_emails(
+                    session,
+                    order_id=order.id,
+                    customer_id=order.customer_user_id,
+                    recipient_ids=recipients,
+                    status="ASSIGNED",
+                    description="has a rider assigned",
+                    rider_id=trip.rider_user_id,
+                )
 
 
 def _notification_user():

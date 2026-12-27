@@ -111,3 +111,4 @@ Each dated entry is stored as a separate file under `changes/YYYY-MM-DD/`.
 - [18:59 +05:30 - Show overlay action popups](changes/2026-12-27/1859-show-overlay-action-popups.md)
 - [19:04 +05:30 - Add popup countdown line](changes/2026-12-27/1904-add-popup-countdown-line.md)
 - [19:08 +05:30 - Shorten popup timer](changes/2026-12-27/1908-shorten-popup-timer.md)
+- [20:16 +05:30 - Add email notifications](changes/2026-12-27/2016-add-email-notifications.md)

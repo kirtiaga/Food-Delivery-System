@@ -23,6 +23,7 @@ from sqlalchemy.orm import aliased
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from .city_services import get_or_create_city
+from .email_service import queue_application_decision_email, queue_registration_email
 from .extensions import db
 from .models import (
     ApplicationReview,
@@ -506,6 +507,7 @@ def register():
                 restaurant.name = restaurant_name.strip()
                 restaurant.address_text = address_text.strip()
                 restaurant.is_active = False
+        queue_registration_email(db.session(), user)
         db.session.commit()
     except IntegrityError:
         db.session.rollback()
@@ -775,6 +777,7 @@ def decide_application(user_id: int):
             city = db.session.get(City, restaurant.city_id)
             if city is not None:
                 city.is_active = True
+    queue_application_decision_email(db.session(), user, approved=approved, reason=reason)
     db.session.commit()
     return jsonify(
         user=user.to_public_dict(),

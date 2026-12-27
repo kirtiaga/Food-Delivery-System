@@ -1,7 +1,6 @@
 import hashlib
 import secrets
 import smtplib
-import ssl
 import threading
 from datetime import timedelta
 from email.message import EmailMessage
@@ -17,6 +16,8 @@ from .auth import (
     _auth_rate_limit,
     _json_object,
 )
+from .email_service import frontend_url as frontend_url
+from .email_service import smtp_connection, smtp_settings
 from .extensions import db
 from .models import PasswordResetToken, User
 from .time_utils import utc_now
@@ -30,39 +31,7 @@ GENERIC_MESSAGE = (
 INVALID_TOKEN_MESSAGE = "The password reset link is invalid or has expired."
 
 
-def _smtp_settings() -> dict | None:
-    config = current_app.config
-    host = str(config.get("SMTP_HOST") or "").strip()
-    sender = str(config.get("SMTP_FROM") or "").strip()
-    username = str(config.get("SMTP_USERNAME") or "")
-    password = str(config.get("SMTP_PASSWORD") or "")
-    security = str(config.get("SMTP_SECURITY") or "starttls").strip().lower()
-    try:
-        port = int(config.get("SMTP_PORT") or 587)
-    except (TypeError, ValueError):
-        return None
-    if (
-        not host
-        or not sender
-        or not 1 <= port <= 65535
-        or security not in {"starttls", "ssl", "none"}
-        or bool(username) != bool(password)
-        or "\r" in sender
-        or "\n" in sender
-    ):
-        return None
-    return {
-        "host": host,
-        "port": port,
-        "sender": sender,
-        "username": username,
-        "password": password,
-        "security": security,
-    }
-
-
-def frontend_url() -> str:
-    return str(current_app.config.get("FRONTEND_URL") or "http://localhost:5173").rstrip("/")
+_smtp_settings = smtp_settings
 
 
 def _hash_token(token: str) -> str:
@@ -80,20 +49,7 @@ def send_reset_email(settings: dict, recipient: str, link: str) -> None:
         f"{link}\n\n"
         "If you did not request a password reset, you can ignore this email.\n"
     )
-    context = ssl.create_default_context()
-    if settings["security"] == "ssl":
-        connection = smtplib.SMTP_SSL(
-            settings["host"], settings["port"], timeout=15, context=context
-        )
-    else:
-        connection = smtplib.SMTP(settings["host"], settings["port"], timeout=15)
-    with connection as server:
-        if settings["security"] == "starttls":
-            server.ehlo()
-            server.starttls(context=context)
-            server.ehlo()
-        if settings["username"]:
-            server.login(settings["username"], settings["password"])
+    with smtp_connection(settings) as server:
         server.send_message(message)
 
 

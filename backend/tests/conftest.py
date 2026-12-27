@@ -15,6 +15,8 @@ def app():
             },
             "JWT_SECRET_KEY": "test-secret-key-long-enough-for-hs256-tests",
             "JWT_COOKIE_SECURE": False,
+            "SMTP_HOST": "",
+            "SMTP_FROM": "",
         }
     )
     with application.app_context():

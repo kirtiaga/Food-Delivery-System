@@ -348,6 +348,23 @@ base of password reset and payment return links.
 
 Both password reset endpoints are rate limited.
 
+### Email notifications
+
+The same SMTP settings enable email notifications. Emails are sent in the background
+after the corresponding database transaction commits.
+
+- Customers, restaurants, and riders receive an email after registration.
+  Rider and restaurant applicants also receive an email when an administrator
+  approves or rejects their application.
+- Customers receive emails when an order is placed, accepted, prepared, assigned
+  to a rider, picked up, delivered, cancelled, or rejected.
+- Restaurants receive emails for new orders and customer cancellations.
+- Riders receive emails when they are assigned an order and when an assigned
+  order is cancelled.
+
+If SMTP is not configured or sending fails, registration, application decisions,
+and orders still succeed, and in-app notifications remain available.
+
 ### Notifications
 
 The backend stores notifications for the customer, restaurant staff, and assigned
