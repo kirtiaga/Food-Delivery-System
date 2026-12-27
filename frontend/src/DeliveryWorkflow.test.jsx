@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import App from './App.jsx';
@@ -71,6 +71,9 @@ function checkoutSetup(options = {}) {
   };
   setup('CUSTOMER', '/checkout', (url, method, body) => {
     state.calls.push({ url, method, body });
+    if (options.googleMaps && url.startsWith('/api/customer/maps/')) {
+      return options.googleMaps(url, method, body);
+    }
     if (url === '/api/customer/cart') {
       if (state.failures > 0) {
         state.failures -= 1;
@@ -317,6 +320,223 @@ describe('delivery workflow improvements', () => {
       expect(save.body).not.toHaveProperty('longitude');
       expect(save.body.addressText).toBe('4 Lake Road');
     }
+  });
+
+  describe('Google Maps delivery addresses', () => {
+    let mapEvents;
+
+    beforeEach(() => {
+      mapEvents = {};
+      class LatLng {
+        constructor(lat, lng) {
+          this.latitude = lat;
+          this.longitude = lng;
+        }
+        lat() {
+          return this.latitude;
+        }
+        lng() {
+          return this.longitude;
+        }
+      }
+      class OverlayView {
+        setMap(map) {
+          if (map) {
+            this.onAdd();
+            this.draw();
+          } else {
+            this.onRemove();
+          }
+        }
+        getPanes() {
+          return { overlayMouseTarget: mapEvents.container };
+        }
+        getProjection() {
+          return {
+            fromLatLngToDivPixel: (point) => ({ x: point.lng() * 10, y: point.lat() * 10 }),
+            fromDivPixelToLatLng: (point) => new LatLng(point.y / 10, point.x / 10),
+          };
+        }
+      }
+      window.google = {
+        maps: {
+          LatLng,
+          Point: class {
+            constructor(x, y) {
+              this.x = x;
+              this.y = y;
+            }
+          },
+          OverlayView,
+          Map: class {
+            constructor(container) {
+              mapEvents.container = container;
+            }
+            addListener(name, callback) {
+              mapEvents[name] = callback;
+              return { remove() {} };
+            }
+            getBounds() {
+              return { contains: () => true };
+            }
+            getZoom() {
+              return 17;
+            }
+            getCenter() {
+              return new LatLng(26.9, 75.8);
+            }
+            setCenter() {}
+            setZoom() {}
+            panTo() {}
+          },
+        },
+      };
+      return () => {
+        delete window.google;
+      };
+    });
+
+    function googleHandler(url, method, body) {
+      if (url.endsWith('/config')) {
+        return jsonResponse({ enabled: true, browserKey: 'browser-test-key', mapId: '' });
+      }
+      if (url.endsWith('/suggestions')) {
+        return jsonResponse({
+          suggestions: [
+            {
+              placeId: 'place_123',
+              mainText: 'Multi Story Gandhi Nagar',
+              secondaryText: 'Jaipur, Rajasthan',
+            },
+          ],
+        });
+      }
+      if (url.endsWith('/place')) {
+        return jsonResponse({
+          place: {
+            addressText: 'Multi Story Gandhi Nagar, Gandhi Nagar',
+            city: 'Jaipur',
+            stateProvince: 'Rajasthan',
+            latitude: 26.885,
+            longitude: 75.805,
+          },
+        });
+      }
+      if (url.endsWith('/locate')) {
+        return jsonResponse({
+          location: { latitude: 26.9124, longitude: 75.7873 },
+          selected: Boolean(body.addressId),
+          saved: Boolean(body.addressId),
+        });
+      }
+      return null;
+    }
+
+    it('selects a suggestion, adjusts the pin, and saves the address', async () => {
+      const state = checkoutSetup({ googleMaps: googleHandler });
+      fireEvent.click(await screen.findByRole('button', { name: 'Add address' }));
+      await screen.findByRole('button', { name: 'Choose on map' });
+      fireEvent.change(screen.getByLabelText('Label'), { target: { value: 'Friend' } });
+      const input = screen.getByRole('combobox', { name: 'Street address' });
+      fireEvent.change(input, { target: { value: 'Multi Story Gandhi Nagar' } });
+      await screen.findByRole('option', { name: /Multi Story Gandhi Nagar/ });
+      fireEvent.keyDown(input, { key: 'ArrowDown' });
+      fireEvent.keyDown(input, { key: 'Enter' });
+
+      const pin = await screen.findByRole('button', { name: /Delivery location pin/ });
+      expect(input).toHaveValue('Multi Story Gandhi Nagar, Gandhi Nagar');
+      fireEvent.keyDown(pin, { key: 'ArrowUp' });
+      fireEvent.change(input, {
+        target: { value: '3-A-7, Multi Story Gandhi Nagar, Gandhi Nagar' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Save address' }));
+      await waitFor(() => expect(screen.getByLabelText('Saved address')).toHaveValue('3'));
+      const save = state.calls.find(
+        (call) => call.url === '/api/customer/addresses' && call.method === 'POST',
+      );
+      expect(save.body.addressText).toBe('3-A-7, Multi Story Gandhi Nagar, Gandhi Nagar');
+      expect(save.body.latitude).toBeCloseTo(26.8851);
+      expect(save.body.longitude).toBeCloseTo(75.805);
+    });
+
+    it('opens the map when a typed address cannot be found', async () => {
+      const state = checkoutSetup({ googleMaps: googleHandler });
+      fireEvent.click(await screen.findByRole('button', { name: 'Add address' }));
+      await screen.findByRole('button', { name: 'Choose on map' });
+      fireEvent.change(screen.getByLabelText('Label'), { target: { value: 'Friend' } });
+      fireEvent.change(screen.getByLabelText('Street address'), {
+        target: { value: 'Unknown building' },
+      });
+      state.addressError = {
+        status: 400,
+        message:
+          'We could not find this delivery address. Select a suggestion or choose a location on the map.',
+      };
+      fireEvent.click(screen.getByRole('button', { name: 'Save address' }));
+      expect(
+        await screen.findByText('Click the map to place a pin at the delivery location.'),
+      ).toBeVisible();
+      await waitFor(() => expect(mapEvents.click).toBeTypeOf('function'));
+      act(() => {
+        mapEvents.click({ latLng: { lat: () => 26.88, lng: () => 75.81 } });
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Save address' }));
+      await waitFor(() => expect(screen.getByLabelText('Saved address')).toHaveValue('3'));
+      const saves = state.calls.filter(
+        (call) => call.url === '/api/customer/addresses' && call.method === 'POST',
+      );
+      expect(saves[0].body).not.toHaveProperty('latitude');
+      expect(saves[1].body).toMatchObject({
+        addressText: 'Unknown building',
+        latitude: 26.88,
+        longitude: 75.81,
+      });
+    });
+
+    it('shows the saved pin when editing and clears it when the city changes', async () => {
+      const state = checkoutSetup({ googleMaps: googleHandler });
+      fireEvent.click(await screen.findByRole('button', { name: 'Edit Home address' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Choose on map' }));
+      await screen.findByRole('button', { name: /Delivery location pin/ });
+      const locate = state.calls.find((call) => call.url === '/api/customer/maps/locate');
+      expect(locate.body.addressId).toBe(1);
+
+      fireEvent.change(screen.getByLabelText('City'), { target: { value: 'Delhi' } });
+      expect(
+        screen.queryByRole('region', { name: 'Delivery location map' }),
+      ).not.toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText('State / province'), { target: { value: 'Delhi' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save address' }));
+      await waitFor(() => expect(state.calls.some((call) => call.method === 'PUT')).toBe(true));
+      expect(state.calls.find((call) => call.method === 'PUT').body).not.toHaveProperty('latitude');
+    });
+
+    it('shows a search error and allows saving the typed address', async () => {
+      const state = checkoutSetup({
+        googleMaps: (url, method, body) =>
+          url.endsWith('/suggestions')
+            ? jsonResponse(
+                { error: 'Address lookup is currently unavailable. Please try again later.' },
+                503,
+              )
+            : googleHandler(url, method, body),
+      });
+      fireEvent.click(await screen.findByRole('button', { name: 'Add address' }));
+      await screen.findByRole('button', { name: 'Choose on map' });
+      fireEvent.change(screen.getByLabelText('Label'), { target: { value: 'Friend' } });
+      fireEvent.change(screen.getByLabelText('Street address'), {
+        target: { value: 'MI Road' },
+      });
+      expect(
+        await screen.findByText('Address lookup is currently unavailable. Please try again later.'),
+      ).toBeVisible();
+      fireEvent.click(screen.getByRole('button', { name: 'Save address' }));
+      await waitFor(() => expect(screen.getByLabelText('Saved address')).toHaveValue('3'));
+      const save = state.calls.find(
+        (call) => call.url === '/api/customer/addresses' && call.method === 'POST',
+      );
+      expect(save.body).not.toHaveProperty('latitude');
+    });
   });
 
   it('searches restaurants and keeps the search across result pages', async () => {

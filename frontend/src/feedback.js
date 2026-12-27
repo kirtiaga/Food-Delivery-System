@@ -142,6 +142,7 @@ export function trackRequest(path, options = {}) {
   const cleanPath = path.split('?')[0];
   if (cleanPath === '/api/auth/refresh' || cleanPath === '/api/batches/check') return null;
   if (cleanPath === '/api/auth/me') return null;
+  if (cleanPath.startsWith('/api/customer/maps/')) return null;
 
   const current = interaction;
   const mutation = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method);

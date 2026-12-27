@@ -34,6 +34,8 @@ export function useAddressBook({ cart, selectedCity, setBusy, setError }) {
   const [addressId, setAddressId] = useState('');
   const [form, setForm] = useState({ label: '', addressText: '', stateProvince: '' });
   const [location, setLocation] = useState(null);
+  const [locationSource, setLocationSource] = useState(null);
+  const [mapRequest, setMapRequest] = useState(0);
   const [isAddressFormOpen, setIsAddressFormOpen] = useState(false);
   const [editingAddressId, setEditingAddressId] = useState(null);
 
@@ -64,14 +66,42 @@ export function useAddressBook({ cart, selectedCity, setBusy, setError }) {
   function clearLocation() {
     locationRequest.current += 1;
     setLocation(null);
+    setLocationSource(null);
   }
 
   function changeForm(nextForm) {
     const changed = ['addressText', 'city', 'stateProvince'].some(
       (field) => (form[field] || '') !== (nextForm[field] || ''),
     );
-    if (changed) clearLocation();
+    const cityChanged = ['city', 'stateProvince'].some(
+      (field) => (form[field] || '') !== (nextForm[field] || ''),
+    );
+    if (changed) {
+      // Keep a selected map pin when the customer adds details such as a flat number.
+      if (locationSource === 'map' && !cityChanged) {
+        locationRequest.current += 1;
+      } else {
+        clearLocation();
+      }
+    }
     setForm(nextForm);
+  }
+
+  function selectMapLocation(nextLocation) {
+    locationRequest.current += 1;
+    setLocation({ latitude: nextLocation.latitude, longitude: nextLocation.longitude });
+    setLocationSource('map');
+    setError('');
+  }
+
+  function selectPlace(place) {
+    setForm((current) => ({
+      ...current,
+      addressText: place.addressText,
+      city: place.city,
+      stateProvince: place.stateProvince,
+    }));
+    selectMapLocation(place);
   }
 
   function captureLocation() {
@@ -88,6 +118,7 @@ export function useAddressBook({ cart, selectedCity, setBusy, setError }) {
       ({ coords }) => {
         if (requestId === locationRequest.current) {
           setLocation({ latitude: coords.latitude, longitude: coords.longitude });
+          setLocationSource('device');
         }
       },
       () => {
@@ -172,6 +203,14 @@ export function useAddressBook({ cart, selectedCity, setBusy, setError }) {
       setError('');
     } catch (saveError) {
       setError(saveError.message);
+      if (
+        [
+          'We could not find this delivery address. Select a suggestion or choose a location on the map.',
+          'Address lookup is currently unavailable. Please try again later.',
+        ].includes(saveError.message)
+      ) {
+        setMapRequest((current) => current + 1);
+      }
     } finally {
       setBusy(false);
     }
@@ -223,6 +262,10 @@ export function useAddressBook({ cart, selectedCity, setBusy, setError }) {
     form,
     setForm: changeForm,
     location,
+    locationSource,
+    mapRequest,
+    selectMapLocation,
+    selectPlace,
     clearLocation,
     isAddressFormOpen,
     editingAddressId,

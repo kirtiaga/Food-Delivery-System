@@ -113,3 +113,4 @@ Each dated entry is stored as a separate file under `changes/YYYY-MM-DD/`.
 - [19:08 +05:30 - Shorten popup timer](changes/2026-12-27/1908-shorten-popup-timer.md)
 - [20:16 +05:30 - Add email notifications](changes/2026-12-27/2016-add-email-notifications.md)
 - [22:55 +05:30 - Geocode typed delivery addresses](changes/2026-12-27/2255-geocode-typed-delivery-addresses.md)
+- [23:48 +05:30 - Google Maps delivery address selection](changes/2026-12-27/2348-google-maps-delivery-address.md)

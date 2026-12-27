@@ -331,6 +331,27 @@ application is selected.
 
 ## Delivery address lookup
 
+### Google Maps
+
+Set `GOOGLE_MAPS_SERVER_API_KEY` and `GOOGLE_MAPS_BROWSER_API_KEY` to enable
+Google Maps address suggestions and a movable delivery pin. In a Google Cloud
+project with billing enabled, enable **Places API (New)**, **Geocoding API**, and
+**Maps JavaScript API**.
+
+- Restrict the server key to Places API (New) and Geocoding API, and restrict it
+  by server IP address where possible. Keep this key on the server.
+- Restrict the browser key to Maps JavaScript API and to the websites that serve
+  this application, such as `http://localhost:5173/*` and
+  `http://127.0.0.1:5173/*`. This key is sent to signed-in customers' browsers.
+Customers can select a suggestion while typing, drag the pin, or click the map
+to choose a delivery location. If saving a typed address fails to find its
+location, the map opens so the customer can place a pin. Restart the backend
+after changing these settings.
+
+### OpenStreetMap
+
+When Google Maps is not configured, the following address lookup is used.
+
 Customers can save a typed delivery address for themselves or another person
 without sharing their current location. When an address is saved without
 coordinates, the backend sends the street address, city, and state to

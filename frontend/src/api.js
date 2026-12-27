@@ -305,6 +305,22 @@ export function clearCustomerCart() {
   return request('/api/customer/cart', { method: 'DELETE' });
 }
 
+export function getMapsConfig() {
+  return request('/api/customer/maps/config');
+}
+
+export function getAddressSuggestions(details) {
+  return jsonRequest('/api/customer/maps/suggestions', 'POST', details);
+}
+
+export function getAddressPlace(details) {
+  return jsonRequest('/api/customer/maps/place', 'POST', details);
+}
+
+export function locateDeliveryAddress(details) {
+  return jsonRequest('/api/customer/maps/locate', 'POST', details);
+}
+
 export function getCustomerAddresses() {
   return request('/api/customer/addresses');
 }

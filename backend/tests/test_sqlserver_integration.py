@@ -105,6 +105,8 @@ def app():
             "SMTP_HOST": "",
             "SMTP_FROM": "",
             "GEOCODING_URL": "",
+            "GOOGLE_MAPS_SERVER_API_KEY": "",
+            "GOOGLE_MAPS_BROWSER_API_KEY": "",
         }
     )
     with application.app_context():

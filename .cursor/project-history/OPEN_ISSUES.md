@@ -210,3 +210,12 @@ temporary limitations.
 - Reason: The default public OpenStreetMap Nominatim service has usage limits and advises against submitting personal data. Its results can be approximate, and the rate limit and cache apply separately to each backend process.
 - Needed next step: Configure a self-hosted or dedicated Nominatim-compatible service through GEOCODING_URL before production use or when running multiple backend workers.
 - Workaround: Customers can optionally use their current device location when they are at the delivery address.
+
+## Configure and verify Google Maps
+
+- Status: open
+- Added: 2026-12-27
+- Affected area: Customer delivery addresses
+- Reason: Google Maps address suggestions and the delivery map require server and browser API keys, which have not been provided.
+- Needed next step: Add GOOGLE_MAPS_SERVER_API_KEY and GOOGLE_MAPS_BROWSER_API_KEY, restart the backend, and verify live searches, including Multi Story Gandhi Nagar, Jaipur.
+- Workaround: OpenStreetMap address lookup remains available until Google Maps is configured.

@@ -45,6 +45,10 @@ export function CheckoutPage() {
     form,
     setForm,
     location,
+    locationSource,
+    mapRequest,
+    selectMapLocation,
+    selectPlace,
     isAddressFormOpen,
     editingAddressId,
     editingLocationChanged,
@@ -427,6 +431,10 @@ export function CheckoutPage() {
                 form={form}
                 setForm={setForm}
                 location={location}
+                locationSource={locationSource}
+                mapRequest={mapRequest}
+                onSelectMapLocation={selectMapLocation}
+                onSelectPlace={selectPlace}
                 editingAddressId={editingAddressId}
                 editingLocationChanged={editingLocationChanged}
                 busy={busy}

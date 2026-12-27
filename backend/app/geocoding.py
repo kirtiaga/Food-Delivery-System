@@ -126,6 +126,11 @@ def _coordinates(results: list, city: str, state: str) -> tuple[Decimal, Decimal
 
 
 def geocode_address(address: str, city: str, state: str) -> tuple[Decimal, Decimal]:
+    from .google_maps import google_geocode, google_maps_enabled
+
+    if google_maps_enabled():
+        return google_geocode(address, city, state)
+
     url = str(current_app.config.get("GEOCODING_URL") or "").strip()
     if not url:
         raise GeocodingError(UNAVAILABLE_MESSAGE, 503)

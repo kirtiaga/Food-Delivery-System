@@ -11,6 +11,7 @@ from .commands import register_commands
 from .customer_checkout import orders_blueprint
 from .customer_orders import customer_orders_blueprint
 from .extensions import db, jwt
+from .google_maps import google_maps_blueprint
 from .health import health_blueprint
 from .notifications import notifications_blueprint
 from .operations import (
@@ -59,6 +60,8 @@ def create_app(test_config: Mapping[str, object] | None = None) -> Flask:
         SMTP_FROM=os.environ.get("SMTP_FROM", ""),
         SMTP_SECURITY=os.environ.get("SMTP_SECURITY", "starttls"),
         GEOCODING_URL=os.environ.get("GEOCODING_URL", "https://nominatim.openstreetmap.org/search"),
+        GOOGLE_MAPS_SERVER_API_KEY=os.environ.get("GOOGLE_MAPS_SERVER_API_KEY", ""),
+        GOOGLE_MAPS_BROWSER_API_KEY=os.environ.get("GOOGLE_MAPS_BROWSER_API_KEY", ""),
         STRIPE_SECRET_KEY=os.environ.get("STRIPE_SECRET_KEY", ""),
         STRIPE_WEBHOOK_SECRET=os.environ.get("STRIPE_WEBHOOK_SECRET", ""),
     )
@@ -122,5 +125,6 @@ def create_app(test_config: Mapping[str, object] | None = None) -> Flask:
     app.register_blueprint(restaurant_orders_blueprint, url_prefix="/api/orders")
     app.register_blueprint(rider_blueprint, url_prefix="/api")
     app.register_blueprint(verification_blueprint, url_prefix="/api/verification")
+    app.register_blueprint(google_maps_blueprint, url_prefix="/api/customer")
     app.register_blueprint(health_blueprint)
     return app

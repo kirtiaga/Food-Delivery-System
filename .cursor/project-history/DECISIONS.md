@@ -1148,3 +1148,17 @@ and Stripe to enable those optional features.
 **Consequences:** The typed street address, city, and state are sent to OpenStreetMap when saving. The form discloses this and shows attribution. Lookups are cached and rate-limited, and GEOCODING_URL is configurable. Existing saved addresses retain their coordinates.
 
 **Supersedes:** 2026-12-22 - Capture delivery location with browser geolocation, regarding the requirement to use browser location and the restriction on geocoding providers.
+
+## 2026-12-27 - Use Google Maps suggestions and a movable delivery pin
+
+**Context:** OpenStreetMap could not find a customer's typed address, "Multi Story Gandhi Nagar, Jaipur, Rajasthan". The user wants an address experience similar to food delivery apps such as Zomato.
+
+**Decision:** Use Google Maps for address suggestions, address lookup, and a movable delivery pin. Keep the server API key on the backend and expose only a separate browser key. Retain OpenStreetMap when Google Maps is not configured.
+
+**Reason:** The user selected Google Maps search suggestions and a movable map pin.
+
+**Alternatives rejected:** Keeping only OpenStreetMap and adding a map pin would still provide less effective address search.
+
+**Consequences:** Google Maps requires API keys and a Google Cloud billing account. Address searches are sent to Google. No database migration is required.
+
+**Supersedes:** 2026-12-27 - Look up typed delivery addresses with OpenStreetMap, as the primary provider when Google Maps is configured.
