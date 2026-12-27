@@ -266,6 +266,17 @@ class DeliveryTrip(db.Model):
             "DeliveryType",
             name="UQ_DeliveryTrips_Id_Restaurant_Type",
         ),
+        db.Index(
+            "UX_DeliveryTrips_Rider_Active",
+            "RiderUserId",
+            unique=True,
+            mssql_where=db.text(
+                "RiderUserId IS NOT NULL AND TripStatus IN ('ASSIGNED', 'IN_PROGRESS')"
+            ),
+            sqlite_where=db.text(
+                "RiderUserId IS NOT NULL AND TripStatus IN ('ASSIGNED', 'IN_PROGRESS')"
+            ),
+        ),
         {"schema": "dbo"},
     )
 

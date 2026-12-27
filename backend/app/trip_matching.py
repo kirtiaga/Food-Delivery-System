@@ -31,7 +31,7 @@ def _distance_meters(
     return 2 * EARTH_RADIUS_METERS * math.asin(math.sqrt(min(1.0, haversine)))
 
 
-REMAINING_ORDER_STATUSES = ("PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY")
+ACTIVE_ORDER_STATUSES = ("PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY")
 
 
 def close_expired_saver_trips(
@@ -211,7 +211,7 @@ def release_trip_without_remaining_orders(trip: DeliveryTrip, now: datetime) -> 
         .scalars()
         .all()
     )
-    if any(status in REMAINING_ORDER_STATUSES for status in statuses):
+    if any(status in ACTIVE_ORDER_STATUSES for status in statuses):
         return False
     if "DELIVERED" in statuses:
         trip.trip_status = "COMPLETED"

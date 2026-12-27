@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { ConfirmAction } from './ConfirmAction.jsx';
+import { AddressForm } from './AddressForm.jsx';
+import { useAddressBook } from '../useAddressBook.js';
 import { OnlinePayment } from './OnlinePayment.jsx';
 import { DeliveryPreview, EstimatedDelivery } from './DeliveryPreview.jsx';
 import {
   checkDeliveryBatch,
-  deleteCustomerAddress,
-  updateCustomerAddress,
   clearCustomerCart,
-  createCustomerAddress,
   getCustomerAddresses,
   getCustomerCart,
   placeCustomerOrder,
@@ -18,32 +17,13 @@ import {
 import { useCity, useAuth } from '../context/appContexts.js';
 import { LoadingState } from './SharedLayout.jsx';
 
-function sameCity(address, restaurant) {
-  const normalize = (value) =>
-    String(value || '')
-      .trim()
-      .toLowerCase();
-  if (normalize(address.city) !== normalize(restaurant.city)) return false;
-  if (address.stateProvince && restaurant.stateProvince) {
-    return normalize(address.stateProvince) === normalize(restaurant.stateProvince);
-  }
-  return true;
-}
-
-const EMPTY_ADDRESS_FORM = { label: '', addressText: '', city: '', stateProvince: '' };
-
 export function CheckoutPage() {
   const { user, loading: sessionLoading } = useAuth();
   const { selectedCity } = useCity();
   const navigate = useNavigate();
   const [cart, setCart] = useState(null);
-  const [addresses, setAddresses] = useState([]);
-  const [addressId, setAddressId] = useState('');
   const [deliveryType, setDeliveryType] = useState('EXPRESS');
   const [paymentMethod, setPaymentMethod] = useState('COD');
-  const [form, setForm] = useState({ label: '', addressText: '', stateProvince: '' });
-  const [location, setLocation] = useState(null);
-  const [isAddressFormOpen, setIsAddressFormOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -51,11 +31,32 @@ export function CheckoutPage() {
   const [configuration, setConfiguration] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
-  const [editingAddressId, setEditingAddressId] = useState(null);
   const [priceNotice, setPriceNotice] = useState('');
   const [batchPreview, setBatchPreview] = useState(null);
   const [placingOrder, setPlacingOrder] = useState(false);
   const cartUpdateRef = useRef(false);
+  const {
+    addresses,
+    addressId,
+    setAddressId,
+    selectedAddress,
+    cityMismatch,
+    form,
+    setForm,
+    location,
+    isAddressFormOpen,
+    editingAddressId,
+    editingLocationChanged,
+    loadAddresses,
+    clearAddressSelection,
+    captureLocation,
+    closeAddressForm,
+    openNewAddress,
+    editAddress,
+    saveAddress,
+    removeAddress,
+    makeDefaultAddress,
+  } = useAddressBook({ cart, selectedCity, setBusy, setError });
   const maxItemQuantity = configuration?.maxItemQuantity ?? 99;
   const deliveryFees = configuration?.deliveryFees ?? { EXPRESS: '40.00', SAVER: '20.00' };
 
@@ -68,21 +69,8 @@ export function CheckoutPage() {
         if (!active) return;
         setCart(cartResponse.cart);
         setConfiguration(cartResponse.configuration || cartResponse.cart?.configuration || null);
-        setAddresses(addressResponse.addresses);
+        loadAddresses(addressResponse.addresses, cartResponse.cart);
         setLoadError('');
-        setAddressId((current) => {
-          if (current && addressResponse.addresses.some((a) => String(a.id) === current)) {
-            return current;
-          }
-          const restaurant = cartResponse.cart?.restaurant;
-          const matching = restaurant
-            ? addressResponse.addresses.filter((address) => sameCity(address, restaurant))
-            : addressResponse.addresses;
-          const candidates = matching.length > 0 ? matching : addressResponse.addresses;
-          return String(
-            candidates.find((address) => address.isDefault)?.id || candidates[0]?.id || '',
-          );
-        });
       })
       .catch((failure) => {
         if (active) setLoadError(failure.message || 'We couldn’t load your checkout.');
@@ -94,22 +82,10 @@ export function CheckoutPage() {
     return () => {
       active = false;
     };
-  }, [user, reloadKey]);
+  }, [user, reloadKey, loadAddresses]);
 
-  const selectedAddress = addresses.find((address) => String(address.id) === String(addressId));
-  const cityMismatch = Boolean(
-    cart && selectedAddress && cart.restaurant.city && !sameCity(selectedAddress, cart.restaurant),
-  );
   const hasUnavailableItems = Boolean(cart?.items.some((item) => item.available === false));
   const cartId = cart?.restaurant?.id;
-  const editingAddress = addresses.find((address) => address.id === editingAddressId);
-  const editingLocationChanged = Boolean(
-    editingAddress &&
-    (form.addressText.trim() !== editingAddress.addressText ||
-      (form.city || '').trim() !== editingAddress.city ||
-      form.stateProvince.trim() !== (editingAddress.stateProvince || '')),
-  );
-
   useEffect(() => {
     if (user?.role !== 'CUSTOMER' || !cartId || !addressId || cityMismatch) return undefined;
     let active = true;
@@ -131,140 +107,6 @@ export function CheckoutPage() {
   if (sessionLoading) return <LoadingState />;
   if (!user) return <Navigate to="/login" replace />;
   if (user.role !== 'CUSTOMER') return <Navigate to="/" replace />;
-
-  function captureLocation() {
-    setError('');
-    if (!navigator.geolocation) {
-      setError('This browser cannot capture a delivery location.');
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => setLocation({ latitude: coords.latitude, longitude: coords.longitude }),
-      () =>
-        setError(
-          'Location access is needed to save a delivery address. Allow location access and try again.',
-        ),
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
-    );
-  }
-
-  function closeAddressForm() {
-    setIsAddressFormOpen(false);
-    setEditingAddressId(null);
-    setForm(EMPTY_ADDRESS_FORM);
-    setLocation(null);
-  }
-
-  function openNewAddress() {
-    setEditingAddressId(null);
-    setForm({
-      ...EMPTY_ADDRESS_FORM,
-      city: cart?.restaurant?.city || selectedCity,
-      stateProvince: cart?.restaurant?.stateProvince || '',
-    });
-    setLocation(null);
-    setIsAddressFormOpen(true);
-  }
-
-  function editAddress(address) {
-    setEditingAddressId(address.id);
-    setForm({
-      label: address.label,
-      addressText: address.addressText,
-      city: address.city,
-      stateProvince: address.stateProvince || '',
-    });
-    setLocation(null);
-    setIsAddressFormOpen(true);
-    setError('');
-  }
-
-  async function refreshAddresses(preferredId) {
-    const response = await getCustomerAddresses();
-    setAddresses(response.addresses);
-    const preferred = response.addresses.find(
-      (address) => String(address.id) === String(preferredId),
-    );
-    setAddressId(
-      String(
-        preferred?.id ||
-          response.addresses.find((address) => address.isDefault)?.id ||
-          response.addresses[0]?.id ||
-          '',
-      ),
-    );
-  }
-
-  async function saveAddress(event) {
-    event.preventDefault();
-    const editing = addresses.find((address) => address.id === editingAddressId);
-    const locationChanged =
-      editing &&
-      (form.addressText.trim() !== editing.addressText ||
-        form.city.trim() !== editing.city ||
-        form.stateProvince.trim() !== (editing.stateProvince || ''));
-    if (!location && (!editing || locationChanged)) {
-      setError('Capture your delivery location before saving the address.');
-      return;
-    }
-    setBusy(true);
-    try {
-      const payload = {
-        ...form,
-        city: form.city || cart?.restaurant?.city || selectedCity,
-        ...(location || {}),
-        isDefault: editing ? Boolean(editing.isDefault) : addresses.length === 0,
-      };
-      const response = editing
-        ? await updateCustomerAddress(editing.id, payload)
-        : await createCustomerAddress(payload);
-      setAddresses((current) =>
-        editing
-          ? current.map((address) => (address.id === editing.id ? response.address : address))
-          : [...current, response.address],
-      );
-      setAddressId(String(response.address.id));
-      closeAddressForm();
-      setError('');
-    } catch (saveError) {
-      setError(saveError.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function removeAddress(address) {
-    setBusy(true);
-    setError('');
-    try {
-      await deleteCustomerAddress(address.id);
-      await refreshAddresses(null);
-      if (editingAddressId === address.id) closeAddressForm();
-    } catch (removeError) {
-      setError(removeError.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function makeDefaultAddress(address) {
-    setBusy(true);
-    setError('');
-    try {
-      await updateCustomerAddress(address.id, {
-        label: address.label,
-        addressText: address.addressText,
-        city: address.city,
-        stateProvince: address.stateProvince,
-        isDefault: true,
-      });
-      await refreshAddresses(address.id);
-    } catch (defaultError) {
-      setError(defaultError.message);
-    } finally {
-      setBusy(false);
-    }
-  }
 
   async function checkout() {
     setBusy(true);
@@ -312,7 +154,7 @@ export function CheckoutPage() {
     try {
       await clearCustomerCart();
       setCart(null);
-      setAddressId('');
+      clearAddressSelection();
     } catch (clearError) {
       setError(clearError.message);
     } finally {
@@ -576,69 +418,16 @@ export function CheckoutPage() {
               )}
             </div>
             {isAddressFormOpen && (
-              <form className="address-form" onSubmit={saveAddress}>
-                <h3>
-                  {editingAddressId !== null ? 'Edit delivery address' : 'Add a delivery address'}
-                </h3>
-                <label htmlFor="address-label">Label</label>
-                <input
-                  id="address-label"
-                  maxLength="50"
-                  onChange={(event) => setForm({ ...form, label: event.target.value })}
-                  placeholder="Home"
-                  required
-                  value={form.label}
-                />
-                <label htmlFor="address-text">Street address</label>
-                <input
-                  id="address-text"
-                  maxLength="500"
-                  onChange={(event) => setForm({ ...form, addressText: event.target.value })}
-                  required
-                  value={form.addressText}
-                />
-                <label htmlFor="address-city">City</label>
-                <input
-                  autoComplete="address-level2"
-                  id="address-city"
-                  maxLength="100"
-                  onChange={(event) => setForm({ ...form, city: event.target.value })}
-                  required
-                  value={form.city || ''}
-                />
-                <label htmlFor="address-state">State / province</label>
-                <input
-                  id="address-state"
-                  maxLength="100"
-                  onChange={(event) => setForm({ ...form, stateProvince: event.target.value })}
-                  required
-                  value={form.stateProvince}
-                />
-                {editingAddressId !== null && !location && (
-                  <p className="field-hint">
-                    {editingLocationChanged
-                      ? 'Capture a new delivery location because the address changed.'
-                      : 'Your previously saved delivery location will be kept unless you capture a new one.'}
-                  </p>
-                )}
-                <button
-                  className="secondary-button"
-                  disabled={busy}
-                  onClick={captureLocation}
-                  type="button"
-                >
-                  {location ? 'Delivery location captured' : 'Use my delivery location'}
-                </button>
-                <button
-                  className="secondary-button"
-                  disabled={
-                    busy || (!location && (editingAddressId === null || editingLocationChanged))
-                  }
-                  type="submit"
-                >
-                  {busy ? 'Saving address...' : 'Save address'}
-                </button>
-              </form>
+              <AddressForm
+                form={form}
+                setForm={setForm}
+                location={location}
+                editingAddressId={editingAddressId}
+                editingLocationChanged={editingLocationChanged}
+                busy={busy}
+                onSubmit={saveAddress}
+                onCaptureLocation={captureLocation}
+              />
             )}
             {configuration?.onlinePaymentsEnabled && (
               <fieldset className="delivery-choice" disabled={busy}>

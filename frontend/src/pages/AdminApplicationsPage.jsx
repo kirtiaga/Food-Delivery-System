@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { decideApplication, getApplications } from '../api.js';
@@ -7,66 +7,56 @@ export function AdminApplicationsPage({ signOut }) {
   const navigate = useNavigate();
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
-  const [reviewingId, setReviewingId] = useState(null);
-  const [offset, setOffset] = useState(0);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
+  const reviewInFlight = useRef(false);
+  const loadInFlight = useRef(false);
   const [hasMore, setHasMore] = useState(false);
 
   const loadApplications = useCallback(async (nextOffset = 0) => {
+    if (loadInFlight.current || reviewInFlight.current) return;
+    loadInFlight.current = true;
     setLoading(true);
+    setLoadingMore(nextOffset > 0);
+    setError('');
     try {
       const response = await getApplications({ offset: nextOffset });
       setApplications((current) =>
         nextOffset === 0 ? response.applications : [...current, ...response.applications],
       );
-      setOffset(nextOffset + response.applications.length);
       setHasMore(response.hasMore);
+      setLoadFailed(false);
       setError('');
     } catch (loadError) {
       setError(loadError.message);
+      setLoadFailed(true);
     } finally {
+      loadInFlight.current = false;
       setLoading(false);
+      setLoadingMore(false);
     }
   }, []);
 
   useEffect(() => {
-    let active = true;
-    getApplications()
-      .then((response) => {
-        if (active) {
-          setApplications(response.applications);
-          setOffset(response.applications.length);
-          setHasMore(response.hasMore);
-          setError('');
-        }
-      })
-      .catch((loadError) => {
-        if (active) {
-          setError(loadError.message);
-        }
-      })
-      .finally(() => {
-        if (active) {
-          setLoading(false);
-        }
-      });
-
-    return () => {
-      active = false;
-    };
-  }, []);
+    const initialLoad = window.setTimeout(loadApplications, 0);
+    return () => window.clearTimeout(initialLoad);
+  }, [loadApplications]);
 
   async function reviewApplication(userId, decision) {
-    setReviewingId(userId);
+    if (reviewInFlight.current || loadInFlight.current) return;
+    reviewInFlight.current = true;
+    setReviewing(true);
     setError('');
     try {
       await decideApplication(userId, decision);
       setApplications((current) => current.filter((application) => application.user.id !== userId));
-      setOffset((current) => Math.max(0, current - 1));
     } catch (reviewError) {
       setError(reviewError.message);
     } finally {
-      setReviewingId(null);
+      reviewInFlight.current = false;
+      setReviewing(false);
     }
   }
 
@@ -101,15 +91,20 @@ export function AdminApplicationsPage({ signOut }) {
             {error}
           </p>
         )}
-        {loading ? (
+        {loading && applications.length === 0 && !loadingMore ? (
           <p role="status">Loading applications...</p>
-        ) : applications.length === 0 && error ? (
-          <button className="secondary-button" onClick={() => loadApplications()} type="button">
+        ) : applications.length === 0 && loadFailed ? (
+          <button
+            className="secondary-button"
+            onClick={() => loadApplications()}
+            disabled={loading || reviewing}
+            type="button"
+          >
             Try again
           </button>
-        ) : applications.length === 0 ? (
+        ) : !loading && !error && applications.length === 0 && !hasMore ? (
           <p className="empty-state">There are no pending applications.</p>
-        ) : (
+        ) : applications.length > 0 ? (
           <div className="application-list">
             {applications.map((application) => (
               <article className="application-card" key={application.user.id}>
@@ -132,14 +127,14 @@ export function AdminApplicationsPage({ signOut }) {
                 <div className="application-actions">
                   <button
                     className="primary-button"
-                    disabled={reviewingId === application.user.id}
+                    disabled={reviewing || loading}
                     onClick={() => reviewApplication(application.user.id, 'APPROVE')}
                   >
                     Approve
                   </button>
                   <button
                     className="secondary-button"
-                    disabled={reviewingId === application.user.id}
+                    disabled={reviewing || loading}
                     onClick={() => reviewApplication(application.user.id, 'REJECT')}
                   >
                     Reject
@@ -148,16 +143,21 @@ export function AdminApplicationsPage({ signOut }) {
               </article>
             ))}
           </div>
-        )}
-        {hasMore && !loading && (
+        ) : null}
+        {hasMore && (
           <button
             className="secondary-button refresh-button"
-            onClick={() => loadApplications(offset)}
+            disabled={loading || reviewing}
+            onClick={() => loadApplications(applications.length)}
           >
-            Load more applications
+            {loadingMore ? 'Loading more applications...' : 'Load more applications'}
           </button>
         )}
-        <button className="secondary-button refresh-button" onClick={() => loadApplications()}>
+        <button
+          className="secondary-button refresh-button"
+          disabled={loading || reviewing}
+          onClick={() => loadApplications()}
+        >
           Refresh applications
         </button>
       </section>

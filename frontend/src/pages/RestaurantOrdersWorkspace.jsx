@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
+import { usePolling } from '../usePolling.js';
 import { ConfirmAction } from './ConfirmAction.jsx';
 import { RestaurantBatches } from './RestaurantBatches.jsx';
 import {
@@ -16,7 +17,7 @@ export function RestaurantOrdersWorkspace() {
   const [updatingId, setUpdatingId] = useState(null);
   const loadRequestId = useRef(0);
 
-  const loadOrders = useCallback(async () => {
+  const fetchOrders = useCallback(async () => {
     const requestId = ++loadRequestId.current;
     setError('');
     try {
@@ -31,14 +32,7 @@ export function RestaurantOrdersWorkspace() {
     }
   }, []);
 
-  useEffect(() => {
-    const initialLoad = window.setTimeout(loadOrders, 0);
-    const interval = window.setInterval(loadOrders, 10000);
-    return () => {
-      window.clearTimeout(initialLoad);
-      window.clearInterval(interval);
-    };
-  }, [loadOrders]);
+  const loadOrders = usePolling(fetchOrders, 10000);
 
   async function changeStatus(orderId, status) {
     setUpdatingId(orderId);
@@ -160,7 +154,7 @@ export function RestaurantOrdersWorkspace() {
                     <>
                       <ConfirmAction
                         className="secondary-button reject-button"
-                        disabled={updatingId === order.id}
+                        disabled={updatingId !== null}
                         message={`Reject order ${order.orderNumber}? The customer’s order will be cancelled.`}
                         confirmLabel="Confirm rejection"
                         onConfirm={() => changeStatus(order.id, 'CANCELLED')}
@@ -170,7 +164,7 @@ export function RestaurantOrdersWorkspace() {
                       <button
                         className="primary-button"
                         disabled={
-                          updatingId === order.id ||
+                          updatingId !== null ||
                           (order.paymentMethod === 'ONLINE' && order.paymentStatus !== 'PAID')
                         }
                         onClick={() => changeStatus(order.id, 'ACCEPTED')}
@@ -183,7 +177,7 @@ export function RestaurantOrdersWorkspace() {
                   {order.status === 'ACCEPTED' && (
                     <button
                       className="primary-button"
-                      disabled={updatingId === order.id}
+                      disabled={updatingId !== null}
                       onClick={() => changeStatus(order.id, 'PREPARING')}
                       type="button"
                     >

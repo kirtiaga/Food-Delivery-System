@@ -7,6 +7,7 @@ import { EstimatedDelivery } from './DeliveryPreview.jsx';
 import { cancelCustomerOrder, getCustomerOrder, getCustomerOrders } from '../api.js';
 import { useAuth } from '../context/appContexts.js';
 import { LoadingState } from './SharedLayout.jsx';
+import { usePolling } from '../usePolling.js';
 
 const CUSTOMER_ORDERS_PAGE_SIZE = 20;
 
@@ -27,7 +28,7 @@ export function CustomerOrdersPage() {
   const loadRequestId = useRef(0);
   const currentView = orderId || `list-${orderOffset}`;
 
-  const load = useCallback(async () => {
+  const fetchOrders = useCallback(async () => {
     const requestId = ++loadRequestId.current;
     setError('');
     try {
@@ -57,17 +58,7 @@ export function CustomerOrdersPage() {
     }
   }, [orderId, orderOffset]);
 
-  useEffect(() => {
-    const initialLoad = window.setTimeout(() => {
-      setLoading(true);
-      load();
-    }, 0);
-    const interval = window.setInterval(load, orderId ? 7000 : 15000);
-    return () => {
-      window.clearTimeout(initialLoad);
-      window.clearInterval(interval);
-    };
-  }, [load, orderId]);
+  const load = usePolling(fetchOrders, orderId ? 7000 : 15000, () => setLoading(true));
 
   useEffect(() => {
     const initialTick = window.setTimeout(() => setNow(Date.now()), 0);

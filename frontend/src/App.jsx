@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { ForgotPasswordPage, ResetPasswordPage } from './pages/PasswordResetPages.jsx';
 import { Notifications } from './pages/Notifications.jsx';
 import './account-features.css';
@@ -11,6 +11,11 @@ import { LoginPage, RegisterPage } from './pages/AuthPages.jsx';
 import { HomePage } from './pages/HomePage.jsx';
 import { CheckoutPage } from './pages/CheckoutPage.jsx';
 import { CustomerOrdersPage } from './pages/CustomerOrdersPage.jsx';
+
+function CustomerOrdersRoute() {
+  const { orderId } = useParams();
+  return <CustomerOrdersPage key={orderId || 'list'} />;
+}
 
 function AppRoutes() {
   const { user, loading } = useAuth();
@@ -74,8 +79,8 @@ function AppRoutes() {
           }
         />
         <Route path="/checkout" element={<CheckoutPage />} />
-        <Route path="/orders" element={<CustomerOrdersPage />} />
-        <Route path="/orders/:orderId" element={<CustomerOrdersPage />} />
+        <Route path="/orders" element={<CustomerOrdersRoute />} />
+        <Route path="/orders/:orderId" element={<CustomerOrdersRoute />} />
         <Route path="/" element={<HomePage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

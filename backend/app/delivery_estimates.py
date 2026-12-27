@@ -1,6 +1,7 @@
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from .models import City, CustomerOrder
+from .time_utils import iso_utc
 
 # Fixed estimates: 15 minutes of preparation plus 15-30 minutes of travel.
 # Saver orders may wait up to 10 additional minutes for their batch to close.
@@ -20,10 +21,6 @@ def delivery_estimates() -> dict[str, dict[str, int]]:
             "maxMinutes": EXPRESS_MAX_MINUTES + SAVER_MAX_BATCH_WAIT_MINUTES,
         },
     }
-
-
-def iso_utc(value: datetime | None) -> str | None:
-    return value.isoformat() + "Z" if value is not None else None
 
 
 def estimated_delivery(order: CustomerOrder) -> dict[str, str | None] | None:

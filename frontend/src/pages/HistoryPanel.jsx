@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { getRestaurantOrderHistory, getRiderTripHistory } from '../api.js';
+import { cashCollected } from '../cashCollected.js';
 
 export function HistoryPanel({ role }) {
   const [open, setOpen] = useState(false);
@@ -68,15 +69,7 @@ export function HistoryPanel({ role }) {
                         <small>{new Date(entry.placedAt).toLocaleString()}</small>
                       )}
                     </div>
-                    <strong>
-                      ₹
-                      {isRider
-                        ? entry.orders
-                            .filter((order) => order.status === 'DELIVERED')
-                            .reduce((sum, order) => sum + Number(order.grandTotal), 0)
-                            .toFixed(2)
-                        : entry.grandTotal}
-                    </strong>
+                    <strong>₹{isRider ? cashCollected(entry.orders) : entry.grandTotal}</strong>
                   </li>
                 ))}
               </ul>

@@ -33,7 +33,7 @@ export function AuthProvider({ children }) {
       .catch((error) => {
         if (active) {
           setUser(null);
-          setSessionError(error.message);
+          setSessionError(`Could not restore your previous session: ${error.message}`);
         }
       })
       .finally(() => {

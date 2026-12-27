@@ -30,7 +30,7 @@ from .trip_matching import lock_trip_for_order, release_trip_without_remaining_o
 
 restaurant_operations_blueprint = Blueprint("restaurant_operations", __name__)
 restaurant_orders_blueprint = Blueprint("restaurant_orders", __name__)
-ACTIVE_ORDER_STATUSES = ("PLACED", "ACCEPTED", "PREPARING")
+KITCHEN_ORDER_STATUSES = ("PLACED", "ACCEPTED", "PREPARING")
 
 
 class OrderStatus(StrEnum):
@@ -375,7 +375,7 @@ def _restaurant_orders_query(user: User, statuses: tuple[str, ...]):
 @restaurant_operations_blueprint.get("/orders")
 @restaurant_required
 def list_restaurant_orders(user: User):
-    rows = db.session.execute(_restaurant_orders_query(user, ACTIVE_ORDER_STATUSES)).all()
+    rows = db.session.execute(_restaurant_orders_query(user, KITCHEN_ORDER_STATUSES)).all()
     return jsonify(orders=_restaurant_order_payloads(rows))
 
 

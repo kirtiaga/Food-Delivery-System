@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from datetime import datetime
 from typing import Any
 
 from flask import Blueprint, jsonify, request
@@ -25,17 +24,14 @@ from .models import (
 )
 from .order_support import _error
 from .payments import PaymentProviderError, cancel_order_payment, lock_payment
-from .time_utils import utc_now
+from .time_utils import iso_utc, utc_now
 from .trip_matching import lock_trip_for_order, release_trip_without_remaining_orders
+from .validation import utf16_length
 
 customer_orders_blueprint = Blueprint("customer_orders", __name__)
 DEFAULT_ORDER_PAGE_SIZE = 20
 MAX_ORDER_PAGE_SIZE = 100
 MAX_ORDER_OFFSET = 2_147_483_647
-
-
-def _iso_utc(value: datetime | None) -> str | None:
-    return value.isoformat() + "Z" if value is not None else None
 
 
 @dataclass(frozen=True)
@@ -76,7 +72,7 @@ def _order_payload(details: _OrderDetails) -> dict[str, Any]:
         "status": order.order_status,
         "restaurant": restaurant_name,
         "deliveryType": order.delivery_type,
-        "placedAt": _iso_utc(order.placed_at),
+        "placedAt": iso_utc(order.placed_at),
         "deliveryAddress": order.delivery_address_snapshot,
         "deliveryCity": order.delivery_city_snapshot,
         "subtotal": f"{order.subtotal_amount:.2f}",
@@ -100,7 +96,7 @@ def _order_payload(details: _OrderDetails) -> dict[str, Any]:
             {
                 "fromStatus": entry.from_status,
                 "status": entry.to_status,
-                "changedAt": _iso_utc(entry.changed_at),
+                "changedAt": iso_utc(entry.changed_at),
                 "note": entry.note,
             }
             for entry in history
@@ -110,8 +106,8 @@ def _order_payload(details: _OrderDetails) -> dict[str, Any]:
                 "id": trip.id,
                 "status": trip_status,
                 "deliveryType": trip.delivery_type,
-                "openedAt": _iso_utc(trip.opened_at),
-                "closesAt": _iso_utc(trip.closes_at),
+                "openedAt": iso_utc(trip.opened_at),
+                "closesAt": iso_utc(trip.closes_at),
                 "orderCount": trip_order_count,
             }
             if trip is not None
@@ -267,7 +263,7 @@ def _review_payload(review: CustomerReview) -> dict[str, Any]:
     return {
         "rating": review.rating,
         "comment": review.comment,
-        "createdAt": _iso_utc(review.created_at),
+        "createdAt": iso_utc(review.created_at),
     }
 
 
@@ -283,10 +279,9 @@ def _parse_review(payload: Any) -> tuple[int, str]:
     if comment is not None and not isinstance(comment, str):
         raise ValueError("Review comment must be text.")
     comment = comment.strip() if comment is not None else ""
-    try:
-        comment_length = len(comment.encode("utf-16-le")) // 2
-    except UnicodeEncodeError as error:
-        raise ValueError("Review comment must contain valid Unicode text.") from error
+    comment_length = utf16_length(comment)
+    if comment_length is None:
+        raise ValueError("Review comment must contain valid Unicode text.")
     if comment_length > MAX_COMMENT_LENGTH:
         raise ValueError(f"Review comment must be {MAX_COMMENT_LENGTH} characters or fewer.")
     return rating, comment

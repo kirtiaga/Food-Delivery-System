@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { usePolling } from '../usePolling.js';
 import { Link } from 'react-router-dom';
 import { getNotifications, markAllNotificationsRead, markNotificationRead } from '../api.js';
 
@@ -29,12 +30,10 @@ export function Notifications({ user }) {
     }
   }, []);
 
+  const refresh = usePolling(load, 15000);
+
   useEffect(() => {
-    const initial = window.setTimeout(load, 0);
-    const interval = window.setInterval(load, 15000);
     return () => {
-      window.clearTimeout(initial);
-      window.clearInterval(interval);
       requestId.current += 1;
     };
   }, [load]);
@@ -45,7 +44,7 @@ export function Notifications({ user }) {
     try {
       if (notification) await markNotificationRead(notification.id);
       else await markAllNotificationsRead();
-      await load();
+      await refresh();
     } catch {
       setError('We couldn’t update your notifications. Please try again.');
     } finally {
@@ -85,7 +84,7 @@ export function Notifications({ user }) {
           {error && (
             <div role="alert">
               <p className="form-error">{error}</p>
-              <button className="secondary-button" type="button" onClick={load}>
+              <button className="secondary-button" type="button" onClick={refresh}>
                 Try again
               </button>
             </div>
@@ -149,7 +148,7 @@ export function Notifications({ user }) {
         aria-expanded={open}
         aria-controls={open ? 'notifications-panel' : undefined}
         onClick={() => {
-          if (!open) load();
+          if (!open) refresh();
           setOpen(!open);
         }}
       >

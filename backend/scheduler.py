@@ -21,25 +21,45 @@ logger = logging.getLogger(__name__)
 
 def run_tasks(app, *, cleanup: bool) -> bool:
     """Run maintenance commands independently so one failure does not stop the others."""
-    commands = (CLOSE_COMMAND, *CLEANUP_COMMANDS) if cleanup else (CLOSE_COMMAND,)
-    runner = app.test_cli_runner()
+    from .app import commands
+    from .app.extensions import db
+
+    tasks = [
+        (
+            CLOSE_COMMAND,
+            commands.close_expired_saver_trips,
+            "Closed {} expired Saver trip(s).",
+        )
+    ]
+    if cleanup:
+        tasks.extend(
+            [
+                (
+                    CLEANUP_COMMANDS[0],
+                    commands.purge_expired_revoked_jwts,
+                    "Purged {} expired JWT revocation records.",
+                ),
+                (
+                    CLEANUP_COMMANDS[1],
+                    commands.purge_expired_auth_rate_limits,
+                    "Purged {} expired authentication rate-limit row(s).",
+                ),
+            ]
+        )
     success = True
-    for command in commands:
+    for command, task, message in tasks:
         try:
-            result = runner.invoke(args=[command])
+            with app.app_context():
+                try:
+                    count = task()
+                except Exception:
+                    db.session.rollback()
+                    raise
         except Exception:
             logger.exception("Maintenance command %s failed.", command)
             success = False
             continue
-        if result.exit_code != 0:
-            success = False
-            logger.error(
-                "Maintenance command %s failed with exit code %s.",
-                command,
-                result.exit_code,
-            )
-        else:
-            logger.info("%s", result.output.strip())
+        logger.info("%s", message.format(count))
     return success
 
 
@@ -100,7 +120,7 @@ def main(argv: list[str] | None = None) -> int:
     # Match Flask CLI behavior: existing environment variables take precedence.
     load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=False)
 
-    from . import create_app
+    from .app import create_app
 
     app = create_app()
     if args.once:

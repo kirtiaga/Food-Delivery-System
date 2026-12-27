@@ -120,7 +120,7 @@ async function request(path, options = {}, retryAfterRefresh = true) {
         if (retryError instanceof ApiError && retryError.status === 401) {
           notifySessionExpired();
         }
-        // Preserve the original authentication error when retrying fails.
+        throw retryError;
       }
     }
     throw new ApiError(

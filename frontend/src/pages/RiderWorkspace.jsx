@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
+import { usePolling } from '../usePolling.js';
 import { ConfirmAction } from './ConfirmAction.jsx';
 import { HistoryPanel } from './HistoryPanel.jsx';
+import { cashCollected } from '../cashCollected.js';
 import { RiderNavigation } from './RiderNavigation.jsx';
 import {
   acceptRiderTrip,
@@ -24,7 +26,7 @@ export function RiderWorkspace() {
   const [completedTrip, setCompletedTrip] = useState(null);
   const loadRequestId = useRef(0);
 
-  const loadTrips = useCallback(async () => {
+  const fetchTrips = useCallback(async () => {
     const requestId = ++loadRequestId.current;
     setError('');
     try {
@@ -45,14 +47,7 @@ export function RiderWorkspace() {
     }
   }, []);
 
-  useEffect(() => {
-    const initialLoad = window.setTimeout(loadTrips, 0);
-    const interval = window.setInterval(loadTrips, 10000);
-    return () => {
-      window.clearTimeout(initialLoad);
-      window.clearInterval(interval);
-    };
-  }, [loadTrips]);
+  const loadTrips = usePolling(fetchTrips, 10000);
 
   async function runAction(action) {
     setUpdating(true);
@@ -81,20 +76,14 @@ export function RiderWorkspace() {
         (order) => order.status === 'OUT_FOR_DELIVERY' && order.id !== drop.id,
       );
       if (response?.trip?.status === 'COMPLETED' || remaining.length === 0) {
-        const delivered = trip.orders.filter(
-          (order) => order.status === 'DELIVERED' || order.id === drop.id,
-        );
+        const delivered = trip.orders
+          .filter((order) => order.status === 'DELIVERED' || order.id === drop.id)
+          .map((order) => (order.id === drop.id ? { ...order, status: 'DELIVERED' } : order));
         setCompletedTrip({
           id: trip.id,
           restaurant: trip.restaurant,
           count: delivered.length,
-          cash: delivered
-            .reduce(
-              (sum, order) =>
-                order.paymentMethod === 'ONLINE' ? sum : sum + Number(order.grandTotal),
-              0,
-            )
-            .toFixed(2),
+          cash: cashCollected(delivered),
         });
       }
     });

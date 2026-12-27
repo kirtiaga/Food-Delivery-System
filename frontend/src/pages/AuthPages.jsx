@@ -43,9 +43,7 @@ export function LoginPage() {
       <form className="auth-form" onSubmit={handleSubmit}>
         {sessionError && (
           <p className="form-error" role="alert">
-            {sessionError === 'Your session has expired. Please sign in again.'
-              ? sessionError
-              : `Could not restore your previous session: ${sessionError}`}
+            {sessionError}
           </p>
         )}
         <label htmlFor="login-email">Email address</label>
@@ -159,9 +157,7 @@ export function RegisterPage() {
       <form className="auth-form" onSubmit={handleSubmit}>
         {sessionError && (
           <p className="form-error" role="alert">
-            {sessionError === 'Your session has expired. Please sign in again.'
-              ? sessionError
-              : `Could not restore your previous session: ${sessionError}`}
+            {sessionError}
           </p>
         )}
         <label htmlFor="register-name">Full name</label>

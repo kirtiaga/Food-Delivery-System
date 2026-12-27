@@ -95,3 +95,4 @@ Each dated entry is stored as a separate file under `changes/YYYY-MM-DD/`.
 - [12:37 +05:30 - Complete delivery workflow improvements](changes/2026-12-27/1237-complete-delivery-workflow-improvements.md)
 - [14:10 +05:30 - Complete remaining product improvements](changes/2026-12-27/1410-complete-remaining-product-improvements.md)
 - [14:53 +05:30 - Fix registration test race](changes/2026-12-27/1453-fix-registration-test-race.md)
+- [16:40 +05:30 - Resolve PR 13 review comments](changes/2026-12-27/1640-resolve-pr-13-review-comments.md)

@@ -1,3 +1,4 @@
+from collections.abc import Iterable
 from datetime import UTC, datetime
 from math import asin, cos, radians, sin, sqrt
 
@@ -20,10 +21,9 @@ from .models import (
     User,
 )
 from .payments import lock_payment, trip_has_unpaid_online_orders, unpaid_online_orders
-from .trip_matching import release_trip_without_remaining_orders
+from .trip_matching import ACTIVE_ORDER_STATUSES, release_trip_without_remaining_orders
 
 rider_blueprint = Blueprint("rider", __name__)
-ACTIVE_ORDER_STATUSES = ("PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY")
 ACTIVE_TRIP_STATUSES = ("ASSIGNED", "IN_PROGRESS")
 
 
@@ -42,7 +42,7 @@ def _rider_profile(user: User) -> RiderProfile | None:
     ).scalar_one_or_none()
 
 
-def _active_trip_for_rider(user_id: int) -> tuple[DeliveryTrip | None, bool]:
+def _release_finished_trips_and_get_active(user_id: int) -> tuple[DeliveryTrip | None, bool]:
     trips = (
         db.session.execute(
             db.select(DeliveryTrip)
@@ -83,16 +83,22 @@ def _distance_from_anchor(trip: DeliveryTrip, order: CustomerOrder) -> float:
     return 6_371_000 * 2 * asin(sqrt(haversine))
 
 
+def _sort_by_route(
+    trip: DeliveryTrip, rows: Iterable[tuple[TripOrder, CustomerOrder]]
+) -> list[tuple[TripOrder, CustomerOrder]]:
+    return sorted(
+        rows,
+        key=lambda row: (_distance_from_anchor(trip, row[1]), row[0].drop_sequence),
+    )
+
+
 def _trip_orders(trip: DeliveryTrip) -> list[tuple[TripOrder, CustomerOrder]]:
     rows = db.session.execute(
         db.select(TripOrder, CustomerOrder)
         .join(CustomerOrder, CustomerOrder.id == TripOrder.order_id)
         .where(TripOrder.trip_id == trip.id)
     ).all()
-    return sorted(
-        rows,
-        key=lambda row: (_distance_from_anchor(trip, row[1]), row[0].drop_sequence),
-    )
+    return _sort_by_route(trip, rows)
 
 
 def _trip_payload(
@@ -168,10 +174,7 @@ def _trip_payloads(trips: list[DeliveryTrip]) -> list[dict]:
 
     payloads = []
     for trip in trips:
-        rows = sorted(
-            rows_by_trip[trip.id],
-            key=lambda row: (_distance_from_anchor(trip, row[1]), row[0].drop_sequence),
-        )
+        rows = _sort_by_route(trip, rows_by_trip[trip.id])
         restaurant, city_name = restaurants[trip.restaurant_id]
         payloads.append(_trip_payload(trip, rows, restaurant, city_name, payments))
     return payloads
@@ -186,7 +189,7 @@ def get_rider_availability():
     profile = _rider_profile(user)
     if profile is None:
         return jsonify(error="Rider profile not found."), 404
-    _, released = _active_trip_for_rider(user.id)
+    _, released = _release_finished_trips_and_get_active(user.id)
     available = profile.is_available
     if released:
         db.session.commit()
@@ -207,7 +210,7 @@ def update_rider_availability():
     profile = _rider_profile(user)
     if profile is None:
         return jsonify(error="Rider profile not found."), 404
-    active_trip, _ = _active_trip_for_rider(user.id)
+    active_trip, _ = _release_finished_trips_and_get_active(user.id)
     if available and active_trip is not None:
         # Any released legacy trips can be persisted together with this response.
         db.session.commit()
@@ -235,7 +238,7 @@ def list_available_trips():
     profile = _rider_profile(user)
     if profile is None:
         return jsonify(trips=[])
-    active_trip, released = _active_trip_for_rider(user.id)
+    active_trip, released = _release_finished_trips_and_get_active(user.id)
     is_available = profile.is_available
     if released:
         db.session.commit()
@@ -273,7 +276,7 @@ def get_current_rider_trip():
     if user is None:
         return jsonify(error="Approved rider access is required."), 403
     _rider_profile(user)
-    trip, released = _active_trip_for_rider(user.id)
+    trip, released = _release_finished_trips_and_get_active(user.id)
     payload = _trip_payloads([trip])[0] if trip is not None else None
     if released:
         db.session.commit()
@@ -318,7 +321,7 @@ def accept_rider_trip(trip_id: int):
     profile = _rider_profile(user)
     if profile is None:
         return jsonify(error="Rider profile not found."), 404
-    active_trip, released = _active_trip_for_rider(user.id)
+    active_trip, released = _release_finished_trips_and_get_active(user.id)
 
     def conflict(message: str, status: int = 409):
         if released:

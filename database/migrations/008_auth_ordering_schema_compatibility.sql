@@ -13,7 +13,7 @@ IF OBJECT_ID(N'dbo.SchemaMigrations', N'U') IS NULL
    OR OBJECT_ID(N'dbo.CustomerCarts', N'U') IS NULL
    OR OBJECT_ID(N'dbo.CustomerCartItems', N'U') IS NULL
 BEGIN
-    THROW 51050, N'Apply the core, authentication, and customer-cart schemas before migration 008.', 1;
+    THROW 51080, N'Apply the core, authentication, and customer-cart schemas before migration 008.', 1;
 END;
 GO
 

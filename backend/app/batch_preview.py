@@ -3,11 +3,11 @@ from sqlalchemy import true
 
 from .authorization import customer_required
 from .customer_checkout import delivery_city_error
-from .delivery_estimates import delivery_estimates, iso_utc
+from .delivery_estimates import delivery_estimates
 from .extensions import db
 from .models import City, CustomerAddress, CustomerCart, CustomerCartItem, Restaurant, User
 from .order_support import EXPRESS_FEE, SAVER_FEE, _error, _json_object, _positive_id
-from .time_utils import utc_now
+from .time_utils import iso_utc, utc_now
 from .trip_matching import find_saver_trip
 
 batch_preview_blueprint = Blueprint("batch_preview", __name__)

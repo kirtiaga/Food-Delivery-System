@@ -1,6 +1,8 @@
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from .validation import utf16_length
+
 MAX_MENU_PRICE = Decimal("99999999.99")
 CENT = Decimal("0.01")
 
@@ -47,13 +49,6 @@ def menu_item_fields(
     return fields, None
 
 
-def _utf16_length(value: str) -> int | None:
-    try:
-        return len(value.encode("utf-16-le")) // 2
-    except UnicodeEncodeError:
-        return None
-
-
 def menu_item_updates(payload: dict[str, Any]) -> tuple[dict[str, Any] | None, str | None]:
     allowed = {"price", "name", "description", "available"}
     if not payload:
@@ -69,7 +64,7 @@ def menu_item_updates(payload: dict[str, Any]) -> tuple[dict[str, Any] | None, s
         fields["current_price"] = price
     if "name" in payload:
         name = payload["name"]
-        length = _utf16_length(name.strip()) if isinstance(name, str) else None
+        length = utf16_length(name.strip()) if isinstance(name, str) else None
         if length is None or not 1 <= length <= 150:
             return None, "Menu item name must be between 1 and 150 characters."
         fields["name"] = name.strip()
@@ -77,7 +72,7 @@ def menu_item_updates(payload: dict[str, Any]) -> tuple[dict[str, Any] | None, s
         description = payload["description"]
         if description is None:
             description = ""
-        length = _utf16_length(description.strip()) if isinstance(description, str) else None
+        length = utf16_length(description.strip()) if isinstance(description, str) else None
         if length is None or length > 500:
             return None, "Menu item description must be 500 characters or fewer."
         fields["description"] = description.strip() or None

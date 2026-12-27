@@ -1,6 +1,7 @@
 -- Run against an isolated test database. All test data is rolled back.
 -- A trigger error makes its transaction uncommittable, so each scenario uses
 -- a separate transaction.
+SET QUOTED_IDENTIFIER ON;
 SET NOCOUNT ON;
 SET XACT_ABORT OFF;
 
