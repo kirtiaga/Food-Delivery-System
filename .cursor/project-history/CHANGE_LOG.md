@@ -86,6 +86,7 @@ Each dated entry is stored as a separate file under `changes/YYYY-MM-DD/`.
 - [01:20 +05:30 - Add delivered customer order reviews](changes/2026-12-26/0120-customer-order-reviews.md)
 - [01:32 +05:30 - Show restaurant rating summaries](changes/2026-12-26/0132-restaurant-rating-summary.md)
 - [02:57 +05:30 - Fix customer experience review findings](changes/2026-12-26/0257-qa-customer-experience-fixes.md)
+- [14:53 +05:30 - Resolve PR 7 database review comments](changes/2026-12-26/1453-resolve-pr-7-database-review-comments.md)
 - [15:35 +05:30 - Resolve PR 8 administrator review comments](changes/2026-12-26/1535-resolve-pr-8-admin-review-comments.md)
 
 ### 2026-12-27
@@ -133,3 +134,4 @@ Each dated entry is stored as a separate file under `changes/YYYY-MM-DD/`.
 - [01:28 +05:30 - Independent login sessions per tab](changes/2026-12-28/0128-independent-tab-sessions.md)
 - [01:43 +05:30 - Apply prepared order migration](changes/2026-12-28/0143-apply-prepared-order-migration.md)
 - [02:01 +05:30 - Publish prepared orders and tab sessions](changes/2026-12-28/0201-publish-prepared-orders-and-tab-sessions.md)
+- [02:10 +05:30 - Merge open pull requests into dev](changes/2026-12-28/0210-merge-open-prs-into-dev.md)

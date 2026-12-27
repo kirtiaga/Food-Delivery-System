@@ -64,6 +64,10 @@ describe('action popups', () => {
     fireEvent.click(
       within(region).getByRole('button', { name: 'Dismiss signed in successfully message' }),
     );
+    await screen.findByText('There are no pending applications.');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Refresh applications' })).toBeEnabled(),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Refresh applications' }));
     expect(await within(region).findByText('Information loaded')).toBeVisible();
   });
