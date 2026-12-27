@@ -323,7 +323,9 @@ describe('authentication screens', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Submit review' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Review could not be saved.');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Food Delivery is temporarily unavailable. Please try again in a few moments.',
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Submit review' }));
 
     expect(await screen.findByRole('region', { name: 'Your review' })).toBeVisible();
@@ -540,7 +542,9 @@ describe('authentication screens', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Submit application' }));
 
-    expect(await screen.findByText('Your rider application is pending approval.')).toBeVisible();
+    expect(
+      await screen.findByText('Your rider account is ready. Sign in to upload your documents.'),
+    ).toBeVisible();
     const registerCall = globalThis.fetch.mock.calls.find(([url]) => url.endsWith('/register'));
     expect(JSON.parse(registerCall[1].body)).toEqual({
       fullName: 'Alex Rider',
@@ -612,6 +616,21 @@ describe('authentication screens', () => {
     });
   });
 
+  function submittedBicycleVerification(name) {
+    return {
+      aadhaarName: name,
+      nameMatches: true,
+      submittedAt: '2026-12-27T06:00:00Z',
+      revision: 1,
+      complete: true,
+      requiredDocuments: ['AADHAAR', 'PHOTO'],
+      documents: [
+        { type: 'AADHAAR', contentType: 'image/png' },
+        { type: 'PHOTO', contentType: 'image/png' },
+      ],
+    };
+  }
+
   it('allows an administrator to approve a pending rider application', async () => {
     globalThis.fetch.mockImplementation(async (url) => {
       if (url.endsWith('/me')) {
@@ -632,8 +651,25 @@ describe('authentication screens', () => {
               },
               status: 'PENDING',
               vehicleType: 'BICYCLE',
+              verification: submittedBicycleVerification('Alex Rider'),
             },
           ],
+        });
+      }
+      if (url.endsWith('/api/auth/applications/8')) {
+        return jsonResponse({
+          application: {
+            user: {
+              id: 8,
+              fullName: 'Alex Rider',
+              email: 'rider@example.com',
+              phone: '+919876543210',
+              role: 'RIDER',
+            },
+            status: 'PENDING',
+            vehicleType: 'BICYCLE',
+            verification: submittedBicycleVerification('Alex Rider'),
+          },
         });
       }
       if (url.endsWith('/applications/8/decision')) {
@@ -648,9 +684,16 @@ describe('authentication screens', () => {
     window.history.pushState({}, '', '/');
     render(<App />);
 
-    expect(await screen.findByRole('heading', { name: 'Pending applications' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Applications' })).toBeVisible();
     expect(await screen.findByText('Alex Rider')).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    expect(screen.queryByText('+919876543210')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'View details for Alex Rider' }));
+    const approve = await screen.findByRole('button', { name: 'Approve' });
+    expect(screen.getByText('+919876543210')).toBeVisible();
+    expect(approve).toBeDisabled();
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(approve);
 
     await waitFor(() => {
       expect(screen.getByText('There are no pending applications.')).toBeVisible();
@@ -659,7 +702,11 @@ describe('authentication screens', () => {
       url.endsWith('/applications/8/decision'),
     );
     expect(decisionCall[1].method).toBe('POST');
-    expect(JSON.parse(decisionCall[1].body)).toEqual({ decision: 'APPROVE' });
+    expect(JSON.parse(decisionCall[1].body)).toEqual({
+      decision: 'APPROVE',
+      revision: 1,
+      identityVerified: true,
+    });
   });
 
   it('keeps application pagination aligned after approving a row', async () => {
@@ -673,6 +720,7 @@ describe('authentication screens', () => {
       },
       status: 'PENDING',
       vehicleType: 'BICYCLE',
+      verification: submittedBicycleVerification(`Rider ${index + 1}`),
     }));
     globalThis.fetch.mockImplementation(async (url) => {
       if (url.endsWith('/api/auth/me')) {
@@ -687,6 +735,9 @@ describe('authentication screens', () => {
           hasMore: offset + 50 < pending.length,
         });
       }
+      if (url.endsWith('/api/auth/applications/1')) {
+        return jsonResponse({ application: pending.find((item) => item.user.id === 1) });
+      }
       if (url.endsWith('/api/auth/applications/1/decision')) {
         pending = pending.filter((application) => application.user.id !== 1);
         return jsonResponse({ user: { id: 1, role: 'RIDER' }, approvalStatus: 'APPROVED' });
@@ -696,9 +747,12 @@ describe('authentication screens', () => {
 
     window.history.pushState({}, '', '/');
     render(<App />);
-    expect(await screen.findByRole('heading', { name: 'Pending applications' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Applications' })).toBeVisible();
     expect(await screen.findByText('Rider 1')).toBeVisible();
-    fireEvent.click(screen.getAllByRole('button', { name: 'Approve' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'View details for Rider 1' }));
+    const approve = await screen.findByRole('button', { name: 'Approve' });
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(approve);
     await waitFor(() => expect(screen.queryByText('Rider 1')).not.toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: 'Load more applications' }));
 
@@ -1048,7 +1102,7 @@ describe('authentication screens', () => {
     render(<App />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Catalog is temporarily unavailable.',
+      'Food Delivery is temporarily unavailable. Please try again in a few moments.',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 

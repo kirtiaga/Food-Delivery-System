@@ -228,7 +228,7 @@ def test_rider_registration_creates_a_pending_unavailable_profile(client, app):
         assert rider.is_available is False
 
 
-def test_pending_rider_cannot_log_in_until_approved(client):
+def test_pending_rider_can_log_in_only_for_verification(client):
     assert _register(client, role="RIDER", vehicleType="BICYCLE").status_code == 202
 
     response = client.post(
@@ -236,8 +236,10 @@ def test_pending_rider_cannot_log_in_until_approved(client):
         json={"email": "taylor@example.com", "password": "correct-horse-7"},
     )
 
-    assert response.status_code == 403
-    assert "awaiting admin approval" in response.json["error"]
+    assert response.status_code == 200
+    assert response.json["user"]["approvalStatus"] == "PENDING"
+    assert client.get("/api/verification").status_code == 200
+    assert client.get("/api/trips/available").status_code == 403
 
 
 def test_restaurant_registration_creates_pending_inactive_restaurant(client, app):
@@ -355,7 +357,18 @@ def test_admin_can_approve_restaurant_and_activate_its_profile(client, app):
     assert applications.status_code == 200
     restaurant_details = applications.json["applications"][0]["restaurant"]
     assert restaurant_details["name"] == "Tasty Corner"
-    assert set(restaurant_details) == {"id", "name", "address", "city", "stateProvince"}
+    assert set(restaurant_details) == {
+        "id",
+        "name",
+        "address",
+        "city",
+        "stateProvince",
+        "countryCode",
+        "isActive",
+    }
+    detail = client.get(f"/api/auth/applications/{pending_id}")
+    assert detail.status_code == 200
+    assert detail.json["application"]["restaurant"] == restaurant_details
 
     response = client.post(
         f"/api/auth/applications/{pending_id}/decision",
@@ -418,8 +431,10 @@ def test_admin_can_reject_a_rider_application(client, app):
         "/api/auth/login",
         json={"email": "taylor@example.com", "password": "correct-horse-7"},
     )
-    assert login.status_code == 403
-    assert "not approved" in login.json["error"]
+    assert login.status_code == 200
+    assert login.json["user"]["approvalStatus"] == "REJECTED"
+    assert client.get("/api/verification").json["status"] == "REJECTED"
+    assert client.get("/api/trips/available").status_code == 403
 
 
 def test_non_admin_cannot_review_applications(client):

@@ -11,6 +11,7 @@ from backend.tests import test_account_notifications_payments as account
 from backend.tests import test_delivery_workflow_improvements as workflow
 from backend.tests import test_full_order_lifecycle as lifecycle
 from backend.tests import test_ordering as ordering
+from backend.tests import test_rider_verification as verification
 
 world = workflow.world
 mailbox = account.mailbox
@@ -50,6 +51,20 @@ test_cancelled_saver_member_does_not_use_batch_capacity = (
 )
 test_saver_batch_closes_at_four_orders_and_fifth_starts_another = (
     ordering.test_saver_batch_closes_at_four_orders_and_fifth_starts_another
+)
+
+setup = verification.setup
+test_pending_rider_is_restricted_until_documents_are_verified = (
+    verification.test_pending_rider_is_restricted_until_documents_are_verified
+)
+test_documents_are_private_and_uploads_are_validated = (
+    verification.test_documents_are_private_and_uploads_are_validated
+)
+test_rejected_bicycle_rider_can_resubmit_and_history_is_retained = (
+    verification.test_rejected_bicycle_rider_can_resubmit_and_history_is_retained
+)
+test_admin_history_includes_legacy_accounts_and_filters_roles = (
+    verification.test_admin_history_includes_legacy_accounts_and_filters_roles
 )
 
 SQLSERVER_TEST_URL = os.environ.get("SQLSERVER_TEST_URL", "")

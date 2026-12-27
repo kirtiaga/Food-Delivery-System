@@ -172,7 +172,13 @@ SQLAlchemy models do not create or migrate database tables.
 - `POST /api/auth/refresh`
 - `POST /api/auth/logout`
 - `GET /api/auth/applications`
+- `GET /api/auth/applications/:userId`
 - `POST /api/auth/applications/:userId/decision`
+- `GET /api/verification`
+- `PUT /api/verification/documents/:type`
+- `POST /api/verification/submit`
+- `POST /api/verification/reopen`
+- `GET /api/verification/:userId/documents/:type`
 - `GET /api/restaurants?limit=20&offset=0&city=:city`
 - `GET /api/restaurants/:id/menu`
 - `POST /api/batches/check`
@@ -229,8 +235,18 @@ Requirements:
 - Secret-free logs and environment configuration
 - Four roles: `CUSTOMER`, `RESTAURANT`, `RIDER`, and provisioned-only `ADMIN`
 - Customers may self-register and become active immediately
-- Rider and Restaurant applicants may self-register but cannot sign in or
-  perform role actions until an ADMIN approves them
+- Rider and Restaurant applicants may self-register and cannot perform role
+  actions until an ADMIN approves them. Restaurant applicants cannot sign in
+  before approval. Pending and rejected riders may sign in only to upload
+  verification documents, view their application status, and resubmit
+- Riders submit their Aadhaar name and the required documents: Aadhaar card,
+  bike registration, driving license, and photo. Bicycle riders submit an
+  Aadhaar card and photo. Documents are private to the rider and administrators.
+  Rider approval requires an administrator to confirm identity and document
+  verification
+- Administrators review rider and restaurant applications in separate tabs,
+  see previous approvals and rejections, and open an application to view its
+  full details
 - Restaurant applications require business name, a typed city and
   state/province, and street address. New city records use country code `IN`;
   approval activates the restaurant and creates an OWNER association

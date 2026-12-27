@@ -22,6 +22,7 @@ from .ordering import ordering_blueprint
 from .password_reset import password_reset_blueprint
 from .payments import WEBHOOK_MAX_BYTES, payments_blueprint
 from .rider import rider_blueprint
+from .rider_verification import MAX_DOCUMENT_BYTES, verification_blueprint
 
 
 def _secure_cookie_setting() -> bool:
@@ -102,6 +103,8 @@ def create_app(test_config: Mapping[str, object] | None = None) -> Flask:
     def allow_stripe_webhook_body():
         if request.endpoint == "payments.stripe_webhook":
             request.max_content_length = WEBHOOK_MAX_BYTES
+        elif request.endpoint == "verification.upload_document":
+            request.max_content_length = MAX_DOCUMENT_BYTES
 
     register_commands(app)
     app.register_blueprint(password_reset_blueprint, url_prefix="/api/auth")
@@ -117,5 +120,6 @@ def create_app(test_config: Mapping[str, object] | None = None) -> Flask:
     app.register_blueprint(restaurant_operations_blueprint, url_prefix="/api/restaurant")
     app.register_blueprint(restaurant_orders_blueprint, url_prefix="/api/orders")
     app.register_blueprint(rider_blueprint, url_prefix="/api")
+    app.register_blueprint(verification_blueprint, url_prefix="/api/verification")
     app.register_blueprint(health_blueprint)
     return app

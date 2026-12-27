@@ -1,7 +1,16 @@
 import { useState } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
+import {
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+  useParams,
+} from 'react-router-dom';
 import { ForgotPasswordPage, ResetPasswordPage } from './pages/PasswordResetPages.jsx';
 import { Notifications } from './pages/Notifications.jsx';
+import { ActionPopups } from './pages/ActionPopups.jsx';
 import './account-features.css';
 import { RestaurantMenuPage as MenuPage } from './pages/RestaurantPages.jsx';
 import { CityProvider, AuthProvider } from './context/AppContext.jsx';
@@ -9,6 +18,8 @@ import { useCity, useAuth } from './context/appContexts.js';
 import { LoadingState } from './pages/SharedLayout.jsx';
 import { LoginPage, RegisterPage } from './pages/AuthPages.jsx';
 import { HomePage } from './pages/HomePage.jsx';
+import { RiderVerificationPage } from './pages/RiderVerificationPage.jsx';
+import './pages/verification.css';
 import { CheckoutPage } from './pages/CheckoutPage.jsx';
 import { CustomerOrdersPage } from './pages/CustomerOrdersPage.jsx';
 
@@ -17,8 +28,44 @@ function CustomerOrdersRoute() {
   return <CustomerOrdersPage key={orderId || 'list'} />;
 }
 
+function RiderApplicantLayout({ user, signOut, onApproved }) {
+  const [error, setError] = useState('');
+  const navigate = useNavigate();
+
+  async function handleSignOut() {
+    try {
+      await signOut();
+      navigate('/login', { replace: true });
+    } catch (failure) {
+      setError(failure.message);
+    }
+  }
+
+  return (
+    <main className="dashboard-page">
+      <header className="dashboard-header">
+        <div className="dashboard-brand">
+          <span className="brand-mark" aria-hidden="true">
+            FD
+          </span>
+          <span>Food Delivery</span>
+        </div>
+        <button className="secondary-button" type="button" onClick={handleSignOut}>
+          Sign out
+        </button>
+      </header>
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+      <RiderVerificationPage user={user} onApproved={onApproved} />
+    </main>
+  );
+}
+
 function AppRoutes() {
-  const { user, loading } = useAuth();
+  const { user, loading, signOut, reloadUser } = useAuth();
   const location = useLocation();
   const sessionLoading = loading;
   const { selectedCity, chooseCity } = useCity();
@@ -27,6 +74,14 @@ function AppRoutes() {
   if (location.pathname === '/reset-password') return <ResetPasswordPage />;
   if (location.pathname === '/forgot-password') return <ForgotPasswordPage />;
   if (sessionLoading) return <LoadingState />;
+  if (
+    user?.role === 'RIDER' &&
+    (user.approvalStatus === 'PENDING' || user.approvalStatus === 'REJECTED')
+  ) {
+    return (
+      <RiderApplicantLayout key={user.id} user={user} signOut={signOut} onApproved={reloadUser} />
+    );
+  }
   if (user?.role === 'CUSTOMER' && !selectedCity) {
     return (
       <main className="dashboard-page">
@@ -95,6 +150,7 @@ export default function App() {
       <CityProvider>
         <BrowserRouter>
           <AppRoutes />
+          <ActionPopups />
         </BrowserRouter>
       </CityProvider>
     </AuthProvider>

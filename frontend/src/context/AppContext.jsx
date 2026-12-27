@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { SESSION_EXPIRED_EVENT, getCurrentUser, login, logout, register } from '../api.js';
+import {
+  ApiError,
+  SESSION_EXPIRED_EVENT,
+  getCurrentUser,
+  login,
+  logout,
+  register,
+} from '../api.js';
 import { AuthContext, CityContext } from './appContexts.js';
 
 export function CityProvider({ children }) {
@@ -33,7 +40,15 @@ export function AuthProvider({ children }) {
       .catch((error) => {
         if (active) {
           setUser(null);
-          setSessionError(`Could not restore your previous session: ${error.message}`);
+          if (error instanceof ApiError && (error.status === 422 || error.status === 401)) {
+            setSessionError('');
+            return;
+          }
+          setSessionError(
+            `We could not restore your previous session. ${
+              error instanceof ApiError ? error.message : 'Please sign in again.'
+            }`,
+          );
         }
       })
       .finally(() => {
@@ -64,6 +79,7 @@ export function AuthProvider({ children }) {
 
   async function signUp(details) {
     const response = await register(details);
+    setSessionError('');
     if (response.user) {
       setUser(response.user);
     }
@@ -72,8 +88,22 @@ export function AuthProvider({ children }) {
 
   async function signOut() {
     await logout();
+    setSessionError('');
     setUser(null);
   }
+
+  const reloadUser = useCallback(async () => {
+    try {
+      const currentUser = await getCurrentUser();
+      if (currentUser) {
+        setUser((previous) =>
+          previous && previous.id === currentUser.id ? currentUser : previous,
+        );
+      }
+    } catch {
+      // The rider can refresh the verification status and try again.
+    }
+  }, []);
 
   function clearSession() {
     setUser(null);
@@ -82,7 +112,7 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, sessionError, signIn, signUp, signOut, clearSession }}
+      value={{ user, loading, sessionError, signIn, signUp, signOut, clearSession, reloadUser }}
     >
       {children}
     </AuthContext.Provider>

@@ -45,6 +45,13 @@ export function AddressForm({
         required
         value={form.stateProvince}
       />
+      {editingAddressId === null && !location && (
+        <p className="field-hint" id="address-location-hint">
+          Click <strong>Use my delivery location</strong> and allow location access to enable{' '}
+          <strong>Save address</strong>. Your location helps group nearby deliveries and plan the
+          rider's route.
+        </p>
+      )}
       {editingAddressId !== null && !location && (
         <p className="field-hint">
           {editingLocationChanged
@@ -62,6 +69,9 @@ export function AddressForm({
       </button>
       <button
         className="secondary-button"
+        aria-describedby={
+          editingAddressId === null && !location ? 'address-location-hint' : undefined
+        }
         disabled={busy || (!location && (editingAddressId === null || editingLocationChanged))}
         type="submit"
       >

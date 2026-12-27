@@ -164,9 +164,15 @@ describe('delivery workflow improvements', () => {
     checkoutSetup();
     expect(await screen.findByLabelText('Saved address')).toHaveValue('1');
     expect(screen.getByText('30–45 minutes')).toBeVisible();
+    const summary = screen.getByRole('region', { name: 'Order summary' });
+    expect(summary).toHaveTextContent('Delivery fee ₹40.00');
+    expect(summary).toHaveTextContent('Total ₹240.00');
     fireEvent.click(screen.getByRole('radio', { name: /Saver/ }));
     expect(await screen.findByText(/can join a nearby Saver batch with 2 orders/)).toBeVisible();
     expect(screen.getByText('30–55 minutes')).toBeVisible();
+    expect(summary).toHaveTextContent('Subtotal ₹200.00');
+    expect(summary).toHaveTextContent('Delivery fee ₹20.00');
+    expect(summary).toHaveTextContent('Total ₹220.00');
 
     fireEvent.change(screen.getByLabelText('Saved address'), { target: { value: '2' } });
     expect(screen.getByRole('alert')).toHaveTextContent('only delivers within Jaipur');
@@ -201,11 +207,22 @@ describe('delivery workflow improvements', () => {
     expect(screen.getByLabelText('City')).toHaveValue('Jaipur');
     fireEvent.change(screen.getByLabelText('Label'), { target: { value: 'Friend' } });
     fireEvent.change(screen.getByLabelText('Street address'), { target: { value: '4 Lake Road' } });
+    expect(screen.getByRole('button', { name: 'Save address' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save address' })).toHaveAccessibleDescription(
+      /Click Use my delivery location and allow location access to enable Save address/,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Use my delivery location' }));
+    expect(screen.getByRole('button', { name: 'Save address' })).toBeEnabled();
+    expect(screen.queryByText(/allow location access to enable/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Save address' }));
     await waitFor(() => expect(screen.getByLabelText('Saved address')).toHaveValue('3'));
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit Friend address' }));
+    expect(
+      screen.getByText(
+        'Your previously saved delivery location will be kept unless you capture a new one.',
+      ),
+    ).toBeVisible();
     fireEvent.change(screen.getByLabelText('Label'), { target: { value: 'Family' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save address' }));
     expect(await screen.findByRole('button', { name: 'Edit Family address' })).toBeVisible();
@@ -497,7 +514,9 @@ describe('delivery workflow improvements', () => {
         ? jsonResponse({ error: 'Applications unavailable.' }, 503)
         : jsonResponse({ applications: [], hasMore: false });
     });
-    expect(await screen.findByRole('alert')).toHaveTextContent('Applications unavailable.');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Food Delivery is temporarily unavailable. Please try again in a few moments.',
+    );
     expect(screen.queryByText('There are no pending applications.')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('There are no pending applications.')).toBeVisible();

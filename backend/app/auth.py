@@ -19,11 +19,22 @@ from flask_jwt_extended import (
 from flask_jwt_extended.exceptions import JWTDecodeError
 from jwt.exceptions import InvalidTokenError
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import aliased
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from .city_services import get_or_create_city
 from .extensions import db
-from .models import AuthRateLimit, City, Restaurant, RestaurantUser, RevokedJWT, RiderProfile, User
+from .models import (
+    ApplicationReview,
+    AuthRateLimit,
+    City,
+    Restaurant,
+    RestaurantUser,
+    RevokedJWT,
+    RiderProfile,
+    RiderVerification,
+    User,
+)
 from .validation import is_valid_email
 
 auth_blueprint = Blueprint("auth", __name__)
@@ -157,7 +168,7 @@ def _session_response(
     access_expires_at = min(int(now.timestamp()) + access_seconds, session_expires_at)
     refresh_expires_at = min(int(now.timestamp()) + refresh_seconds, session_expires_at)
 
-    response = jsonify({"user": user.to_public_dict()})
+    response = jsonify({"user": _session_user_data(user)})
     set_access_cookies(
         response,
         create_access_token(
@@ -177,7 +188,30 @@ def _session_response(
     return response, status
 
 
+def _is_rider_applicant(user: User) -> bool:
+    return (
+        user.role == "RIDER"
+        and not user.is_active
+        and user.approval_status in {"PENDING", "REJECTED"}
+    )
+
+
+def _session_user_data(user: User) -> dict:
+    data = user.to_public_dict()
+    if _is_rider_applicant(user):
+        return {**data, "approvalStatus": user.approval_status}
+    return data
+
+
 def current_user_from_token() -> User | None:
+    user = session_user_from_token()
+    if user is None or not user.is_active or user.approval_status != "APPROVED":
+        return None
+    return user
+
+
+def session_user_from_token() -> User | None:
+    """Return an approved user or a rider restricted to application verification."""
     identity = get_jwt_identity()
     try:
         user_id = int(identity)
@@ -185,7 +219,10 @@ def current_user_from_token() -> User | None:
         return None
 
     user = db.session.get(User, user_id)
-    if user is None or not user.is_active or user.approval_status != "APPROVED":
+    if user is None:
+        return None
+    approved = user.is_active and user.approval_status == "APPROVED"
+    if not approved and not _is_rider_applicant(user):
         return None
     version = get_jwt().get("credential_version", 0)
     if type(version) is not int or version != (user.credential_version or 0):
@@ -432,6 +469,10 @@ def register():
             else:
                 rider.vehicle_type = vehicle_type
                 rider.is_available = False
+                verification = db.session.get(RiderVerification, user.id, populate_existing=True)
+                if verification is not None:
+                    verification.submitted_at = None
+                    verification.revision += 1
         elif role == "RESTAURANT":
             if reapplication:
                 association = db.session.execute(
@@ -506,6 +547,8 @@ def login():
     ).scalar_one_or_none()
     if user is None or not check_password_hash(user.password_hash, password):
         return jsonify(error="Invalid email or password."), 401
+    if _is_rider_applicant(user):
+        return _session_response(user)
     if user.approval_status == "PENDING":
         return jsonify(error="Your application is awaiting admin approval."), 403
     if user.approval_status == "REJECTED":
@@ -516,44 +559,47 @@ def login():
     return _session_response(user)
 
 
-@auth_blueprint.get("/applications")
-@jwt_required()
-def pending_applications():
-    admin = _admin_user()
-    if admin is None:
-        return jsonify(error="Administrator access is required."), 403
+def _application_details(users: list[User]) -> list[dict[str, Any]]:
+    from .rider_verification import verification_details
+    from .time_utils import iso_utc
 
-    try:
-        limit = min(max(int(request.args.get("limit", 50)), 1), 100)
-        offset = max(int(request.args.get("offset", 0)), 0)
-    except ValueError:
-        return jsonify(error="Limit and offset must be integers."), 400
-
-    user_rows = (
-        db.session.execute(
-            db.select(User)
-            .where(
-                User.approval_status == "PENDING",
-                User.role.in_(PENDING_ROLES),
+    reviews_by_user: dict[int, list[dict[str, Any]]] = {user.id: [] for user in users}
+    if users:
+        admin_alias = aliased(User)
+        review_rows = db.session.execute(
+            db.select(ApplicationReview, admin_alias.full_name)
+            .join(admin_alias, admin_alias.id == ApplicationReview.admin_user_id)
+            .where(ApplicationReview.user_id.in_(list(reviews_by_user)))
+            .order_by(ApplicationReview.id.desc())
+        ).all()
+        for review, admin_name in review_rows:
+            reviews_by_user[review.user_id].append(
+                {
+                    "id": review.id,
+                    "decision": review.decision,
+                    "reason": review.reason,
+                    "reviewedAt": iso_utc(review.reviewed_at),
+                    "reviewedBy": admin_name,
+                    "aadhaarName": review.aadhaar_name,
+                }
             )
-            .order_by(User.created_at, User.id)
-            .offset(offset)
-            .limit(limit + 1)
-        )
-        .scalars()
-        .all()
-    )
-    has_more = len(user_rows) > limit
-    users = user_rows[:limit]
     applications = []
     for user in users:
         application: dict[str, Any] = {
-            "user": {**user.to_public_dict(), "phone": user.phone},
+            "user": {**user.to_public_dict(), "phone": user.phone, "isActive": user.is_active},
             "status": user.approval_status,
+            "createdAt": iso_utc(user.created_at),
+            "review": (
+                reviews_by_user[user.id][0]
+                if user.approval_status != "PENDING" and reviews_by_user[user.id]
+                else None
+            ),
+            "reviews": reviews_by_user[user.id],
         }
         if user.role == "RIDER":
             rider = db.session.get(RiderProfile, user.id)
             application["vehicleType"] = rider.vehicle_type if rider else None
+            application["verification"] = verification_details(user)
         else:
             restaurant_data = db.session.execute(
                 db.select(Restaurant, City)
@@ -569,9 +615,65 @@ def pending_applications():
                     "address": restaurant.address_text,
                     "city": city.name,
                     "stateProvince": city.state_province,
+                    "countryCode": city.country_code,
+                    "isActive": restaurant.is_active,
                 }
         applications.append(application)
 
+    return applications
+
+
+@auth_blueprint.get("/applications/<int:user_id>")
+@jwt_required()
+def application_detail(user_id: int):
+    if _admin_user() is None:
+        return jsonify(error="Administrator access is required."), 403
+    user = db.session.get(User, user_id)
+    if user is None or user.role not in PENDING_ROLES:
+        return jsonify(error="Application not found."), 404
+    return jsonify(application=_application_details([user])[0])
+
+
+@auth_blueprint.get("/applications")
+@jwt_required()
+def pending_applications():
+    admin = _admin_user()
+    if admin is None:
+        return jsonify(error="Administrator access is required."), 403
+
+    try:
+        limit = min(max(int(request.args.get("limit", 50)), 1), 100)
+        offset = max(int(request.args.get("offset", 0)), 0)
+    except ValueError:
+        return jsonify(error="Limit and offset must be integers."), 400
+
+    status = request.args.get("status", "PENDING")
+    role = request.args.get("role")
+    if status not in {"PENDING", "APPROVED", "REJECTED"}:
+        return jsonify(error="Choose a valid application status."), 400
+    if role is not None and role not in PENDING_ROLES:
+        return jsonify(error="Choose rider or restaurant applications."), 400
+
+    query = db.select(User).where(
+        User.approval_status == status,
+        User.role.in_(PENDING_ROLES if role is None else {role}),
+    )
+    if status == "PENDING":
+        query = query.order_by(User.created_at, User.id)
+    else:
+        last_review = (
+            db.select(db.func.max(ApplicationReview.reviewed_at))
+            .where(ApplicationReview.user_id == User.id)
+            .correlate(User)
+            .scalar_subquery()
+        )
+        query = query.order_by(
+            db.func.coalesce(last_review, User.created_at).desc(), User.id.desc()
+        )
+
+    user_rows = db.session.execute(query.offset(offset).limit(limit + 1)).scalars().all()
+    has_more = len(user_rows) > limit
+    applications = _application_details(user_rows[:limit])
     return jsonify(applications=applications, limit=limit, offset=offset, hasMore=has_more)
 
 
@@ -610,7 +712,61 @@ def decide_application(user_id: int):
     elif db.session.get(RiderProfile, user.id) is None:
         return jsonify(error="Rider application details are unavailable."), 409
 
+    from .rider_verification import verification_details
+    from .time_utils import utc_now
+    from .validation import utf16_length
+
     approved = decision == "APPROVE"
+    reason = payload.get("reason")
+    if reason is not None:
+        if not isinstance(reason, str):
+            db.session.rollback()
+            return jsonify(error="Enter a valid reason for this decision."), 400
+        reason = reason.strip()
+        length = utf16_length(reason)
+        if length is None or length > 500:
+            db.session.rollback()
+            return jsonify(error="The reason must be 500 characters or fewer."), 400
+        reason = reason or None
+
+    verification = None
+    if user.role == "RIDER":
+        verification = db.session.get(RiderVerification, user.id, populate_existing=True)
+        if approved:
+            if not verification_details(user)["complete"]:
+                db.session.rollback()
+                return (
+                    jsonify(error="The rider must submit all required documents before approval."),
+                    409,
+                )
+            if payload.get("identityVerified") is not True:
+                db.session.rollback()
+                return (
+                    jsonify(error="Confirm that you verified the rider's identity and documents."),
+                    400,
+                )
+        if verification is not None or "revision" in payload:
+            current_revision = verification.revision if verification else 0
+            if (
+                type(payload.get("revision")) is not int
+                or payload.get("revision") != current_revision
+            ):
+                db.session.rollback()
+                return (
+                    jsonify(error="This application has changed. Refresh and review it again."),
+                    409,
+                )
+
+    db.session.add(
+        ApplicationReview(
+            user_id=user.id,
+            admin_user_id=admin.id,
+            decision="APPROVED" if approved else "REJECTED",
+            reason=reason,
+            aadhaar_name=verification.aadhaar_name if verification else None,
+            reviewed_at=utc_now(),
+        )
+    )
     user.approval_status = "APPROVED" if approved else "REJECTED"
     user.is_active = approved
     if restaurant is not None:
@@ -629,18 +785,18 @@ def decide_application(user_id: int):
 @auth_blueprint.get("/me")
 @jwt_required()
 def current_session():
-    user = current_user_from_token()
+    user = session_user_from_token()
     if user is None:
         response = jsonify(error="The account is unavailable.")
         unset_jwt_cookies(response)
         return response, 401
-    return jsonify(user=user.to_public_dict())
+    return jsonify(user=_session_user_data(user))
 
 
 @auth_blueprint.post("/refresh")
 @jwt_required(refresh=True)
 def refresh_session():
-    user = current_user_from_token()
+    user = session_user_from_token()
     if user is None:
         return _refresh_error("The account is unavailable.", clear_cookies=True)
 

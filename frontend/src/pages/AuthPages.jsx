@@ -102,10 +102,16 @@ export function RegisterPage() {
       <AuthLayout
         eyebrow="Application submitted"
         title="Thanks for applying"
-        description="An administrator will review your application. You can sign in after it is approved."
+        description={
+          role === 'RIDER'
+            ? 'Sign in to upload your verification documents. You can start delivering after an administrator approves your application.'
+            : 'An administrator will review your application. You can sign in after it is approved.'
+        }
       >
         <p className="pending-notice" role="status">
-          Your {role.toLowerCase()} application is pending approval.
+          {role === 'RIDER'
+            ? 'Your rider account is ready. Sign in to upload your documents.'
+            : `Your ${role.toLowerCase()} application is pending approval.`}
         </p>
         <Link className="primary-button button-link" to="/login">
           Return to sign in

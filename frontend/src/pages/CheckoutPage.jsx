@@ -454,7 +454,8 @@ export function CheckoutPage() {
                 </label>
               </fieldset>
             )}
-            <div className="checkout-total">
+            <section className="checkout-total" aria-labelledby="checkout-summary-title">
+              <h2 id="checkout-summary-title">Order summary</h2>
               <p>
                 Subtotal <strong>₹{cart.subtotal}</strong>
               </p>
@@ -483,7 +484,7 @@ export function CheckoutPage() {
                     ? 'Place order and pay online'
                     : 'Place COD order'}
               </button>
-            </div>
+            </section>
           </>
         )}
       </section>

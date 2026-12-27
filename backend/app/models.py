@@ -1,5 +1,7 @@
 from datetime import UTC, datetime
 
+from sqlalchemy.dialects import mssql
+
 from .extensions import db
 
 
@@ -709,3 +711,74 @@ class StripePayment(db.Model):
     checkout_url = db.Column("CheckoutUrl", db.Unicode(2048))
     payment_intent_id = db.Column("PaymentIntentId", db.Unicode(255))
     refund_id = db.Column("RefundId", db.Unicode(255))
+
+
+class RiderVerification(db.Model):
+    __tablename__ = "RiderVerifications"
+    __table_args__ = {"schema": "dbo"}
+
+    user_id = db.Column(
+        "UserId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        db.ForeignKey("dbo.Users.UserId"),
+        primary_key=True,
+        autoincrement=False,
+    )
+    aadhaar_name = db.Column("AadhaarName", db.Unicode(120))
+    submitted_at = db.Column("SubmittedAt", db.DateTime)
+    consent_at = db.Column("ConsentAt", db.DateTime)
+    revision = db.Column("Revision", db.Integer, nullable=False, default=0, server_default="0")
+
+
+class RiderDocument(db.Model):
+    __tablename__ = "RiderDocuments"
+    __table_args__ = {"schema": "dbo"}
+
+    user_id = db.Column(
+        "UserId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        db.ForeignKey("dbo.Users.UserId"),
+        primary_key=True,
+        autoincrement=False,
+    )
+    document_type = db.Column("DocumentType", db.String(30), primary_key=True)
+    content_type = db.Column("ContentType", db.String(30), nullable=False)
+    content = db.deferred(
+        db.Column(
+            "Content",
+            db.LargeBinary().with_variant(mssql.VARBINARY(None), "mssql"),
+            nullable=False,
+        )
+    )
+    uploaded_at = db.Column("UploadedAt", db.DateTime, nullable=False)
+
+
+class ApplicationReview(db.Model):
+    __tablename__ = "ApplicationReviews"
+    __table_args__ = (
+        db.Index("IX_ApplicationReviews_User_Reviewed", "UserId", "ReviewId"),
+        {"schema": "dbo"},
+    )
+
+    id = db.Column(
+        "ReviewId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        primary_key=True,
+        autoincrement=True,
+    )
+    user_id = db.Column(
+        "UserId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        db.ForeignKey("dbo.Users.UserId"),
+        nullable=False,
+    )
+    admin_user_id = db.Column(
+        "AdminUserId",
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        db.ForeignKey("dbo.Users.UserId"),
+        nullable=False,
+    )
+    decision = db.Column("Decision", db.String(10), nullable=False)
+    reason = db.Column("Reason", db.Unicode(500))
+    aadhaar_name = db.Column("AadhaarName", db.Unicode(120))
+    reviewed_at = db.Column("ReviewedAt", db.DateTime, nullable=False)

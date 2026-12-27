@@ -25,6 +25,7 @@ sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\010_saver_active_capacity.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\011_rider_single_active_trip.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\012_account_notifications_payments.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\013_rider_verification_review_history.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\001_demo_data.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\002_indian_state_restaurants.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\003_indian_capitals_and_major_cities.sql
@@ -37,6 +38,7 @@ sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\008_a
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\009_customer_reviews_restaurant_index.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\010_saver_active_capacity.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\012_account_notifications_payments.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\013_rider_verification_review_history.sql
 ```
 
 Replace `<server-instance>` with the SQL Server instance configured on your
@@ -116,6 +118,13 @@ active menu items of a restaurant. Removed items and historical order snapshots
 are retained. Apply migration 012 after 011 and before deploying the corresponding
 application version. It is transactional and skips safely if already applied.
 
+Migration 013 adds `RiderVerifications`, `RiderDocuments`, and
+`ApplicationReviews`. Apply it after 012 and before deploying the corresponding
+application version. It preserves existing accounts and their approval statuses.
+Previously reviewed accounts remain visible in the approved and rejected lists,
+without a recorded reviewer or review date. The migration is transactional and
+skips safely if already applied.
+
 Migration 006 is required by the customer APIs under `/api/customer`: address
 list/create/update/deactivate, persistent cart read/add/update/remove/clear,
 and `POST /api/orders` for Express or Saver COD placement. Prices, delivery
@@ -145,7 +154,8 @@ database after migration 005 and seed 001; it records completion in
 The trusted operator provisions the initial administrator through the Flask
 CLI (`flask create-admin`); public registration cannot create ADMIN accounts.
 Customer accounts activate immediately. Rider and restaurant applications
-remain pending and cannot sign in until approved by an administrator.
+remain pending until approved by an administrator. Pending riders can sign in
+only to submit verification documents; pending restaurants cannot sign in.
 
 ## Schema overview
 
@@ -156,6 +166,7 @@ The domain tables are:
 - `Orders`, `OrderItems`, `Payments`, `OrderStatusHistory`, `CustomerReviews`
 - `DeliveryTrips`, `TripOrders`
 - `PasswordResetTokens`, `Notifications`, `StripePayments`
+- `RiderVerifications`, `RiderDocuments`, `ApplicationReviews`
 
 `CustomerReviews` stores one rating and optional comment per order. The schema
 enforces order/customer/restaurant ownership and the 1–5 rating range; the

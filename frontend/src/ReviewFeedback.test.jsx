@@ -91,7 +91,10 @@ describe('session refresh retries', () => {
       .mockResolvedValueOnce(jsonResponse({ error: 'Retry failed.', code: 'retry_code' }, status));
     try {
       await expect(getCustomerOrders()).rejects.toMatchObject({
-        message: 'Retry failed.',
+        message:
+          status === 500
+            ? 'Something went wrong on our side. Please try again later.'
+            : 'Retry failed.',
         status,
         code: 'retry_code',
       });
@@ -108,7 +111,12 @@ describe('session refresh retries', () => {
       .mockResolvedValueOnce(jsonResponse({ error: 'Authentication required.' }, 401))
       .mockResolvedValueOnce(jsonResponse({ message: 'Refreshed.' }))
       .mockRejectedValueOnce(failure);
-    await expect(getCustomerOrders()).rejects.toBe(failure);
+    await expect(getCustomerOrders()).rejects.toMatchObject({
+      name: 'ApiError',
+      message:
+        'We could not connect to Food Delivery. Please check your internet connection and try again.',
+      status: 0,
+    });
   });
 
   it('expires the session when the retried request is unauthorized', async () => {
@@ -121,7 +129,7 @@ describe('session refresh retries', () => {
       .mockResolvedValueOnce(jsonResponse({ error: 'Still unauthorized.' }, 401));
     try {
       await expect(getCustomerOrders()).rejects.toMatchObject({
-        message: 'Still unauthorized.',
+        message: 'Your session has expired. Please sign in again.',
         status: 401,
       });
       expect(expired).toHaveBeenCalledTimes(1);
@@ -411,7 +419,9 @@ describe('session restoration messages', () => {
     window.history.pushState({}, '', path);
     render(<App />);
     expect(
-      await screen.findByText('Could not restore your previous session: Server unavailable.'),
+      await screen.findByText(
+        'We could not restore your previous session. Something went wrong on our side. Please try again later.',
+      ),
     ).toBeVisible();
   });
 });
@@ -458,7 +468,32 @@ function riderApplication(id) {
     },
     status: 'PENDING',
     vehicleType: 'BICYCLE',
+    verification: {
+      aadhaarName: `Rider ${id}`,
+      nameMatches: true,
+      submittedAt: '2026-12-27T06:00:00Z',
+      revision: 1,
+      complete: true,
+      requiredDocuments: ['AADHAAR', 'PHOTO'],
+      documents: [
+        { type: 'AADHAAR', contentType: 'image/png' },
+        { type: 'PHOTO', contentType: 'image/png' },
+      ],
+    },
   };
+}
+
+function riderDetailResponse(url) {
+  const match = url.match(/\/api\/auth\/applications\/(\d+)$/);
+  return match ? jsonResponse({ application: riderApplication(Number(match[1])) }) : null;
+}
+
+async function openRiderApplication(id) {
+  fireEvent.click(await screen.findByRole('button', { name: `View details for Rider ${id}` }));
+  await screen.findByRole('region', { name: 'Application details' });
+  const approve = await screen.findByRole('button', { name: 'Approve' });
+  fireEvent.click(screen.getByRole('checkbox'));
+  return approve;
 }
 
 describe('administrator application review', () => {
@@ -483,11 +518,11 @@ describe('administrator application review', () => {
         pendingApplications = pendingApplications.filter((item) => item.user.id !== id);
         return jsonResponse({ user: { id }, approvalStatus: 'APPROVED' });
       }
-      return null;
+      return riderDetailResponse(url);
     });
     renderAdmin();
     expect(await screen.findByText('Rider 1')).toBeVisible();
-    fireEvent.click(screen.getAllByRole('button', { name: 'Approve' })[0]);
+    fireEvent.click(await openRiderApplication(1));
     await waitFor(() => expect(screen.queryByText('Rider 1')).not.toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: 'Load more applications' }));
     expect(await screen.findByText('Rider 51')).toBeVisible();
@@ -512,11 +547,11 @@ describe('administrator application review', () => {
       if (url.endsWith('/applications/1/decision')) {
         return jsonResponse({ user: { id: 1 }, approvalStatus: 'APPROVED' });
       }
-      return null;
+      return riderDetailResponse(url);
     });
     renderAdmin();
     expect(await screen.findByText('Rider 1')).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    fireEvent.click(await openRiderApplication(1));
     await waitFor(() => expect(screen.queryByText('Rider 1')).not.toBeInTheDocument());
     expect(screen.queryByText('There are no pending applications.')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Load more applications' })).toBeVisible();
@@ -538,7 +573,7 @@ describe('administrator application review', () => {
     expect(screen.getByText('Rider 1')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Loading more applications...' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Refresh applications' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'View details for Rider 1' })).toBeDisabled();
     await act(async () => pending.resolve());
     expect(await screen.findByText('Rider 2')).toBeVisible();
   });
@@ -558,14 +593,15 @@ describe('administrator application review', () => {
         await pending.promise;
         return jsonResponse({ user: { id: 1 }, approvalStatus: 'APPROVED' });
       }
-      return null;
+      return riderDetailResponse(url);
     });
     renderAdmin();
-    fireEvent.click((await screen.findAllByRole('button', { name: 'Approve' }))[0]);
-    await waitFor(() =>
-      expect(screen.getAllByRole('button', { name: 'Reject' })[1]).toBeDisabled(),
-    );
-    fireEvent.click(screen.getAllByRole('button', { name: 'Approve' })[1]);
+    const approve = await openRiderApplication(1);
+    fireEvent.click(approve);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Reject' })).toBeDisabled());
+    expect(screen.getByRole('button', { name: /Back to applications/ })).toBeDisabled();
+    expect(screen.getByRole('tab', { name: 'Restaurants' })).toBeDisabled();
+    fireEvent.click(approve);
     expect(decisions).toBe(1);
     await act(async () => pending.resolve());
     await waitFor(() => expect(screen.queryByText('Rider 1')).not.toBeInTheDocument());

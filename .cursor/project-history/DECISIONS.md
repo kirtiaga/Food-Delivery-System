@@ -995,3 +995,58 @@ to mapping services would disclose customer addresses without confirmation.
 and Stripe to enable those optional features.
 
 **Supersedes:** Previous cash-on-delivery-only payment behavior, partially.
+## 2026-12-27 - Show user-friendly API error messages
+
+**Context:** The frontend displayed technical errors such as "The request failed with status 500."
+
+**Decision:** Translate errors in the shared frontend API client into plain-language messages, preserve useful business validation messages, and keep server failures distinct from incorrect credentials.
+
+**Reason:** All roles share this client, and the backend API contract and technical server logs remain unchanged.
+
+**Alternatives rejected:** Showing an incorrect-password message for all login failures would mislead users. Separate messages for unknown emails and incorrect passwords would reveal which accounts exist.
+
+**Consequences:** All frontend pages using the shared client display consistent messages.
+
+**Supersedes:** None
+
+## 2026-12-27 - Verify riders with private documents before approval
+
+**Context:** The user requested separate administrator tabs, previous approvals, rider document verification, and compact cards that open full applicant details.
+
+**Decision:** Allow unapproved riders to sign in only for document verification. Store documents privately in SQL Server. Require manual administrator confirmation of the Aadhaar name, photo, and documents. Show separate rider and restaurant tabs with pending, approved, and rejected lists, and open full details from a summary card.
+
+**Reason:** The administrator can review identity before enabling deliveries, and existing access checks continue to protect operational endpoints.
+
+**Alternatives rejected:** External identity verification and external file storage would add services and transfer sensitive data. Displaying every detail in the list makes the list difficult to scan.
+
+**Consequences:** Migration 013 is required before deploying this version. Bicycle riders need only Aadhaar and a photo. Restaurants retain their existing approval process. Identity documents require protection of the database and its backups.
+
+**Supersedes:** Previous restriction preventing all rider applicants from signing in, partially.
+
+## 2026-12-27 - Show non-blocking popups for action results
+
+**Context:** The user requested popups showing whether actions succeeded or failed.
+
+**Decision:** Use shared, dismissible toast popups driven by the frontend API client and local validation errors.
+
+**Reason:** One shared implementation covers all roles and preserves inline messages.
+
+**Alternatives rejected:** Blocking dialogs interrupt the workflow. Popups for every navigation and tab click add unnecessary messages.
+
+**Consequences:** User actions and manual refreshes display feedback. Background polling remains quiet.
+
+**Supersedes:** None
+
+## 2026-12-27 - Reserve space for popups and dismiss them after 10 seconds
+
+**Context:** Action popups covered the header, and the user requested a consistent display duration.
+
+**Decision:** Show action popups in a dedicated top bar, move page content below it, and automatically remove every popup after 10 seconds.
+
+**Reason:** Page content remains visible, and all messages have a predictable duration.
+
+**Alternatives rejected:** Moving the overlay to another corner still covers content.
+
+**Consequences:** Page content shifts while popups are visible and returns when they disappear. Manual dismissal remains available.
+
+**Supersedes:** Previous action popup placement and timing.

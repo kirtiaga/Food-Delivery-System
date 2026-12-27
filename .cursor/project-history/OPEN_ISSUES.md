@@ -123,6 +123,8 @@ temporary limitations.
   assignments depend on these migrations.
 - Needed next step: Apply migrations 009, 010, and 011 in order to each
   deployment database before releasing the corresponding application.
+- Update 2026-12-27: Applied to local `FoodDelivery_Test` after taking a backup.
+  Other deployment databases remain pending.
 - Workaround: None
 
 ## Split the remaining frontend application file
@@ -163,6 +165,9 @@ temporary limitations.
   online payments require SMTP and Stripe credentials that are not configured.
 - Needed next step: Apply migration 012 after 011, set `FRONTEND_URL`, and
   configure SMTP and Stripe webhooks as described in `README.md`.
+- Update 2026-12-27: Migration 012 was applied to local `FoodDelivery_Test`
+  after taking a backup. Other deployments and optional provider configuration
+  remain pending.
 - Workaround: Customers can continue to use cash on delivery.
 
 ## Abandoned unpaid online orders
@@ -176,3 +181,13 @@ temporary limitations.
 - Needed next step: Decide whether to cancel unpaid online orders automatically
   after a timeout.
 - Workaround: The restaurant can reject the unpaid order.
+
+## Apply rider verification migration 013
+
+- Status: open
+- Added: 2026-12-27
+- Affected area: Database, administrator approvals, rider onboarding
+- Reason: The new administrator and rider verification features require migration 013.
+- Update 2026-12-27: Applied to local `FoodDelivery_Test` after taking a verified backup, and restarted the local backend.
+- Needed next step: Apply database/migrations/013_rider_verification_review_history.sql to other deployment databases before releasing this version.
+- Workaround: None

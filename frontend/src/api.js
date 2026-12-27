@@ -1,3 +1,6 @@
+import { CONNECTION_ERROR, UNEXPECTED_RESPONSE, userErrorMessage } from './apiErrors.js';
+import { trackRequest } from './feedback.js';
+
 export class ApiError extends Error {
   constructor(message, status, code = null) {
     super(message);
@@ -69,7 +72,20 @@ function readCookie(name) {
   return cookie ? decodeURIComponent(cookie.slice(name.length + 1)) : null;
 }
 
-async function request(path, options = {}, retryAfterRefresh = true) {
+async function request(path, requestOptions = {}) {
+  const tracking = trackRequest(path, requestOptions);
+  try {
+    const result = await sendRequest(path, requestOptions);
+    tracking?.success(result);
+    return result;
+  } catch (error) {
+    tracking?.failure(error);
+    throw error;
+  }
+}
+
+async function sendRequest(path, requestOptions = {}, retryAfterRefresh = true) {
+  const { responseType, ...options } = requestOptions;
   const method = (options.method || 'GET').toUpperCase();
   const headers = new Headers(options.headers);
 
@@ -91,15 +107,43 @@ async function request(path, options = {}, retryAfterRefresh = true) {
     headers.set('Content-Type', 'application/json');
   }
 
-  const response = await fetch(path, {
-    ...options,
-    credentials: 'include',
-    headers,
-  });
-  const contentType = response.headers.get('content-type') || '';
-  const payload = contentType.includes('application/json') ? await response.json() : null;
+  let response;
+  let payload;
+  try {
+    response = await fetch(path, {
+      ...options,
+      credentials: 'include',
+      headers,
+    });
+    const contentType = response.headers.get('content-type') || '';
+    try {
+      if (response.ok && responseType === 'blob') {
+        payload = await response.blob();
+      } else {
+        payload = contentType.includes('application/json') ? await response.json() : null;
+      }
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) {
+        throw error;
+      }
+      if (response.ok) {
+        throw new ApiError(UNEXPECTED_RESPONSE, response.status);
+      }
+      payload = null;
+    }
+  } catch (error) {
+    if (error instanceof TypeError) {
+      throw new ApiError(CONNECTION_ERROR, 0);
+    }
+    throw error;
+  }
 
   if (!response.ok) {
+    const responseError = new ApiError(
+      userErrorMessage(response.status, payload, path),
+      response.status,
+      payload?.code || null,
+    );
     if (response.status === 401 && retryAfterRefresh && !path.startsWith('/api/auth/')) {
       try {
         await refreshOrRecover();
@@ -108,14 +152,10 @@ async function request(path, options = {}, retryAfterRefresh = true) {
           notifySessionExpired();
         }
         // Preserve the original authentication error when refreshing fails.
-        throw new ApiError(
-          payload?.error || payload?.msg || `The request failed with status ${response.status}.`,
-          response.status,
-          payload?.code || null,
-        );
+        throw responseError;
       }
       try {
-        return await request(path, options, false);
+        return await sendRequest(path, requestOptions, false);
       } catch (retryError) {
         if (retryError instanceof ApiError && retryError.status === 401) {
           notifySessionExpired();
@@ -123,15 +163,11 @@ async function request(path, options = {}, retryAfterRefresh = true) {
         throw retryError;
       }
     }
-    throw new ApiError(
-      payload?.error || payload?.msg || `The request failed with status ${response.status}.`,
-      response.status,
-      payload?.code || null,
-    );
+    throw responseError;
   }
 
   if (payload === null) {
-    throw new ApiError('The server returned an unexpected response.', response.status);
+    throw new ApiError(UNEXPECTED_RESPONSE, response.status);
   }
 
   return payload;
@@ -181,16 +217,49 @@ export function startOnlinePayment(orderId) {
   return request(`/api/orders/${encodeURIComponent(orderId)}/payment`, { method: 'POST' });
 }
 
-export function getApplications({ limit = 50, offset = 0 } = {}) {
+export function getApplications({ limit = 50, offset = 0, role, status } = {}) {
   const query = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  if (role) query.set('role', role);
+  if (status) query.set('status', status);
   return request(`/api/auth/applications?${query}`);
 }
 
-export function decideApplication(userId, decision) {
+export function getApplication(userId) {
+  return request(`/api/auth/applications/${encodeURIComponent(userId)}`);
+}
+
+export function decideApplication(userId, decision, details = {}) {
   return request(`/api/auth/applications/${userId}/decision`, {
     method: 'POST',
-    body: JSON.stringify({ decision }),
+    body: JSON.stringify({ decision, ...details }),
   });
+}
+
+export function getRiderVerification() {
+  return request('/api/verification');
+}
+
+export function uploadRiderDocument(type, file) {
+  return request(`/api/verification/documents/${encodeURIComponent(type)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': file.type || 'application/octet-stream' },
+    body: file,
+  });
+}
+
+export function submitRiderVerification(aadhaarName, consent) {
+  return jsonRequest('/api/verification/submit', 'POST', { aadhaarName, consent });
+}
+
+export function reopenRiderVerification() {
+  return request('/api/verification/reopen', { method: 'POST' });
+}
+
+export function getVerificationDocument(userId, type) {
+  return request(
+    `/api/verification/${encodeURIComponent(userId)}/documents/${encodeURIComponent(type)}`,
+    { responseType: 'blob' },
+  );
 }
 
 export function getRestaurants({ limit = 20, offset = 0, city = '', q = '' } = {}) {

@@ -103,9 +103,22 @@ Authentication endpoints:
 - `POST /api/auth/refresh` - renew access and rotate the refresh cookie; the
   previous refresh token cannot be reused
 - `POST /api/auth/logout` - clear the JWT cookies
-- `GET /api/auth/applications` - list pending applications (ADMIN only)
+- `GET /api/auth/applications` - list applications (ADMIN only); optional
+  `role` is RIDER or RESTAURANT and `status` is PENDING, APPROVED, or REJECTED
+- `GET /api/auth/applications/<userId>` - get full application details and review
+  history (ADMIN only)
 - `POST /api/auth/applications/<userId>/decision` - approve or reject an
   application (ADMIN only)
+
+Rider verification endpoints:
+
+- `GET /api/verification` - get the signed-in rider's verification status
+- `PUT /api/verification/documents/<type>` - upload a document as the raw request
+  body with its image or PDF content type
+- `POST /api/verification/submit` - submit the Aadhaar name and consent
+- `POST /api/verification/reopen` - reopen a rejected rider application
+- `GET /api/verification/<userId>/documents/<type>` - view a private document
+  (the rider who owns it or an ADMIN)
 
 Customer restaurant discovery endpoints:
 
@@ -293,6 +306,24 @@ Run backend tests with:
 ```powershell
 .venv\Scripts\python.exe -m pytest
 ```
+
+## Rider verification and application history
+
+Apply `database/migrations/013_rider_verification_review_history.sql` before
+deploying this feature. Pending riders can sign in with a restricted session to
+upload their documents. Motorcycle and scooter riders upload an Aadhaar card,
+bike registration, driving license, and photo. Bicycle riders upload an Aadhaar
+card and photo. Files must be JPG, PNG, or PDF, up to 5 MB each; photos must be
+images. Riders are advised to upload a masked Aadhaar card.
+
+Documents are stored privately in SQL Server and are accessible only to the
+rider and administrators. An administrator compares the Aadhaar name and photo
+with the submitted documents and confirms verification before approval. This is
+a manual review and does not contact an identity verification service. Rejected
+riders can update and resubmit their documents. Existing approved riders remain
+approved. The administrator page separates rider and restaurant applications
+into pending, approved, and rejected lists, and opens full details when an
+application is selected.
 
 ## Password reset, notifications, and online payments
 
