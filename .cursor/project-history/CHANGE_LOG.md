@@ -83,3 +83,7 @@ Each dated entry is stored as a separate file under `changes/YYYY-MM-DD/`.
 ### 2026-12-26
 
 - [00:14 +05:30 - Rotate refresh tokens and reject replay](changes/2026-12-26/0014-refresh-token-rotation.md)
+
+### 2026-12-27
+
+- [11:22 +05:30 - Resolve PR 9 refresh token review comments](changes/2026-12-27/1122-resolve-pr-9-refresh-token-comments.md)
