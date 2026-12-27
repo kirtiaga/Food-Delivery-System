@@ -262,6 +262,9 @@ Requirements:
 - Access JWT lifetime is 15 minutes; refresh JWT lifetime is 7 days
 - Secure cookies are enabled by default; local HTTP development must explicitly
   set `JWT_COOKIE_SECURE=false`
+- Login allows five unsuccessful attempts per IP address in a fixed 15-minute
+  window. Successful sign-ins do not count toward this limit and do not clear
+  previous unsuccessful attempts
 - Logout clears browser cookies and revokes all access and refresh tokens
   issued for that login session
 - Each successful refresh rotates the refresh token, and replayed refresh
@@ -270,6 +273,11 @@ Requirements:
   the entire login session; an earlier duplicate is rejected without revoking
   the replacement session
 - A login session ends 7 days after the original sign-in, regardless of refreshes
+- Frontend URLs are checked after the session loads. Unknown URLs, signed-out
+  visits to protected pages, and pages not permitted for the user's role redirect
+  to `/login`. Login, registration, and password recovery remain public.
+  A redirected signed-in user remains signed in and can return to their home page
+  or sign in with another account
 
 ## Account recovery, notifications, payments, and navigation
 

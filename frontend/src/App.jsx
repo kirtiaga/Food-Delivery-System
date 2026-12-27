@@ -23,6 +23,7 @@ import { RiderVerificationPage } from './pages/RiderVerificationPage.jsx';
 import './pages/verification.css';
 import { CheckoutPage } from './pages/CheckoutPage.jsx';
 import { CustomerOrdersPage } from './pages/CustomerOrdersPage.jsx';
+import { getRouteAccessMessage, getRouteRedirect } from './routeAccess.js';
 
 function CustomerOrdersRoute() {
   const { orderId } = useParams();
@@ -78,6 +79,15 @@ function AppRoutes() {
   if (location.pathname === '/reset-password') return <ResetPasswordPage />;
   if (location.pathname === '/forgot-password') return <ForgotPasswordPage />;
   if (sessionLoading) return <LoadingState />;
+  const routeRedirect = getRouteRedirect(location.pathname, user);
+  if (routeRedirect) {
+    return <Navigate to="/login" replace state={routeRedirect} />;
+  }
+  const showRedirectedLogin =
+    location.pathname === '/login' && Boolean(getRouteAccessMessage(location.state));
+  if (showRedirectedLogin) {
+    return <LoginPage />;
+  }
   if (
     user?.role === 'RIDER' &&
     (user.approvalStatus === 'PENDING' || user.approvalStatus === 'REJECTED')
@@ -144,7 +154,10 @@ function AppRoutes() {
         <Route path="/orders" element={<CustomerOrdersRoute />} />
         <Route path="/orders/:orderId" element={<CustomerOrdersRoute />} />
         <Route path="/" element={<HomePage />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route
+          path="*"
+          element={<Navigate to="/login" replace state={{ routeAccessIssue: 'unknown' }} />}
+        />
       </Routes>
       {user && <Notifications key={user.id} user={user} />}
     </>

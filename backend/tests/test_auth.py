@@ -1,3 +1,4 @@
+import hashlib
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -9,9 +10,11 @@ from flask_jwt_extended import (
 )
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from backend.app import auth
 from backend.app.auth import _rotation_grace_key
 from backend.app.extensions import db
 from backend.app.models import (
+    AuthRateLimit,
     City,
     Restaurant,
     RestaurantUser,
@@ -815,6 +818,80 @@ def test_login_is_rate_limited_with_retry_after(client):
 
     assert limited.status_code == 429
     assert int(limited.headers["Retry-After"]) > 0
+
+
+VALID_LOGIN = {"email": "taylor@example.com", "password": "correct-horse-7"}
+INVALID_LOGIN = {"email": "taylor@example.com", "password": "incorrect-password"}
+
+
+def test_repeated_successful_logins_and_logouts_are_not_rate_limited(client):
+    assert _register(client).status_code == 201
+
+    for _ in range(7):
+        assert client.post("/api/auth/login", json=VALID_LOGIN).status_code == 200
+        assert client.post("/api/auth/logout", headers=_csrf_header(client)).status_code == 200
+
+    assert client.post("/api/auth/login", json=INVALID_LOGIN).status_code == 401
+
+
+def test_successful_login_preserves_previous_failed_attempts(client):
+    assert _register(client).status_code == 201
+
+    for _ in range(4):
+        assert client.post("/api/auth/login", json=INVALID_LOGIN).status_code == 401
+        assert client.post("/api/auth/login", json=VALID_LOGIN).status_code == 200
+
+    assert client.post("/api/auth/login", json=INVALID_LOGIN).status_code == 401
+    for payload in (INVALID_LOGIN, VALID_LOGIN):
+        limited = client.post("/api/auth/login", json=payload)
+        assert limited.status_code == 429
+        assert int(limited.headers["Retry-After"]) > 0
+
+
+def test_failed_login_limit_resets_after_window_expires(client, app):
+    assert _register(client).status_code == 201
+    for _ in range(5):
+        assert client.post("/api/auth/login", json=INVALID_LOGIN).status_code == 401
+    assert client.post("/api/auth/login", json=VALID_LOGIN).status_code == 429
+
+    with app.app_context():
+        entry = db.session.execute(db.select(AuthRateLimit)).scalars().all()
+        for item in entry:
+            item.window_started_at -= timedelta(seconds=901)
+        db.session.commit()
+
+    assert client.post("/api/auth/login", json=VALID_LOGIN).status_code == 200
+    for _ in range(5):
+        assert client.post("/api/auth/login", json=INVALID_LOGIN).status_code == 401
+    assert client.post("/api/auth/login", json=VALID_LOGIN).status_code == 429
+
+
+def test_successful_login_does_not_change_a_newer_rate_limit_window(client, app, monkeypatch):
+    assert _register(client).status_code == 201
+    original_check = auth.check_password_hash
+    key = hashlib.sha256(b"login:127.0.0.1").hexdigest()
+
+    def check_after_new_window(password_hash, password):
+        entry = db.session.get(AuthRateLimit, key, populate_existing=True)
+        assert entry is not None
+        entry.window_started_at += timedelta(seconds=1)
+        entry.request_count = 3
+        db.session.commit()
+        return original_check(password_hash, password)
+
+    monkeypatch.setattr(auth, "check_password_hash", check_after_new_window)
+    assert client.post("/api/auth/login", json=VALID_LOGIN).status_code == 200
+
+    with app.app_context():
+        entry = db.session.get(AuthRateLimit, key)
+        assert entry is not None
+        assert entry.request_count == 3
+
+
+def test_registration_remains_rate_limited_after_successful_requests(client):
+    client.application.config["AUTH_RATE_LIMITS"] = {"login": (5, 900), "register": (1, 3600)}
+    assert _register(client).status_code == 201
+    assert _register(client, email="second@example.com", phone="+15557654321").status_code == 429
 
 
 def test_rejected_rider_can_reapply(client, app):

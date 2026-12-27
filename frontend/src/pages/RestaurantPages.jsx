@@ -303,7 +303,7 @@ export function RestaurantMenuPage({ user, sessionLoading, selectedCity = '', ch
     return <Navigate to="/login" replace />;
   }
   if (user.role !== 'CUSTOMER') {
-    return <Navigate to="/" replace />;
+    return <Navigate to="/login" replace state={{ routeAccessIssue: 'forbidden' }} />;
   }
 
   return (

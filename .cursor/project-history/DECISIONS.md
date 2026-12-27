@@ -1176,3 +1176,31 @@ and Stripe to enable those optional features.
 **Consequences:** Riders use the written address when coordinates are missing. Orders without coordinates are delivered in separate trips. Partial locality matches remain approximate.
 
 **Supersedes:** Earlier address lookup decisions regarding rejection of addresses that cannot be located and disclosure of OpenStreetMap in the address form.
+
+## 2026-12-28 - Count only unsuccessful sign-ins toward the login limit
+
+**Context:** The per-IP login limit counted every login request, including successful ones, blocking users who signed out and tried to sign in again.
+
+**Decision:** Keep the limit of five unsuccessful sign-ins per IP address per 15 minutes. Successful sign-ins release only their own reserved attempt and preserve earlier failures.
+
+**Reason:** The user approved allowing repeated normal sign-ins while retaining protection against password guessing.
+
+**Alternatives rejected:** Clearing all failures after a successful sign-in would allow someone with a valid account to reset the shared IP counter. Recording failures only after checking credentials would allow concurrent requests to exceed the limit.
+
+**Consequences:** Users can repeatedly sign in and sign out successfully. Existing database schema and other authentication endpoint limits remain unchanged. Existing counters expire normally.
+
+**Supersedes:** The 2026-12-24 authentication decision only with respect to counting successful login requests.
+
+## 2026-12-28 - Redirect invalid and unauthorized frontend URLs to login
+
+**Context:** Signed-in users who entered unknown or unauthorized URLs were previously redirected to their home page.
+
+**Decision:** Check every frontend URL centrally after session restoration. Redirect unknown URLs, unauthenticated protected-page visits, and role violations to `/login`. Keep public authentication and password recovery pages accessible. Show signed-in redirected users the login page with an explanation and a link to their home page, preserving their session.
+
+**Reason:** The user requested login redirects for wrong or unpermitted URLs. Preserving the session avoids signing users out because of a mistyped URL.
+
+**Alternatives rejected:** Automatically signing out the user was unnecessary for displaying the login page. Redirecting to the home page did not meet the requested behavior.
+
+**Consequences:** New frontend routes must also be added to `frontend/src/routeAccess.js`. Backend APIs continue to enforce authorization and resource ownership.
+
+**Supersedes:** Previous frontend behavior that redirected signed-in users from unknown or unauthorized URLs to `/`.

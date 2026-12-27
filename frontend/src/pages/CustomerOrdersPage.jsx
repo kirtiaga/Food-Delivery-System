@@ -72,7 +72,9 @@ export function CustomerOrdersPage() {
 
   if (sessionLoading) return <LoadingState />;
   if (!user) return <Navigate to="/login" replace />;
-  if (user.role !== 'CUSTOMER') return <Navigate to="/" replace />;
+  if (user.role !== 'CUSTOMER') {
+    return <Navigate to="/login" replace state={{ routeAccessIssue: 'forbidden' }} />;
+  }
 
   async function cancelOrder() {
     if (!order) return;

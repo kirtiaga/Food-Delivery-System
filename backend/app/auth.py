@@ -60,6 +60,39 @@ SESSION_MAX_LIFETIME = timedelta(days=7)
 REFRESH_REUSE_GRACE_PERIOD = timedelta(seconds=10)
 
 
+def _commit_auth_rate_limit(endpoint: str, entry: AuthRateLimit) -> None:
+    if endpoint == "login":
+        # Read the stored timestamp because SQL Server rounds it to milliseconds.
+        db.session.flush()
+        db.session.refresh(entry, attribute_names=["window_started_at"])
+        reservation = (entry.key, entry.window_started_at)
+    db.session.commit()
+    if endpoint == "login":
+        g.login_rate_limit = reservation
+
+
+def _release_successful_login_attempt() -> None:
+    key, window_started_at = g.pop("login_rate_limit")
+    # Remove only this request's reservation, preserving failures from other requests.
+    db.session.execute(
+        db.update(AuthRateLimit)
+        .where(
+            AuthRateLimit.key == key,
+            AuthRateLimit.window_started_at == window_started_at,
+            AuthRateLimit.request_count > 0,
+        )
+        .values(request_count=AuthRateLimit.request_count - 1)
+        .execution_options(synchronize_session=False)
+    )
+    db.session.commit()
+
+
+def _successful_login_response(user: User):
+    response = _session_response(user)
+    _release_successful_login_attempt()
+    return response
+
+
 def _auth_rate_limit(endpoint: str):
     configured_limits = current_app.config.get("AUTH_RATE_LIMITS", AUTH_RATE_LIMITS)
     limit, window_seconds = configured_limits.get(endpoint, AUTH_RATE_LIMITS[endpoint])
@@ -77,17 +110,18 @@ def _auth_rate_limit(endpoint: str):
                 .with_hint(AuthRateLimit, "WITH (UPDLOCK, HOLDLOCK)", dialect_name="mssql")
             ).scalar_one_or_none()
             if entry is None:
-                db.session.add(
-                    AuthRateLimit(
-                        key=key,
-                        window_started_at=now,
-                        request_count=1,
-                    )
+                entry = AuthRateLimit(
+                    key=key,
+                    window_started_at=now,
+                    request_count=1,
                 )
-                db.session.commit()
+                db.session.add(entry)
+                _commit_auth_rate_limit(endpoint, entry)
                 return None
 
-            if entry.window_started_at <= window_start:
+            if entry.window_started_at <= window_start or (
+                endpoint == "login" and entry.request_count == 0
+            ):
                 entry.window_started_at = now
                 entry.request_count = 1
             elif entry.request_count >= limit:
@@ -105,7 +139,7 @@ def _auth_rate_limit(endpoint: str):
                 return response, 429
             else:
                 entry.request_count += 1
-            db.session.commit()
+            _commit_auth_rate_limit(endpoint, entry)
             return None
         except IntegrityError:
             db.session.rollback()
@@ -550,7 +584,7 @@ def login():
     if user is None or not check_password_hash(user.password_hash, password):
         return jsonify(error="Invalid email or password."), 401
     if _is_rider_applicant(user):
-        return _session_response(user)
+        return _successful_login_response(user)
     if user.approval_status == "PENDING":
         return jsonify(error="Your application is awaiting admin approval."), 403
     if user.approval_status == "REJECTED":
@@ -558,7 +592,7 @@ def login():
     if not user.is_active:
         return jsonify(error="Invalid email or password."), 401
 
-    return _session_response(user)
+    return _successful_login_response(user)
 
 
 def _application_details(users: list[User]) -> list[dict[str, Any]]:

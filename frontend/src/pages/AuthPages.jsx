@@ -1,18 +1,22 @@
 import { useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/appContexts.js';
+import { getRouteAccessMessage } from '../routeAccess.js';
 import { LoadingState, AuthLayout } from './SharedLayout.jsx';
 
 export function LoginPage() {
   const { user, loading, sessionError, signIn } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const accessMessage = getRouteAccessMessage(location.state);
+  const [signedIn, setSignedIn] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   if (loading) {
     return <LoadingState />;
   }
-  if (user) {
+  if (user && (!accessMessage || signedIn)) {
     return <Navigate to="/" replace />;
   }
 
@@ -26,7 +30,8 @@ export function LoginPage() {
         email: form.elements.namedItem('email').value,
         password: form.elements.namedItem('password').value,
       });
-      navigate('/');
+      setSignedIn(true);
+      navigate('/', { replace: true });
     } catch (submitError) {
       setError(submitError.message);
     } finally {
@@ -41,6 +46,11 @@ export function LoginPage() {
       description="Use your account email and password to continue."
     >
       <form className="auth-form" onSubmit={handleSubmit}>
+        {accessMessage && (
+          <p className="form-error" role="alert">
+            {accessMessage}
+          </p>
+        )}
         {sessionError && (
           <p className="form-error" role="alert">
             {sessionError}
@@ -73,6 +83,13 @@ export function LoginPage() {
           {submitting ? 'Signing in...' : 'Sign in'}
         </button>
       </form>
+      {user && accessMessage && (
+        <p className="auth-switch">
+          <Link to="/" replace>
+            Go to your home page
+          </Link>
+        </p>
+      )}
       <p className="auth-switch">
         <Link to="/forgot-password">Forgot your password?</Link>
       </p>

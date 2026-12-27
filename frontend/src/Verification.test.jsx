@@ -225,6 +225,13 @@ describe('rider verification', () => {
     });
 
     window.history.pushState({}, '', '/orders');
+    const firstView = render(<App />);
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible();
+    expect(window.location.pathname).toBe('/login');
+    expect(globalThis.fetch.mock.calls.some(([url]) => url === '/api/notifications')).toBe(false);
+    firstView.unmount();
+
+    window.history.pushState({}, '', '/');
     render(<App />);
     expect(await screen.findByRole('heading', { name: 'Verify your identity' })).toBeVisible();
     const submit = await screen.findByRole('button', { name: 'Submit for approval' });

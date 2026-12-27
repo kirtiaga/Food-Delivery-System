@@ -1196,7 +1196,11 @@ describe('authentication screens', () => {
     window.history.pushState({}, '', '/restaurants/7');
     render(<App />);
 
-    expect(await screen.findByRole('heading', { name: 'Your delivery trips' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible();
+    expect(window.location.pathname).toBe('/login');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'You do not have permission to access this page.',
+    );
     expect(globalThis.fetch.mock.calls.some(([url]) => url.includes('/api/restaurants/'))).toBe(
       false,
     );

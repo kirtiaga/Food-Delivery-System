@@ -118,6 +118,9 @@ Each dated entry is stored as a separate file under `changes/YYYY-MM-DD/`.
 ### 2026-12-28
 
 - [00:23 +05:30 - Delete requested restaurant account](changes/2026-12-28/0023-delete-requested-restaurant-account.md)
+- [00:28 +05:30 - Count only failed sign-ins](changes/2026-12-28/0028-count-only-failed-sign-ins.md)
+- [00:33 +05:30 - Expand application status tabs](changes/2026-12-28/0033-expand-application-status-tabs.md)
+- [00:40 +05:30 - Redirect invalid and unauthorized URLs](changes/2026-12-28/0040-redirect-invalid-and-unauthorized-urls.md)
 
 ### 2026-12-28
 
