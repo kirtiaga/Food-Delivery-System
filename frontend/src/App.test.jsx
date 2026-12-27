@@ -443,6 +443,12 @@ describe('authentication screens', () => {
           },
         });
       }
+      if (url.includes('/api/restaurants?')) {
+        return jsonResponse({
+          restaurants: [],
+          pagination: { limit: 20, offset: 0, hasMore: false },
+        });
+      }
       return jsonResponse({ error: 'Authentication required.' }, 401);
     });
 
@@ -458,6 +464,13 @@ describe('authentication screens', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
 
     expect(await screen.findByRole('heading', { name: 'Explore restaurants' })).toBeVisible();
+    await waitFor(() => {
+      expect(globalThis.fetch.mock.calls.some(([url]) => url.includes('/api/restaurants?'))).toBe(
+        true,
+      );
+      expect(screen.queryByText('Loading restaurants...')).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole('heading', { name: 'Explore restaurants' })).toBeVisible();
     expect(screen.queryByText('CUSTOMER')).not.toBeInTheDocument();
   });
 
