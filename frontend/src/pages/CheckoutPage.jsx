@@ -373,7 +373,14 @@ export function CheckoutPage() {
                 delivery address in that city.
               </p>
             )}
-            <div className="address-actions">
+            <div
+              className={
+                addresses.length === 0 ? 'address-actions address-actions-empty' : 'address-actions'
+              }
+            >
+              {addresses.length === 0 && (
+                <p className="field-hint">Add a delivery address to place your order.</p>
+              )}
               <button
                 className="secondary-button"
                 disabled={busy}
@@ -421,9 +428,6 @@ export function CheckoutPage() {
                     Delete address
                   </ConfirmAction>
                 </>
-              )}
-              {addresses.length === 0 && (
-                <p className="field-hint">Add a delivery address to place your order.</p>
               )}
             </div>
             {isAddressFormOpen && (

@@ -147,8 +147,8 @@ class CustomerAddress(db.Model):
     )
     label = db.Column("Label", db.Unicode(50), nullable=False)
     address_text = db.Column("AddressText", db.Unicode(500), nullable=False)
-    latitude = db.Column("Latitude", db.Numeric(9, 6), nullable=False)
-    longitude = db.Column("Longitude", db.Numeric(9, 6), nullable=False)
+    latitude = db.Column("Latitude", db.Numeric(9, 6), nullable=True)
+    longitude = db.Column("Longitude", db.Numeric(9, 6), nullable=True)
     is_default = db.Column("IsDefault", db.Boolean, nullable=False, default=False)
     is_active = db.Column("IsActive", db.Boolean, nullable=False, default=True)
     created_at = db.Column(
@@ -373,8 +373,8 @@ class CustomerOrder(db.Model):
         nullable=False,
     )
     delivery_city_snapshot = db.Column("DeliveryCitySnapshot", db.Unicode(100), nullable=False)
-    delivery_latitude = db.Column("DeliveryLatitude", db.Numeric(9, 6), nullable=False)
-    delivery_longitude = db.Column("DeliveryLongitude", db.Numeric(9, 6), nullable=False)
+    delivery_latitude = db.Column("DeliveryLatitude", db.Numeric(9, 6), nullable=True)
+    delivery_longitude = db.Column("DeliveryLongitude", db.Numeric(9, 6), nullable=True)
     placed_at = db.Column(
         "PlacedAt",
         db.DateTime,

@@ -219,3 +219,21 @@ temporary limitations.
 - Reason: Google Maps address suggestions and the delivery map require server and browser API keys, which have not been provided.
 - Needed next step: Add GOOGLE_MAPS_SERVER_API_KEY and GOOGLE_MAPS_BROWSER_API_KEY, restart the backend, and verify live searches, including Multi Story Gandhi Nagar, Jaipur.
 - Workaround: OpenStreetMap address lookup remains available until Google Maps is configured.
+
+## Apply optional delivery coordinates migration 014
+
+- Status: open
+- Added: 2026-12-28
+- Affected area: Database, customer delivery addresses, orders
+- Reason: Saving addresses without coordinates requires migration 014.
+- Needed next step: Back up each database and apply database/migrations/014_optional_delivery_coordinates.sql after approval.
+- Workaround: Before migration, unresolved addresses use the city center if the city can be found. Addresses saved this way retain those approximate coordinates after migration.
+
+## Approximate locations for partially recognized addresses
+
+- Status: open
+- Added: 2026-12-28
+- Affected area: Customer delivery addresses, Saver batching, rider navigation
+- Reason: When only part of a written address is recognized, the locality coordinates are stored and may be approximate.
+- Needed next step: Consider recording location precision if more accurate batching is needed.
+- Workaround: Customers can optionally capture their device location or choose a Google Maps pin when configured.

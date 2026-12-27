@@ -834,6 +834,18 @@ h2 {
   margin: 0;
 }
 
+.address-actions-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.address-actions-empty > button {
+  box-sizing: border-box;
+  width: 100%;
+}
+
 .address-form {
   display: grid;
   gap: 9px;

@@ -1,4 +1,5 @@
 import json
+import re
 import threading
 import time
 from collections import OrderedDict
@@ -125,6 +126,38 @@ def _coordinates(results: list, city: str, state: str) -> tuple[Decimal, Decimal
     return None
 
 
+def partial_addresses(address: str, city: str, state: str) -> list[str]:
+    """Return shorter locality descriptions, such as 'Gandhi Nagar' from a building address."""
+    broad = {_normalize(city), _normalize(state), "india"}
+    candidates: list[str] = []
+    parts = [part.strip() for part in re.split(r"[,\n]", address) if part.strip()]
+    for part in reversed(parts):
+        if _normalize(part) in broad:
+            continue
+        words = part.split()
+        without_number = list(words)
+        while without_number and any(character.isdigit() for character in without_number[0]):
+            without_number.pop(0)
+        options = []
+        if without_number != words and without_number:
+            options.append(" ".join(without_number))
+        if len(words) > 2:
+            options.append(" ".join(words[-2:]))
+        if len(words) > 3:
+            options.append(" ".join(words[-3:]))
+        if len(parts) > 3:
+            options.append(part)
+        for option in options:
+            normalized = _normalize(option)
+            if (
+                normalized not in broad
+                and normalized != _normalize(address)
+                and all(_normalize(existing) != normalized for existing in candidates)
+            ):
+                candidates.append(option)
+    return candidates[:2]
+
+
 def geocode_address(address: str, city: str, state: str) -> tuple[Decimal, Decimal]:
     from .google_maps import google_geocode, google_maps_enabled
 
@@ -158,10 +191,71 @@ def geocode_address(address: str, city: str, state: str) -> tuple[Decimal, Decim
         if found is not None:
             break
 
+    if found is None:
+        tried = {_normalize(", ".join(parts[index:])) for index in range(min(len(parts), 3))}
+        for partial in partial_addresses(address, city, state):
+            if _normalize(partial) in tried:
+                continue
+            results = _request(url, ", ".join([partial, city, state]))
+            matching = [
+                item
+                for item in results
+                if isinstance(item, dict)
+                and _normalize(partial) in _normalize(item.get("display_name") or "")
+            ]
+            found = _coordinates(matching, city, state)
+            if found is not None:
+                break
+
     _cache[key] = (time.monotonic(), found)
     _cache.move_to_end(key)
     while len(_cache) > CACHE_LIMIT:
         _cache.popitem(last=False)
     if found is None:
         raise GeocodingError(NOT_FOUND_MESSAGE, 400)
+    return found
+
+
+def geocode_city(city: str, state: str) -> tuple[Decimal, Decimal] | None:
+    """Find a city center for databases that still require delivery coordinates."""
+    from .google_maps import google_city, google_maps_enabled
+
+    if google_maps_enabled():
+        return google_city(city, state)
+    url = str(current_app.config.get("GEOCODING_URL") or "").strip()
+    if not url:
+        return None
+    key = (url, _normalize(f"\ncity\n{city}\n{state}"))
+    cached = _cache.get(key)
+    if cached is not None and time.monotonic() - cached[0] < CACHE_SECONDS:
+        return cached[1]
+    found = None
+    for item in _request(url, ", ".join([city, state])):
+        if not isinstance(item, dict) or not isinstance(item.get("address"), dict):
+            continue
+        address = item["address"]
+        names = {_normalize(value) for value in address.values() if isinstance(value, str)}
+        names.add(_normalize(item.get("name") or ""))
+        returned_state = address.get("state")
+        if _normalize(city) not in names:
+            continue
+        if returned_state and _normalize(returned_state) != _normalize(state):
+            continue
+        try:
+            latitude = Decimal(str(item["lat"]))
+            longitude = Decimal(str(item["lon"]))
+        except (KeyError, InvalidOperation, ValueError):
+            continue
+        if (
+            latitude.is_finite()
+            and longitude.is_finite()
+            and -90 <= latitude <= 90
+            and -180 <= longitude <= 180
+        ):
+            found = latitude, longitude
+            break
+    _cache[key] = (time.monotonic(), found)
+    _cache.move_to_end(key)
+    while len(_cache) > CACHE_LIMIT:
+        _cache.popitem(last=False)
     return found

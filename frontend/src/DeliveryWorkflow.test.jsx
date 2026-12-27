@@ -216,9 +216,9 @@ describe('delivery workflow improvements', () => {
     fireEvent.change(screen.getByLabelText('Label'), { target: { value: 'Friend' } });
     fireEvent.change(screen.getByLabelText('Street address'), { target: { value: '4 Lake Road' } });
     expect(screen.getByRole('button', { name: 'Save address' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Save address' })).toHaveAccessibleDescription(
-      /OpenStreetMap will look up the address you entered/,
-    );
+    expect(
+      screen.queryByText(/OpenStreetMap will look up the address you entered/),
+    ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Use my delivery location' }));
     expect(
       screen.getByText('Your current device location will be used for this delivery.'),
@@ -229,7 +229,7 @@ describe('delivery workflow improvements', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Edit Friend address' }));
     expect(
       screen.getByText(
-        'Your previously saved delivery location will be kept unless you change the address or capture a new location.',
+        'Your saved delivery details will be kept unless you change the address or capture a new location.',
       ),
     ).toBeVisible();
     fireEvent.change(screen.getByLabelText('Label'), { target: { value: 'Family' } });
@@ -290,8 +290,11 @@ describe('delivery workflow improvements', () => {
     };
     fireEvent.click(screen.getByRole('button', { name: 'Save address' }));
     expect(
-      (await screen.findAllByText(/We could not find this delivery address/))[0],
+      await within(screen.getByRole('region', { name: 'Action messages' })).findByText(
+        /We could not find this delivery address/,
+      ),
     ).toBeVisible();
+    expect(screen.getAllByText(/We could not find this delivery address/)).toHaveLength(1);
     expect(screen.getByLabelText('Street address')).toHaveValue('4 Lake Road');
 
     fireEvent.click(screen.getByRole('button', { name: 'Use my delivery location' }));
@@ -320,6 +323,46 @@ describe('delivery workflow improvements', () => {
       expect(save.body).not.toHaveProperty('longitude');
       expect(save.body.addressText).toBe('4 Lake Road');
     }
+  });
+
+  it('allows saving a custom address after the device location fails', async () => {
+    const state = checkoutSetup({ addresses: [] });
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: {
+        getCurrentPosition: (success, failure) => failure({ code: 1 }),
+      },
+    });
+    const add = await screen.findByRole('button', { name: 'Add address' });
+    const prompt = screen.getByText('Add a delivery address to place your order.');
+    expect(prompt.nextElementSibling).toBe(add);
+    expect(add.parentElement).toHaveClass('address-actions-empty');
+
+    fireEvent.click(add);
+    fireEvent.change(screen.getByLabelText('Label'), { target: { value: '3-A-7' } });
+    fireEvent.change(screen.getByLabelText('Street address'), {
+      target: { value: 'Multi Story Gandhi Nagar' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Use my delivery location' }));
+    const message =
+      'Your current location could not be captured. You can still save the typed address.';
+    expect(
+      await within(screen.getByRole('region', { name: 'Action messages' })).findByText(message),
+    ).toBeVisible();
+    expect(screen.getAllByText(message)).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save address' }));
+    await waitFor(() => expect(screen.getByLabelText('Saved address')).toHaveValue('3'));
+    const save = state.calls.find(
+      (call) => call.url === '/api/customer/addresses' && call.method === 'POST',
+    );
+    expect(save.body).toMatchObject({
+      label: '3-A-7',
+      addressText: 'Multi Story Gandhi Nagar',
+      city: 'Jaipur',
+    });
+    expect(save.body).not.toHaveProperty('latitude');
+    expect(screen.getByRole('button', { name: 'Place COD order' })).toBeEnabled();
   });
 
   describe('Google Maps delivery addresses', () => {

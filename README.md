@@ -344,9 +344,8 @@ project with billing enabled, enable **Places API (New)**, **Geocoding API**, an
   this application, such as `http://localhost:5173/*` and
   `http://127.0.0.1:5173/*`. This key is sent to signed-in customers' browsers.
 Customers can select a suggestion while typing, drag the pin, or click the map
-to choose a delivery location. If saving a typed address fails to find its
-location, the map opens so the customer can place a pin. Restart the backend
-after changing these settings.
+to choose a delivery location, or save the address as they wrote it. Restart the
+backend after changing these settings.
 
 ### OpenStreetMap
 
@@ -365,9 +364,13 @@ second within each backend process. For multiple backend workers or production
 traffic, use a self-hosted service or another provider and follow the
 [Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/).
 If the full address is not found, the lookup can fall back to the remaining
-comma-separated parts, such as the street or nearby landmark. The saved address
-text remains unchanged. If no suitable location is found, the address is not
-saved. Address data © OpenStreetMap contributors.
+comma-separated parts or words, such as the street or nearby locality. The saved
+address text remains unchanged. If no suitable location is found or the lookup
+service is unavailable, the address is still saved without coordinates after
+applying `database/migrations/014_optional_delivery_coordinates.sql`. The rider
+delivers to the written address, and Saver orders without coordinates are placed
+in separate trips. Before that migration, an unresolved address uses the city
+center if the city can be found. Address data © OpenStreetMap contributors.
 
 ## Password reset, notifications, and online payments
 

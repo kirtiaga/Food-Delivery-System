@@ -80,6 +80,9 @@ async function request(path, requestOptions = {}) {
     return result;
   } catch (error) {
     tracking?.failure(error);
+    if (tracking && error && typeof error === 'object' && error.name !== 'AbortError') {
+      error.notified = true;
+    }
     throw error;
   }
 }

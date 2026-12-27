@@ -5,6 +5,7 @@ import {
   getCustomerAddresses,
   updateCustomerAddress,
 } from './api.js';
+import { showFeedback } from './feedback.js';
 
 function sameCity(address, restaurant) {
   const normalize = (value) =>
@@ -16,6 +17,16 @@ function sameCity(address, restaurant) {
     return normalize(address.stateProvince) === normalize(restaurant.stateProvince);
   }
   return true;
+}
+
+function showAddressError(error) {
+  if (!error?.notified) {
+    showFeedback(
+      'error',
+      'Address request failed',
+      error?.message || 'Something went wrong. Please try again.',
+    );
+  }
 }
 
 const EMPTY_ADDRESS_FORM = { label: '', addressText: '', city: '', stateProvince: '' };
@@ -107,8 +118,10 @@ export function useAddressBook({ cart, selectedCity, setBusy, setError }) {
   function captureLocation() {
     setError('');
     if (!navigator.geolocation) {
-      setError(
-        'This browser cannot capture a location. Save the address to look up the typed address.',
+      showFeedback(
+        'error',
+        'Location unavailable',
+        'This browser cannot capture a location. You can still save the typed address.',
       );
       return;
     }
@@ -123,7 +136,9 @@ export function useAddressBook({ cart, selectedCity, setBusy, setError }) {
       },
       () => {
         if (requestId === locationRequest.current) {
-          setError(
+          showFeedback(
+            'error',
+            'Location unavailable',
             'Your current location could not be captured. You can still save the typed address.',
           );
         }
@@ -140,6 +155,7 @@ export function useAddressBook({ cart, selectedCity, setBusy, setError }) {
   }
 
   function openNewAddress() {
+    setError('');
     setEditingAddressId(null);
     setForm({
       ...EMPTY_ADDRESS_FORM,
@@ -183,6 +199,7 @@ export function useAddressBook({ cart, selectedCity, setBusy, setError }) {
     event.preventDefault();
     const editing = addresses.find((address) => address.id === editingAddressId);
     setBusy(true);
+    setError('');
     try {
       const payload = {
         ...form,
@@ -202,7 +219,7 @@ export function useAddressBook({ cart, selectedCity, setBusy, setError }) {
       closeAddressForm();
       setError('');
     } catch (saveError) {
-      setError(saveError.message);
+      showAddressError(saveError);
       if (
         [
           'We could not find this delivery address. Select a suggestion or choose a location on the map.',
@@ -224,7 +241,7 @@ export function useAddressBook({ cart, selectedCity, setBusy, setError }) {
       await refreshAddresses(null);
       if (editingAddressId === address.id) closeAddressForm();
     } catch (removeError) {
-      setError(removeError.message);
+      showAddressError(removeError);
     } finally {
       setBusy(false);
     }
@@ -243,7 +260,7 @@ export function useAddressBook({ cart, selectedCity, setBusy, setError }) {
       });
       await refreshAddresses(address.id);
     } catch (defaultError) {
-      setError(defaultError.message);
+      showAddressError(defaultError);
     } finally {
       setBusy(false);
     }

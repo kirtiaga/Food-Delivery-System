@@ -245,9 +245,19 @@ def test_place_search_fallback_and_city_center_for_map(app, client, google):
             "types": ["premise"],
         }
     ]
-    failed = _post(client, "/api/customer/addresses", json={**PAYLOAD, "label": "Other"})
-    assert failed.status_code == 400
-    assert failed.json["error"] == google_maps.GOOGLE_NOT_FOUND_MESSAGE
+    custom = _post(client, "/api/customer/addresses", json={**PAYLOAD, "label": "Other"})
+    assert custom.status_code == 201, custom.json
+    with client.application.app_context():
+        address = db.session.get(CustomerAddress, custom.json["address"]["id"])
+        assert address.address_text == PAYLOAD["addressText"]
+        assert (address.latitude, address.longitude) == (None, None)
+    custom_location = _post(
+        client,
+        "/api/customer/maps/locate",
+        json={**PAYLOAD, "addressId": custom.json["address"]["id"]},
+    )
+    assert custom_location.status_code == 200
+    assert custom_location.json["saved"] is False
 
     located = _post(client, "/api/customer/maps/locate", json=PAYLOAD)
     assert located.status_code == 200
@@ -292,7 +302,10 @@ def test_validation_authorization_and_failures(app, client, google):
 
     google["status"] = "REQUEST_DENIED"
     denied_key = _post(client, "/api/customer/addresses", json=PAYLOAD)
-    assert denied_key.status_code == 503
+    assert denied_key.status_code == 201
+    with client.application.app_context():
+        address = db.session.get(CustomerAddress, denied_key.json["address"]["id"])
+        assert (address.latitude, address.longitude) == (None, None)
 
     google["status"] = None
     google["error"] = True

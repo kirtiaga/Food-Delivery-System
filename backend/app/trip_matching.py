@@ -104,11 +104,13 @@ def _add_to_trip(
 def find_saver_trip(
     *,
     restaurant_id: int,
-    latitude: Decimal,
-    longitude: Decimal,
+    latitude: Decimal | None,
+    longitude: Decimal | None,
     now: datetime,
     lock: bool = True,
 ) -> tuple[DeliveryTrip, int] | None:
+    if latitude is None or longitude is None:
+        return None
     query = (
         db.select(DeliveryTrip)
         .where(

@@ -26,6 +26,7 @@ sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\011_rider_single_active_trip.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\012_account_notifications_payments.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\013_rider_verification_review_history.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\014_optional_delivery_coordinates.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\001_demo_data.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\002_indian_state_restaurants.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\003_indian_capitals_and_major_cities.sql
@@ -124,6 +125,11 @@ application version. It preserves existing accounts and their approval statuses.
 Previously reviewed accounts remain visible in the approved and rejected lists,
 without a recorded reviewer or review date. The migration is transactional and
 skips safely if already applied.
+
+Migration 014 allows customer addresses and orders to have no coordinates when
+the customer saves a written address that cannot be located. Apply it after 013.
+It preserves existing coordinates, is transactional, and skips safely if already
+applied.
 
 Migration 006 is required by the customer APIs under `/api/customer`: address
 list/create/update/deactivate, persistent cart read/add/update/remove/clear,

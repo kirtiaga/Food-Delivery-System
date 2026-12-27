@@ -39,9 +39,6 @@ def test_address_update_preserves_location_only_for_unchanged_address(app, clien
 
     monkeypatch.setattr("backend.app.customer_addresses.geocode_address", not_found)
     changed = {**payload, "addressText": "99 Different Road"}
-    response = client.put(path, json=changed, headers=_csrf_headers(client))
-    assert response.status_code == 400
-
     partial = {**payload, "latitude": 10}
     response = client.put(path, json=partial, headers=_csrf_headers(client))
     assert response.status_code == 400
@@ -50,6 +47,13 @@ def test_address_update_preserves_location_only_for_unchanged_address(app, clien
         address = db.session.get(CustomerAddress, address_id)
         assert (address.latitude, address.longitude) == coordinates
         assert address.address_text == original["addressText"]
+
+    response = client.put(path, json=changed, headers=_csrf_headers(client))
+    assert response.status_code == 200, response.json
+    with app.app_context():
+        address = db.session.get(CustomerAddress, address_id)
+        assert (address.latitude, address.longitude) == (None, None)
+        assert address.address_text == "99 Different Road"
 
     response = client.put(
         path,

@@ -114,3 +114,11 @@ Each dated entry is stored as a separate file under `changes/YYYY-MM-DD/`.
 - [20:16 +05:30 - Add email notifications](changes/2026-12-27/2016-add-email-notifications.md)
 - [22:55 +05:30 - Geocode typed delivery addresses](changes/2026-12-27/2255-geocode-typed-delivery-addresses.md)
 - [23:48 +05:30 - Google Maps delivery address selection](changes/2026-12-27/2348-google-maps-delivery-address.md)
+
+### 2026-12-28
+
+- [00:23 +05:30 - Delete requested restaurant account](changes/2026-12-28/0023-delete-requested-restaurant-account.md)
+
+### 2026-12-28
+
+- [00:18 +05:30 - Flexible delivery addresses](changes/2026-12-28/0018-flexible-delivery-addresses.md)

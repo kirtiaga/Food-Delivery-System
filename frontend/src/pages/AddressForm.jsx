@@ -204,6 +204,19 @@ export function AddressForm({
 
   const disabled = busy || pending;
   const displayedLocation = location;
+  let locationHint = '';
+  if (location) {
+    locationHint =
+      locationSource === 'map'
+        ? 'The pin on the map will be used for this delivery. You can add your house or flat number to the street address.'
+        : 'Your current device location will be used for this delivery.';
+  } else if (editingAddressId !== null && !editingLocationChanged) {
+    locationHint =
+      'Your saved delivery details will be kept unless you change the address or capture a new location.';
+  } else if (maps) {
+    locationHint =
+      'Select a Google Maps suggestion, choose a location on the map, or save to let Google Maps look up the address you entered.';
+  }
 
   return (
     <form
@@ -231,6 +244,7 @@ export function AddressForm({
       <input
         id="address-text"
         maxLength="500"
+        placeholder="House or flat number, building, street, or landmark"
         onChange={(event) => updateForm('addressText', event.target.value)}
         onKeyDown={onAddressKeyDown}
         required
@@ -302,28 +316,11 @@ export function AddressForm({
         required
         value={form.stateProvince}
       />
-      <p className="field-hint" id="address-location-hint">
-        {location ? (
-          locationSource === 'map' ? (
-            'The pin on the map will be used for this delivery. You can add your house or flat number to the street address.'
-          ) : (
-            'Your current device location will be used for this delivery.'
-          )
-        ) : editingAddressId !== null && !editingLocationChanged ? (
-          'Your previously saved delivery location will be kept unless you change the address or capture a new location.'
-        ) : maps ? (
-          'Select a Google Maps suggestion, choose a location on the map, or save to let Google Maps look up the address you entered.'
-        ) : (
-          <>
-            When you save, OpenStreetMap will look up the address you entered. Include a street name
-            or nearby landmark. Address data ©{' '}
-            <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
-              OpenStreetMap contributors
-            </a>
-            {'.'}
-          </>
-        )}
-      </p>
+      {locationHint && (
+        <p className="field-hint" id="address-location-hint">
+          {locationHint}
+        </p>
+      )}
       {searchError && (
         <p className="address-search-error" role="alert">
           {searchError}
@@ -377,7 +374,7 @@ export function AddressForm({
       )}
       <button
         className="secondary-button"
-        aria-describedby="address-location-hint"
+        aria-describedby={locationHint ? 'address-location-hint' : undefined}
         disabled={disabled}
         type="submit"
       >

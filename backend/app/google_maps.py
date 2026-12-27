@@ -211,7 +211,28 @@ def google_geocode(address: str, city: str, state: str) -> tuple[Decimal, Decima
             components = _components(place.get("addressComponents"))
             if point and _specific(place.get("types")) and _matches(components, city, state):
                 return point
+    from .geocoding import partial_addresses
+
+    for partial in partial_addresses(address, city, state):
+        for result in _geocode(", ".join([partial, city, state])):
+            components = _components(result.get("address_components"))
+            point = _geocode_point(result)
+            if (
+                point
+                and _specific(result.get("types"))
+                and _matches(components, city, state)
+                and _normalize(partial) in _normalize(result.get("formatted_address"))
+            ):
+                return point
     raise GeocodingError(GOOGLE_NOT_FOUND_MESSAGE, 400)
+
+
+def google_city(city: str, state: str) -> tuple[Decimal, Decimal] | None:
+    for result in _geocode(", ".join([city, state])):
+        point = _geocode_point(result)
+        if point and _matches(_components(result.get("address_components")), city, state):
+            return point
+    return None
 
 
 def _text(payload: dict, name: str, maximum: int, *, required: bool = True) -> str | None:
@@ -462,6 +483,8 @@ def locate(customer: User):
         saved_city = db.session.get(City, address.city_id)
         if (
             saved_city is not None
+            and address.latitude is not None
+            and address.longitude is not None
             and address_text == address.address_text
             and _normalize(city) == _normalize(saved_city.name)
             and _normalize(state) == _normalize(saved_city.state_province)

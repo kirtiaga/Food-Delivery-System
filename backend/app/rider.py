@@ -70,7 +70,12 @@ def _release_finished_trips_and_get_active(user_id: int) -> tuple[DeliveryTrip |
 
 
 def _distance_from_anchor(trip: DeliveryTrip, order: CustomerOrder) -> float:
-    if trip.anchor_latitude is None or trip.anchor_longitude is None:
+    if (
+        trip.anchor_latitude is None
+        or trip.anchor_longitude is None
+        or order.delivery_latitude is None
+        or order.delivery_longitude is None
+    ):
         return float(order.id)
     latitude_one = radians(float(trip.anchor_latitude))
     latitude_two = radians(float(order.delivery_latitude))
@@ -123,8 +128,16 @@ def _trip_payload(
                 "status": order.order_status,
                 "deliveryAddress": order.delivery_address_snapshot,
                 "deliveryCity": order.delivery_city_snapshot,
-                "latitude": f"{order.delivery_latitude:.6f}",
-                "longitude": f"{order.delivery_longitude:.6f}",
+                "latitude": (
+                    f"{order.delivery_latitude:.6f}"
+                    if order.delivery_latitude is not None
+                    else None
+                ),
+                "longitude": (
+                    f"{order.delivery_longitude:.6f}"
+                    if order.delivery_longitude is not None
+                    else None
+                ),
                 "grandTotal": f"{order.grand_total:.2f}",
                 "paymentMethod": (
                     payments[order.id].payment_method if order.id in payments else None

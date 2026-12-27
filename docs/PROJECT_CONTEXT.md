@@ -286,7 +286,11 @@ Requirements:
   When Google Maps is configured, customers can select address suggestions and
   move a pin on the map, and the backend uses Google Maps to look up typed
   addresses. Otherwise, the backend uses the configured OpenStreetMap Nominatim
-  service. Browser geolocation is optional.
+  service. Browser geolocation is optional. Customers can save any valid written
+  address even if its map location cannot be found or the lookup service is
+  unavailable. With migration 014, such addresses and their orders have no
+  coordinates; riders use the written address, and these Saver orders are not
+  batched with other orders.
 - Riders have a local delivery-location diagram and can copy the next address.
   Google Maps receives a destination only after the rider explicitly confirms.
 - Menu item names are unique among active items of the same restaurant.

@@ -1162,3 +1162,17 @@ and Stripe to enable those optional features.
 **Consequences:** Google Maps requires API keys and a Google Cloud billing account. Address searches are sent to Google. No database migration is required.
 
 **Supersedes:** 2026-12-27 - Look up typed delivery addresses with OpenStreetMap, as the primary provider when Google Maps is configured.
+
+## 2026-12-28 - Save written delivery addresses without requiring a map location
+
+**Context:** Customers could not save addresses that the map service did not recognize, and Google Maps API keys are not configured.
+
+**Decision:** Accept valid written delivery addresses even when lookup fails. Try shorter locality searches first. With migration 014, store no coordinates if the address remains unresolved. Before migration, use the city center if available. Show address errors only in popups and remove the OpenStreetMap hint from the form.
+
+**Reason:** The user wants customers to add addresses according to their convenience.
+
+**Alternatives rejected:** Requiring Google Maps keys or a map pin would continue to block customers. Always storing city centers would make rider navigation and Saver batching inaccurate.
+
+**Consequences:** Riders use the written address when coordinates are missing. Orders without coordinates are delivered in separate trips. Partial locality matches remain approximate.
+
+**Supersedes:** Earlier address lookup decisions regarding rejection of addresses that cannot be located and disclosure of OpenStreetMap in the address form.
