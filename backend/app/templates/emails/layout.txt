@@ -1,0 +1,9 @@
+{% if user_name %}Hello {{ user_name }},{% else %}Hello,{% endif %}
+
+{% block content %}{% for paragraph in paragraphs %}
+{{ paragraph }}
+{% endfor %}{% endblock %}
+{% if action_url %}
+
+{{ action_label }}: {{ action_url }}
+{% endif %}

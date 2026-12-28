@@ -1,0 +1,51 @@
+{% extends "layout.html" %}
+{% block content %}
+<p style="margin:0 0 16px 0;">{{ intro }}</p>
+{% if summary %}
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 16px 0;border:1px solid #e8ecef;border-radius:12px;">
+  <tr>
+    <td style="padding:14px 16px;border-bottom:1px solid #e8ecef;font-weight:700;">
+      {{ summary.restaurant }}
+    </td>
+  </tr>
+  {% for item in summary.line_items %}
+  <tr>
+    <td style="padding:10px 16px;border-bottom:1px solid #e8ecef;">
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+        <tr>
+          <td>{{ item.quantity }} x {{ item.name }}</td>
+          <td align="right" style="white-space:nowrap;padding-left:12px;">INR {{ item.line_total }}</td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+  {% endfor %}
+  <tr>
+    <td style="padding:10px 16px;border-bottom:1px solid #e8ecef;">
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+        <tr>
+          <td>{{ summary.delivery_label }}</td>
+          <td align="right" style="white-space:nowrap;padding-left:12px;">INR {{ summary.delivery_fee }}</td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+  <tr>
+    <td style="padding:12px 16px;font-weight:700;">
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+        <tr>
+          <td>Total</td>
+          <td align="right" style="white-space:nowrap;padding-left:12px;">INR {{ summary.total }}</td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+{% endif %}
+{% if payment %}
+<p style="margin:0 0 16px 0;">{{ payment }}</p>
+{% endif %}
+{% if closing %}
+<p style="margin:0 0 16px 0;">{{ closing }}</p>
+{% endif %}
+{% endblock %}

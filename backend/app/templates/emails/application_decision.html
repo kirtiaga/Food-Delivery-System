@@ -1,0 +1,20 @@
+{% extends "layout.html" %}
+{% block content %}
+{% if approved %}
+<p style="margin:0 0 16px 0;padding:12px 14px;border-radius:12px;background-color:#e7f6f1;color:#087c62;font-weight:700;">
+  Application approved
+</p>
+<p style="margin:0 0 16px 0;">Your {{ kind }} application has been approved. You can now sign in and use your account.</p>
+{% else %}
+<p style="margin:0 0 16px 0;padding:12px 14px;border-radius:12px;background-color:#fdecec;color:#b42318;font-weight:700;">
+  Application not approved
+</p>
+<p style="margin:0 0 16px 0;">Your {{ kind }} application was not approved.</p>
+{% if reason %}
+<p style="margin:0 0 16px 0;padding:12px 14px;border-radius:12px;background-color:#f5f7fb;">
+  <strong>Reason:</strong> {{ reason }}
+</p>
+{% endif %}
+<p style="margin:0 0 16px 0;">{{ next_step }}</p>
+{% endif %}
+{% endblock %}

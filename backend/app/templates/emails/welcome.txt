@@ -1,0 +1,6 @@
+{% extends "layout.txt" %}
+{% block content %}
+Welcome to Food Delivery.
+
+Your account has been created. You can now browse restaurants and order food.
+{% endblock %}

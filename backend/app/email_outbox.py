@@ -4,11 +4,11 @@ import logging
 import smtplib
 import uuid
 from datetime import timedelta
-from email.message import EmailMessage
 
 from sqlalchemy import and_, delete, or_, update
 from sqlalchemy.orm import Session
 
+from .email_templates import build_email_message, pack_bodies, unpack_bodies
 from .extensions import db
 from .models import EmailOutbox
 from .time_utils import utc_now
@@ -26,7 +26,7 @@ def save_emails(session: Session, emails: list) -> list[EmailOutbox]:
         EmailOutbox(
             recipient=email.recipient,
             subject=email.subject[:500],
-            body=email.body,
+            body=pack_bodies(email.body, email.html_body),
             status="PENDING",
             attempts=0,
             created_at=now,
@@ -153,11 +153,14 @@ def deliver_outbox(engine, settings: dict, email_ids: list[int] | None = None) -
                 connection = smtp_connection(settings)
                 server = connection.__enter__()
             try:
-                message = EmailMessage()
-                message["Subject"] = current["subject"]
-                message["From"] = settings["sender"]
-                message["To"] = current["recipient"]
-                message.set_content(current["body"])
+                text, html = unpack_bodies(current["body"])
+                message = build_email_message(
+                    sender=settings["sender"],
+                    recipient=current["recipient"],
+                    subject=current["subject"],
+                    body=text,
+                    html=html,
+                )
                 server.send_message(message)
             except smtplib.SMTPServerDisconnected:
                 raise

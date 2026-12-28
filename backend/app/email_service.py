@@ -12,6 +12,7 @@ from sqlalchemy import event, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from .email_templates import render_email
 from .models import CustomerOrder, OrderItem, Payment, Restaurant, User
 
 PENDING_EMAILS = "pending_notification_emails"
@@ -22,6 +23,7 @@ class Email:
     recipient: str
     subject: str
     body: str
+    html_body: str | None = None
 
 
 def smtp_settings() -> dict | None:
@@ -82,15 +84,18 @@ def notification_emails_enabled() -> bool:
     return has_app_context() and smtp_settings() is not None
 
 
-def _message(user: User, subject: str, paragraphs: list[str], path: str = "/") -> Email:
-    body = "\n\n".join(
-        [f"Hello {user.full_name},", *paragraphs, f"Open Food Delivery: {frontend_url()}{path}"]
+def _email(user: User, subject: str, template: str, path: str = "/", **context) -> Email:
+    subject = " ".join(subject.splitlines())
+    body, html = render_email(
+        template,
+        subject=subject,
+        preview=context.pop("preview", subject),
+        user_name=user.full_name,
+        action_url=f"{frontend_url()}{path}",
+        action_label=context.pop("action_label", "Open Food Delivery"),
+        **context,
     )
-    return Email(
-        recipient=user.email,
-        subject=" ".join(subject.splitlines()),
-        body=body + "\n",
-    )
+    return Email(recipient=user.email, subject=subject, body=body, html_body=html)
 
 
 def _enqueue(session: Session, builder: Callable[[Session], list[Email]]) -> None:
@@ -102,23 +107,23 @@ def queue_registration_email(session: Session, user: User) -> None:
     if not notification_emails_enabled():
         return
     if user.role == "RIDER":
-        subject = "Your Food Delivery rider application was received"
-        paragraphs = [
-            "Your rider application is awaiting admin approval.",
-            "Sign in to upload and submit your verification documents.",
-        ]
+        email = _email(
+            user,
+            "Your Food Delivery rider application was received",
+            "application_received",
+            kind="rider",
+            next_step="Sign in to upload and submit your verification documents.",
+        )
     elif user.role == "RESTAURANT":
-        subject = "Your Food Delivery restaurant application was received"
-        paragraphs = [
-            "Your restaurant application is awaiting admin approval.",
-            "We will email you when an administrator reviews your application.",
-        ]
+        email = _email(
+            user,
+            "Your Food Delivery restaurant application was received",
+            "application_received",
+            kind="restaurant",
+            next_step="We will email you when an administrator reviews your application.",
+        )
     else:
-        subject = "Welcome to Food Delivery"
-        paragraphs = [
-            "Your account has been created. You can now browse restaurants and order food."
-        ]
-    email = _message(user, subject, paragraphs)
+        email = _email(user, "Welcome to Food Delivery", "welcome")
     _enqueue(session, lambda _: [email])
 
 
@@ -129,24 +134,33 @@ def queue_application_decision_email(
         return
     kind = "rider" if user.role == "RIDER" else "restaurant"
     if approved:
-        subject = f"Your Food Delivery {kind} application was approved"
-        paragraphs = [
-            f"Your {kind} application has been approved. You can now sign in and use your account."
-        ]
+        email = _email(
+            user,
+            f"Your Food Delivery {kind} application was approved",
+            "application_decision",
+            kind=kind,
+            approved=True,
+            reason=None,
+            next_step=None,
+        )
     else:
-        subject = f"Your Food Delivery {kind} application was rejected"
-        paragraphs = [f"Your {kind} application was not approved."]
-        if reason:
-            paragraphs.append(f"Reason: {reason}")
-        if user.role == "RIDER":
-            paragraphs.append("Sign in to reopen your application and submit updated documents.")
-        else:
-            paragraphs.append("You can register again with the same email address to reapply.")
-    email = _message(user, subject, paragraphs)
+        email = _email(
+            user,
+            f"Your Food Delivery {kind} application was rejected",
+            "application_decision",
+            kind=kind,
+            approved=False,
+            reason=reason,
+            next_step=(
+                "Sign in to reopen your application and submit updated documents."
+                if user.role == "RIDER"
+                else "You can register again with the same email address to reapply."
+            ),
+        )
     _enqueue(session, lambda _: [email])
 
 
-def _order_summary(session: Session, order: CustomerOrder) -> str:
+def _order_summary(session: Session, order: CustomerOrder) -> dict:
     restaurant = session.execute(
         select(Restaurant.name).where(Restaurant.id == order.restaurant_id)
     ).scalar_one()
@@ -155,19 +169,23 @@ def _order_summary(session: Session, order: CustomerOrder) -> str:
         .where(OrderItem.order_id == order.id)
         .order_by(OrderItem.id)
     ).all()
-    lines = [f"Restaurant: {restaurant}", "Items:"]
-    for name, quantity, price in items:
-        lines.append(f"- {quantity} x {name}: INR {quantity * price:.2f}")
     delivery = "Saver" if order.delivery_type == "SAVER" else "Express"
-    lines.append(f"Delivery ({delivery}): INR {order.delivery_fee:.2f}")
     total = (
         order.subtotal_amount
         + order.delivery_fee
         + (order.tax_amount or 0)
         - (order.discount_amount or 0)
     )
-    lines.append(f"Total: INR {total:.2f}")
-    return "\n".join(lines)
+    return {
+        "restaurant": restaurant,
+        "line_items": [
+            {"name": name, "quantity": quantity, "line_total": f"{quantity * price:.2f}"}
+            for name, quantity, price in items
+        ],
+        "delivery_label": f"Delivery ({delivery})",
+        "delivery_fee": f"{order.delivery_fee:.2f}",
+        "total": f"{total:.2f}",
+    }
 
 
 def _payment_description(session: Session, order_id: int) -> str | None:
@@ -212,28 +230,34 @@ def _build_order_emails(
         if not user.is_active or user.approval_status != "APPROVED":
             continue
         is_customer = user.id == order.customer_user_id
-        paragraphs = [f"Order {order.order_number} {description}."]
+        intro = f"Order {order.order_number} {description}."
+        closing = None
+        order_summary = None
+        order_payment = None
         if is_customer:
-            paragraphs = [f"Your order {order.order_number} {description}."]
+            intro = f"Your order {order.order_number} {description}."
             if status == "ASSIGNED":
-                paragraphs = [f"A rider has been assigned to your order {order.order_number}."]
+                intro = f"A rider has been assigned to your order {order.order_number}."
             if status in {"PLACED", "DELIVERED", "CANCELLED"}:
                 if summary is None:
                     summary = _order_summary(session, order)
                     payment = _payment_description(session, order.id)
-                paragraphs.append(summary)
-                if payment:
-                    paragraphs.append(payment)
+                order_summary = summary
+                order_payment = payment
             if status == "DELIVERED":
-                paragraphs.append("Thank you for ordering with Food Delivery.")
+                closing = "Thank you for ordering with Food Delivery."
         elif status == "ASSIGNED":
-            paragraphs = [f"A rider has been assigned to order {order.order_number}."]
+            intro = f"A rider has been assigned to order {order.order_number}."
         emails.append(
-            _message(
+            _email(
                 user,
                 f"Food Delivery: order {order.order_number} {description}",
-                paragraphs,
+                "order_update",
                 f"/orders/{order.id}" if is_customer else "/",
+                intro=intro,
+                summary=order_summary,
+                payment=order_payment,
+                closing=closing,
             )
         )
     return emails

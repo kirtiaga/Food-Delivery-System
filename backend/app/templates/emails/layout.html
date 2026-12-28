@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="x-ua-compatible" content="ie=edge" />
+    <title>{{ subject }}</title>
+  </head>
+  <body style="margin:0;padding:0;background-color:#f5f7fb;">
+    {% if preview %}
+    <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">
+      {{ preview }}
+    </div>
+    {% endif %}
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f5f7fb;">
+      <tr>
+        <td align="center" style="padding:24px 12px;">
+          <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #e8ecef;border-radius:20px;overflow:hidden;">
+            <tr>
+              <td style="padding:28px 32px 20px 32px;border-bottom:1px solid #e8ecef;">
+                <table role="presentation" cellspacing="0" cellpadding="0">
+                  <tr>
+                    <td style="width:44px;height:44px;border-radius:14px;background-color:#087c62;color:#ffffff;font-family:'Segoe UI',Arial,sans-serif;font-size:15px;font-weight:800;text-align:center;line-height:44px;">
+                      FD
+                    </td>
+                    <td style="padding-left:12px;font-family:'Segoe UI',Arial,sans-serif;font-size:18px;font-weight:700;color:#172d28;">
+                      Food Delivery
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:28px 32px;font-family:'Segoe UI',Arial,sans-serif;font-size:16px;line-height:1.55;color:#172d28;">
+                {% if user_name %}
+                <p style="margin:0 0 16px 0;">Hello {{ user_name }},</p>
+                {% endif %}
+                {% block content %}
+                {% for paragraph in paragraphs %}
+                <p style="margin:0 0 16px 0;white-space:pre-wrap;">{{ paragraph }}</p>
+                {% endfor %}
+                {% endblock %}
+                {% if action_url %}
+                <table role="presentation" cellspacing="0" cellpadding="0" style="margin:24px 0 8px 0;">
+                  <tr>
+                    <td style="border-radius:12px;background-color:#087c62;">
+                      <a href="{{ action_url }}" style="display:inline-block;padding:12px 20px;font-family:'Segoe UI',Arial,sans-serif;font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;">
+                        {{ action_label }}
+                      </a>
+                    </td>
+                  </tr>
+                </table>
+                <p style="margin:12px 0 0 0;font-size:13px;color:#5b6b66;word-break:break-all;">
+                  Or open this link: <a href="{{ action_url }}" style="color:#066e56;font-weight:700;">{{ action_url }}</a>
+                </p>
+                {% endif %}
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:18px 32px 24px 32px;border-top:1px solid #e8ecef;font-family:'Segoe UI',Arial,sans-serif;font-size:12px;line-height:1.5;color:#5b6b66;">
+                You received this email because of activity on your Food Delivery account.
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

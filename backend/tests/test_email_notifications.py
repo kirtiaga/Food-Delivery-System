@@ -36,6 +36,18 @@ def received(messages, recipient):
     return [message for message in messages if message["To"] == recipient]
 
 
+def email_text(message):
+    part = message.get_body(preferencelist=("plain",))
+    assert part is not None
+    return part.get_content()
+
+
+def email_html(message):
+    part = message.get_body(preferencelist=("html",))
+    assert part is not None
+    return part.get_content()
+
+
 def registration(role, email):
     payload = {
         "fullName": "New User",
@@ -67,13 +79,19 @@ def test_registration_sends_role_specific_email_once(app, smtp, role):
     message = messages[0]
     assert message["To"] == "new@example.test"
     assert message["From"] == "noreply@example.test"
-    body = message.get_content()
+    body = email_text(message)
+    html = email_html(message)
     assert "Hello New User," in body
     assert verification.PASSWORD not in body
+    assert verification.PASSWORD not in html
+    assert "Food Delivery" in html
+    assert "#087c62" in html
     if role == "CUSTOMER":
         assert message["Subject"] == "Welcome to Food Delivery"
+        assert "browse restaurants" in html
     else:
         assert "awaiting admin approval" in body
+        assert "awaiting admin approval" in html
     if role == "RIDER":
         assert "verification documents" in body
 
@@ -112,7 +130,9 @@ def test_restaurant_receives_application_decision(app, smtp, decision):
     expected = "approved" if decision == "APPROVE" else "rejected"
     assert messages[0]["Subject"].endswith(expected)
     if decision == "REJECT":
-        assert "Reason: Review note" in messages[0].get_content()
+        assert "Reason: Review note" in email_text(messages[0])
+        assert "Reason:" in email_html(messages[0])
+        assert "Review note" in email_html(messages[0])
 
     assert verification.decide(admin, user_id, decision).status_code == 409
     assert len(messages) == 1
@@ -120,7 +140,7 @@ def test_restaurant_receives_application_decision(app, smtp, decision):
     if decision == "REJECT":
         assert applicant.post("/api/auth/register", json=payload).status_code == 202
         assert len(messages) == 2
-        assert "awaiting admin approval" in messages[-1].get_content()
+        assert "awaiting admin approval" in email_text(messages[-1])
 
 
 @pytest.mark.parametrize("decision", ["APPROVE", "REJECT"])
@@ -147,7 +167,8 @@ def test_rider_receives_application_decision_without_identity_details(app, smtp,
     assert messages[0]["To"] == "rider@example.test"
     assert "rider application" in messages[0]["Subject"]
     assert messages[0]["Subject"].endswith("approved" if decision == "APPROVE" else "rejected")
-    assert "Asha Identity" not in messages[0].get_content()
+    assert "Asha Identity" not in email_text(messages[0])
+    assert "Asha Identity" not in email_html(messages[0])
 
 
 def test_order_lifecycle_emails_customer_through_delivery(world, smtp):
@@ -179,19 +200,25 @@ def test_order_lifecycle_emails_customer_through_delivery(world, smtp):
         "has been delivered",
     ]
     for message, text in zip(customer, expected, strict=True):
-        body = message.get_content()
+        body = email_text(message)
+        html = email_html(message)
         assert text in body
+        assert text in html
         assert f"https://food.example.test/orders/{order_id}" in body
+        assert f"https://food.example.test/orders/{order_id}" in html
         assert "12 Home Road" not in body
-    assert "Paneer Bowl" in customer[0].get_content()
-    assert "Total: INR" in customer[0].get_content()
-    assert "to be paid on delivery" in customer[0].get_content()
-    assert "paid." in customer[-1].get_content()
+        assert "12 Home Road" not in html
+    assert "Paneer Bowl" in email_text(customer[0])
+    assert "Paneer Bowl" in email_html(customer[0])
+    assert "Total: INR" in email_text(customer[0])
+    assert "INR" in email_html(customer[0])
+    assert "to be paid on delivery" in email_text(customer[0])
+    assert "paid." in email_text(customer[-1])
 
     assert len(received(messages, "restaurant@example.test")) == 1
     rider = received(messages, "rider@example.test")
     assert len(rider) == 1
-    assert "rider has been assigned" in rider[0].get_content()
+    assert "rider has been assigned" in email_text(rider[0])
 
     count = len(messages)
     repeated = send(world["rider"], "POST", f"/api/trips/{trip_id}/deliver", {"orderId": order_id})
@@ -216,7 +243,7 @@ def test_cancellation_and_rejection_send_emails(world, smtp, actor):
     assert response.status_code == 200, response.json
     customer = received(messages, "customer@example.test")
     assert len(customer) == 1
-    body = customer[0].get_content()
+    body = email_text(customer[0])
     assert (
         "has been cancelled" if actor == "customer" else "was rejected by the restaurant"
     ) in body
@@ -241,7 +268,7 @@ def test_saver_batch_sends_email_for_each_order(world, smtp):
     customer = received(messages, "customer@example.test")
     assert len(customer) == 2
     assert {f"/orders/{first}", f"/orders/{second}"} == {
-        message.get_content().strip().split("https://food.example.test")[-1] for message in customer
+        email_text(message).strip().split("https://food.example.test")[-1] for message in customer
     }
 
 
