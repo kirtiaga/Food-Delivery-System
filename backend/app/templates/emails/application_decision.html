@@ -1,0 +1,8 @@
+{% extends "layout.html" %}
+{% from "macros.html" import status_badge %}
+{% block content %}
+{{ status_badge("Application approved" if approved else "Application not approved", tone="success" if approved else "danger") }}
+{% for paragraph in paragraphs|default([]) %}
+<p style="margin:0 0 16px 0;">{{ paragraph }}</p>
+{% endfor %}
+{% endblock %}

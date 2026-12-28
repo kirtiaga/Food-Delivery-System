@@ -441,7 +441,8 @@ Both password reset endpoints are rate limited.
 ### Email notifications
 
 The same SMTP settings enable email notifications. Emails are sent in the background
-after the corresponding database transaction commits.
+after the corresponding database transaction commits. Each message is a multipart
+HTML and plain-text email rendered from `backend/app/templates/emails`.
 
 - Customers, restaurants, and riders receive an email after registration.
   Rider and restaurant applicants also receive an email when an administrator

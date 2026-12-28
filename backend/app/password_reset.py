@@ -3,7 +3,6 @@ import secrets
 import smtplib
 import threading
 from datetime import timedelta
-from email.message import EmailMessage
 from urllib.parse import quote
 
 from flask import Blueprint, current_app, jsonify, request
@@ -18,6 +17,7 @@ from .auth import (
 )
 from .email_service import frontend_url as frontend_url
 from .email_service import smtp_connection, smtp_settings
+from .email_templates import build_email_message, render_email
 from .extensions import db
 from .models import PasswordResetToken, User
 from .time_utils import utc_now
@@ -39,15 +39,29 @@ def _hash_token(token: str) -> str:
 
 
 def send_reset_email(settings: dict, recipient: str, link: str) -> None:
-    message = EmailMessage()
-    message["Subject"] = "Reset your Food Delivery password"
-    message["From"] = settings["sender"]
-    message["To"] = recipient
-    message.set_content(
-        "Use the following link to reset your password. "
-        "This link expires in 30 minutes and can be used only once.\n\n"
-        f"{link}\n\n"
-        "If you did not request a password reset, you can ignore this email.\n"
+    subject = "Reset your Food Delivery password"
+    minutes = int(RESET_TOKEN_LIFETIME.total_seconds() // 60)
+    body, html = render_email(
+        "password_reset",
+        subject=subject,
+        preview=subject,
+        user_name=None,
+        action_url=link,
+        action_label="Reset your password",
+        paragraphs=[
+            (
+                "Use the following link to reset your password. "
+                f"This link expires in {minutes} minutes and can be used only once."
+            ),
+            "If you did not request a password reset, you can ignore this email.",
+        ],
+    )
+    message = build_email_message(
+        sender=settings["sender"],
+        recipient=recipient,
+        subject=subject,
+        body=body,
+        html=html,
     )
     with smtp_connection(settings) as server:
         server.send_message(message)

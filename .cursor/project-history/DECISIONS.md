@@ -1303,3 +1303,34 @@ and Stripe to enable those optional features.
 **Consequences:** Users who want another account can still open a new browser tab themselves.
 
 **Supersedes:** None
+
+## 2026-12-28 - Store branded email copy in Jinja templates
+
+**Context:** Registration, application, order, and password-reset emails were assembled as inline plain-text strings in Python. The user asked for better templates for every email the application sends.
+
+**Decision:** Keep subjects and template selection in Python. Render matching HTML and plain-text Jinja templates from `backend/app/templates/emails`, send multipart messages, and persist both parts in the existing `EmailOutbox.Body` column as a versioned JSON envelope so retries keep the HTML without a schema migration. Legacy plain-text outbox rows still send, wrapped in the shared HTML layout.
+
+**Reason:** Flask already includes Jinja2, email clients that cannot display HTML still receive the original information, and a new SQL Server column is unnecessary while the outbox already stores the full message body.
+
+**Alternatives rejected:**
+- Keep inline Python strings - rejected because copy and branding cannot be edited as templates
+- HTML-only messages - rejected because some clients display the plain-text part
+- Add an `HtmlBody` column in a new migration - deferred because the current body column can carry both parts without blocking this change
+
+**Consequences:** Changing email wording is done in the template files. Pending outbox rows created after this change contain JSON until they are sent. User-supplied names, item names, and rejection reasons are HTML-escaped.
+
+**Supersedes:** None
+
+## 2026-12-28 - Store HTML email bodies in HtmlBody
+
+**Context:** PR 23 review found that packing HTML into `EmailOutbox.Body` as JSON would send raw JSON if an older process sent the row, and that the order card was reaching restaurants and riders.
+
+**Decision:** Add nullable `HtmlBody` in migration 017. Keep plain text in `Body` so older senders still email readable text. Send the customer order card only to the customer.
+
+**Reason:** A dedicated column is backward compatible and matches how the outbox already stores the message.
+
+**Alternatives rejected:** Keep the JSON envelope and drain pending rows before rollback - rejected because mixed versions could still email JSON.
+
+**Consequences:** SQL Server databases must apply migration 017 before this version sends HTML notifications. SQLite tests create the column from the model.
+
+**Supersedes:** The 2026-12-28 decision to persist HTML in a JSON envelope in `Body`

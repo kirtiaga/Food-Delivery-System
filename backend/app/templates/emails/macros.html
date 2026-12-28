@@ -1,0 +1,20 @@
+{% macro status_badge(label, order_number=None, tone="success") %}
+{% set background = "#fdecec" if tone == "danger" else "#e7f6f1" %}
+{% set color = "#b42318" if tone == "danger" else "#087c62" %}
+<p style="margin:0 0 16px 0;padding:10px 14px;border-radius:12px;background-color:{{ background }};color:{{ color }};font-weight:700;">
+  {{ label }}{% if order_number %} · {{ order_number }}{% endif %}
+</p>
+{% endmacro %}
+
+{% macro amount_row(label, amount, strong=false) %}
+<tr>
+  <td style="padding:{% if strong %}12px 16px;font-weight:700{% else %}10px 16px;border-bottom:1px solid #e8ecef{% endif %};">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+      <tr>
+        <td>{{ label }}</td>
+        <td align="right" style="white-space:nowrap;padding-left:12px;">INR {{ amount }}</td>
+      </tr>
+    </table>
+  </td>
+</tr>
+{% endmacro %}

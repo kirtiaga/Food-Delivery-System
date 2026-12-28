@@ -1,0 +1,31 @@
+{% extends "layout.html" %}
+{% from "macros.html" import amount_row, status_badge %}
+{% block content %}
+{% if status_label %}
+{{ status_badge(status_label, order_number, status_tone|default("success")) }}
+{% endif %}
+<p style="margin:0 0 16px 0;">{{ intro }}</p>
+{% if detail %}
+<p style="margin:0 0 16px 0;">{{ detail }}</p>
+{% endif %}
+{% if summary %}
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 16px 0;border:1px solid #e8ecef;border-radius:12px;">
+  <tr>
+    <td style="padding:14px 16px;border-bottom:1px solid #e8ecef;font-weight:700;">
+      {{ summary.restaurant }}
+    </td>
+  </tr>
+  {% for item in summary.line_items %}
+  {{ amount_row(item.quantity ~ " x " ~ item.name, item.line_total) }}
+  {% endfor %}
+  {{ amount_row(summary.delivery_label, summary.delivery_fee) }}
+  {{ amount_row("Total", summary.total, true) }}
+</table>
+{% endif %}
+{% if payment %}
+<p style="margin:0 0 16px 0;">{{ payment }}</p>
+{% endif %}
+{% if closing %}
+<p style="margin:0 0 16px 0;">{{ closing }}</p>
+{% endif %}
+{% endblock %}

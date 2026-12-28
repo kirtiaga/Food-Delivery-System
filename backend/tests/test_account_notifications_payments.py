@@ -225,6 +225,13 @@ def test_smtp_transport_security(monkeypatch, security):
     server.login.assert_called_once_with("mailer", "secret")
     message = server.send_message.call_args.args[0]
     assert message["To"] == "customer@example.test"
+    assert message["Subject"] == "Reset your Food Delivery password"
+    plain = message.get_body(preferencelist=("plain",)).get_content()
+    html = message.get_body(preferencelist=("html",)).get_content()
+    assert "https://example.test/reset" in plain
+    assert "expires in 30 minutes" in plain
+    assert "Reset your password" in html
+    assert "https://example.test/reset" in html
 
 
 def test_smtp_failure_does_not_reveal_account_or_log_token(world, mailbox, monkeypatch, caplog):

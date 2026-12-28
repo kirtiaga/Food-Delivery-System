@@ -1,0 +1,28 @@
+{% extends "layout.txt" %}
+{% block content %}
+{% if status_label %}{{ status_label }}{% if order_number %} · {{ order_number }}{% endif %}
+
+{% endif %}{{ intro }}
+{% if detail %}
+
+{{ detail }}
+{% endif %}
+{% if summary %}
+
+Restaurant: {{ summary.restaurant }}
+Items:
+{% for item in summary.line_items -%}
+- {{ item.quantity }} x {{ item.name }}: INR {{ item.line_total }}
+{% endfor -%}
+{{ summary.delivery_label }}: INR {{ summary.delivery_fee }}
+Total: INR {{ summary.total }}
+{% endif %}
+{% if payment %}
+
+{{ payment }}
+{% endif %}
+{% if closing %}
+
+{{ closing }}
+{% endif %}
+{% endblock %}

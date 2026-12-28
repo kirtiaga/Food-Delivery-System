@@ -4,11 +4,11 @@ import logging
 import smtplib
 import uuid
 from datetime import timedelta
-from email.message import EmailMessage
 
 from sqlalchemy import and_, delete, or_, update
 from sqlalchemy.orm import Session
 
+from .email_templates import build_email_message, unpack_bodies
 from .extensions import db
 from .models import EmailOutbox
 from .time_utils import utc_now
@@ -27,6 +27,7 @@ def save_emails(session: Session, emails: list) -> list[EmailOutbox]:
             recipient=email.recipient,
             subject=email.subject[:500],
             body=email.body,
+            html_body=email.html_body,
             status="PENDING",
             attempts=0,
             created_at=now,
@@ -57,7 +58,13 @@ def _claim(engine, email_id: int):
             session.execute(
                 update(EmailOutbox)
                 .where(EmailOutbox.id == email_id, _eligible(now))
-                .values(status="FAILED", body="", lock_token=None, last_error="LeaseExpired")
+                .values(
+                    status="FAILED",
+                    body="",
+                    html_body=None,
+                    lock_token=None,
+                    last_error="LeaseExpired",
+                )
             )
             session.commit()
             return None
@@ -81,6 +88,7 @@ def _claim(engine, email_id: int):
             "recipient": row.recipient,
             "subject": row.subject,
             "body": row.body,
+            "html_body": row.html_body,
             "attempts": row.attempts,
             "token": token,
         }
@@ -95,6 +103,7 @@ def _finish(engine, claimed: dict, error: Exception | None = None) -> None:
             "status": "SENT",
             "sent_at": now,
             "body": "",
+            "html_body": None,
             "lock_token": None,
             "last_error": None,
         }
@@ -109,6 +118,7 @@ def _finish(engine, claimed: dict, error: Exception | None = None) -> None:
         }
         if exhausted:
             values["body"] = ""
+            values["html_body"] = None
     with Session(engine) as session:
         session.execute(
             update(EmailOutbox)
@@ -153,11 +163,15 @@ def deliver_outbox(engine, settings: dict, email_ids: list[int] | None = None) -
                 connection = smtp_connection(settings)
                 server = connection.__enter__()
             try:
-                message = EmailMessage()
-                message["Subject"] = current["subject"]
-                message["From"] = settings["sender"]
-                message["To"] = current["recipient"]
-                message.set_content(current["body"])
+                text, html = unpack_bodies(current["body"])
+                html = current["html_body"] or html
+                message = build_email_message(
+                    sender=settings["sender"],
+                    recipient=current["recipient"],
+                    subject=current["subject"],
+                    body=text,
+                    html=html,
+                )
                 server.send_message(message)
             except smtplib.SMTPServerDisconnected:
                 raise
