@@ -225,3 +225,33 @@ describe('customer navigation across pages', () => {
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeEnabled();
   });
 });
+
+describe('signed-in page headers', () => {
+  it.each([
+    ['CUSTOMER', '/', {}],
+    ['CUSTOMER', '/restaurants/7', {}],
+    ['CUSTOMER', '/checkout', {}],
+    ['CUSTOMER', '/orders', {}],
+    ['CUSTOMER', '/orders/7', {}],
+    ['RESTAURANT', '/', {}],
+    ['RIDER', '/', {}],
+    ['RIDER', '/', { approvalStatus: 'PENDING' }],
+    ['ADMIN', '/', {}],
+  ])(
+    'keeps sign out without an open another account button for %s on %s',
+    async (role, path, extra) => {
+      openPage(path, account(role, extra));
+      expect(await screen.findByRole('button', { name: 'Sign out' })).toBeVisible();
+      expect(screen.queryByText('Open another account')).not.toBeInTheDocument();
+    },
+  );
+
+  it('shows city selection without an open another account button', async () => {
+    sessionStorage.removeItem('customer-city');
+    openPage('/', account('CUSTOMER'));
+    expect(
+      await screen.findByRole('heading', { name: 'Which city are you ordering in?' }),
+    ).toBeVisible();
+    expect(screen.queryByText('Open another account')).not.toBeInTheDocument();
+  });
+});

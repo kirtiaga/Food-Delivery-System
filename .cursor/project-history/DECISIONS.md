@@ -1289,3 +1289,17 @@ and Stripe to enable those optional features.
 **Consequences:** `main` still requires separate release approval. Force pushes remain prohibited. Failed checks prevent publishing.
 
 **Supersedes:** Previous default workflow requiring feature or bug-fix branches and pull requests for changes to `dev`.
+
+## 2026-12-28 - Remove the Open another account button
+
+**Context:** The user said the Open another account button in the signed-in header is not required.
+
+**Decision:** Remove the button from every page and keep independent browser tab sessions.
+
+**Reason:** The request concerns only the button, and tab sessions still allow separate accounts in manually opened tabs.
+
+**Alternatives rejected:** Returning to one shared browser session would change login behavior beyond the request.
+
+**Consequences:** Users who want another account can still open a new browser tab themselves.
+
+**Supersedes:** None

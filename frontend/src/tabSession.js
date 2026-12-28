@@ -76,13 +76,10 @@ export function finishSessionMigration() {
 }
 
 export async function initializeTabSession() {
-  const url = new URL(window.location.href);
-  const forceNew = url.searchParams.get('new-session') === '1';
   const stored = readStorage(TAB_KEY);
   const navigation = performance.getEntriesByType?.('navigation')?.[0];
   const restoring = navigation?.type === 'reload' || navigation?.type === 'back_forward';
-  let id = !forceNew && stored && VALID_ID.test(stored) ? stored : null;
-  const isNew = !id;
+  let id = stored && VALID_ID.test(stored) ? stored : null;
 
   if (navigator.locks?.request) {
     if (id) {
@@ -104,23 +101,14 @@ export async function initializeTabSession() {
   activeTabId = id;
   writeStorage(TAB_KEY, id);
 
-  if (isNew || id !== stored) {
+  if (id !== stored) {
     writeStorage(MIGRATION_KEY, null);
-    if (!isNew || forceNew || (stored && id !== stored)) {
+    if (stored) {
       writeStorage('customer-city', null);
     }
-    if (!forceNew && !stored && restoring && hasLegacySession()) {
+    if (!stored && restoring && hasLegacySession()) {
       writeStorage(MIGRATION_KEY, '1');
     }
-  }
-
-  if (forceNew) {
-    url.searchParams.delete('new-session');
-    window.history.replaceState(
-      window.history.state,
-      '',
-      `${url.pathname}${url.search}${url.hash}`,
-    );
   }
 
   window.addEventListener('pagehide', () => {

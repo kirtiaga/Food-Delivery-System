@@ -99,15 +99,4 @@ describe('tab sessions', () => {
     expect(second.tab.getAuthTabId()).not.toBe(id);
     expect(sessionStorage.getItem('customer-city')).toBeNull();
   });
-
-  it('opens another account on a clean login page', async () => {
-    const previous = 'a'.repeat(32);
-    sessionStorage.setItem('food-delivery-auth-tab', previous);
-    window.history.replaceState({}, '', '/login?new-session=1');
-
-    const { tab } = await loadTab();
-    await tab.initializeTabSession();
-    expect(tab.getAuthTabId()).not.toBe(previous);
-    expect(window.location.pathname + window.location.search).toBe('/login');
-  });
 });

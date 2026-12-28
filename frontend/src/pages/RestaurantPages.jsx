@@ -1,4 +1,3 @@
-import { NewAccountTab } from './NewAccountTab.jsx';
 import { SignOutButton } from './SignOutButton.jsx';
 import { ThemeSelector } from './ThemeSelector.jsx';
 import './order-menu-ui.css';
@@ -337,7 +336,6 @@ export function RestaurantMenuPage({ user, sessionLoading, selectedCity = '', on
           <Link className="secondary-button button-link" to="/">
             All restaurants
           </Link>
-          <NewAccountTab />
           <ThemeSelector />
           <SignOutButton />
         </div>

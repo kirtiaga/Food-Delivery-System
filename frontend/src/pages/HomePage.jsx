@@ -1,4 +1,3 @@
-import { NewAccountTab } from './NewAccountTab.jsx';
 import { ThemeSelector } from './ThemeSelector.jsx';
 import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
@@ -68,7 +67,6 @@ export function HomePage() {
               </Link>
             </>
           )}
-          <NewAccountTab />
           <ThemeSelector />
           <button className="secondary-button" disabled={submitting} onClick={handleSignOut}>
             {submitting ? 'Signing out...' : 'Sign out'}

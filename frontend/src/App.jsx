@@ -1,4 +1,3 @@
-import { NewAccountTab } from './pages/NewAccountTab.jsx';
 import { useState } from 'react';
 import {
   BrowserRouter,
@@ -54,7 +53,6 @@ function RiderApplicantLayout({ user, signOut, onApproved }) {
           <span>Food Delivery</span>
         </div>
         <div className="header-actions">
-          <NewAccountTab />
           <ThemeSelector />
           <button className="secondary-button" type="button" onClick={handleSignOut}>
             Sign out
@@ -104,7 +102,6 @@ function AppRoutes() {
       <main className="dashboard-page">
         <section className="checkout-panel city-selection-panel">
           <div className="theme-toggle-row">
-            <NewAccountTab />
             <ThemeSelector />
           </div>
           <p className="eyebrow">Before you order</p>

@@ -137,3 +137,4 @@ Each dated entry is stored as a separate file under `changes/YYYY-MM-DD/`.
 - [02:10 +05:30 - Merge open pull requests into dev](changes/2026-12-28/0210-merge-open-prs-into-dev.md)
 - [02:30 +05:30 - Complete remaining delivery work](changes/2026-12-28/0230-complete-remaining-delivery-work.md)
 - [03:30 +05:30 - Fix UI sanity issues on dev](changes/2026-12-28/0330-fix-ui-sanity-issues-on-dev.md)
+- [18:29 +05:30 - Remove Open another account button](changes/2026-12-28/1829-remove-open-another-account.md)

@@ -2098,22 +2098,3 @@ select:focus-visible {
     animation-duration: 0.01ms !important;
   }
 }
-
-.theme-toggle-row {
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.new-account-tab {
-  white-space: nowrap;
-  text-decoration: none;
-}
-
-@media (max-width: 600px) {
-  .header-actions .new-account-tab {
-    min-height: 42px;
-    padding: 8px 12px;
-    font-size: 13px;
-  }
-}

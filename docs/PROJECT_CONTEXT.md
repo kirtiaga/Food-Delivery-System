@@ -261,8 +261,8 @@ Requirements:
 - Access and refresh JWTs in HttpOnly, SameSite=Lax cookies with double-submit
   CSRF protection for unsafe requests
 - Each browser tab has an independent login session. Reloading a tab preserves
-  its session, while a new tab starts signed out. Signed-in users can open
-  another account in a new tab. Refreshing or signing out affects only that tab
+  its session, while a new tab starts signed out. Refreshing or signing out
+  affects only that tab
 - Access JWT lifetime is 15 minutes; refresh JWT lifetime is 7 days
 - Secure cookies are enabled by default; local HTTP development must explicitly
   set `JWT_COOKIE_SECURE=false`

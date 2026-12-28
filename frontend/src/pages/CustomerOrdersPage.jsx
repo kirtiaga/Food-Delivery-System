@@ -1,4 +1,3 @@
-import { NewAccountTab } from './NewAccountTab.jsx';
 import { SignOutButton } from './SignOutButton.jsx';
 import { ThemeSelector } from './ThemeSelector.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -136,7 +135,6 @@ export function CustomerOrdersPage() {
           <Link className="secondary-button button-link" to="/orders">
             My orders
           </Link>
-          <NewAccountTab />
           <ThemeSelector />
           <SignOutButton />
         </div>
