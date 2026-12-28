@@ -10,7 +10,7 @@ def applied_through(migrations, last):
 
 def test_repository_migrations_are_complete_and_split_into_batches():
     migrations = migrate.discover()
-    assert list(migrations) == list(range(1, 17))
+    assert list(migrations) == list(range(1, 18))
     for path in migrations.values():
         batches = migrate.split_batches(path.read_text(encoding="utf-8-sig"))
         assert batches
@@ -19,14 +19,14 @@ def test_repository_migrations_are_complete_and_split_into_batches():
             for batch in batches
         )
     assert migrate.plan(migrations, {}) == list(migrations.values())
-    assert migrate.plan(migrations, applied_through(migrations, 16)) == []
+    assert migrate.plan(migrations, applied_through(migrations, 17)) == []
 
 
 def test_plan_applies_earlier_missing_migration_before_later_one():
     migrations = migrate.discover()
     applied = applied_through(migrations, 13)
     applied[15] = migrations[15].stem
-    assert [path.name[:3] for path in migrate.plan(migrations, applied)] == ["014", "016"]
+    assert [path.name[:3] for path in migrate.plan(migrations, applied)] == ["014", "016", "017"]
 
 
 def test_legacy_cart_database_uses_compatibility_migration():
@@ -34,7 +34,7 @@ def test_legacy_cart_database_uses_compatibility_migration():
     applied = applied_through(migrations, 5)
     applied[5] = "005_customer_carts"
     pending = [int(path.name[:3]) for path in migrate.plan(migrations, applied)]
-    assert pending == list(range(8, 17))
+    assert pending == list(range(8, 18))
 
 
 @pytest.mark.parametrize(

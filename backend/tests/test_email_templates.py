@@ -86,6 +86,13 @@ def test_preparing_and_prepared_emails_use_the_shared_order_format():
 
 
 def test_password_reset_template_keeps_plain_link_and_html_button():
+    paragraphs = [
+        (
+            "Use the following link to reset your password. "
+            "This link expires in 30 minutes and can be used only once."
+        ),
+        "If you did not request a password reset, you can ignore this email.",
+    ]
     text, html = render_email(
         "password_reset",
         subject="Reset your Food Delivery password",
@@ -93,13 +100,56 @@ def test_password_reset_template_keeps_plain_link_and_html_button():
         user_name=None,
         action_url="https://food.example.test/reset-password#token=abc",
         action_label="Reset your password",
-        reset_url="https://food.example.test/reset-password#token=abc",
+        paragraphs=paragraphs,
     )
-    assert "expires in 30 minutes" in text
+    for paragraph in paragraphs:
+        assert paragraph in text
+        assert paragraph in html
     assert "https://food.example.test/reset-password#token=abc" in text
     assert "Reset your password" in html
     assert "https://food.example.test/reset-password#token=abc" in html
     assert "Hello," not in text
+
+
+def test_html_and_plain_application_copy_match():
+    paragraphs = [
+        "Thank you for applying to Food Delivery as a rider.",
+        "Your rider application is awaiting admin approval.",
+        "Sign in to upload and submit your verification documents.",
+    ]
+    text, html = render_email(
+        "application_received",
+        subject="Application received",
+        preview="Application received",
+        user_name="Kirti",
+        action_url="https://food.example.test/",
+        action_label="Open Food Delivery",
+        paragraphs=paragraphs,
+    )
+    for paragraph in paragraphs:
+        assert paragraph in text
+        assert paragraph in html
+
+
+def test_cancelled_and_rejected_badges_use_danger_colour():
+    _, html = render_email(
+        "order_update",
+        subject="Cancelled",
+        preview="Cancelled",
+        user_name="Kirti",
+        action_url="https://food.example.test/orders/1",
+        action_label="Open Food Delivery",
+        intro="Your order FD-1 has been cancelled.",
+        status_label="Cancelled",
+        status_tone="danger",
+        detail=None,
+        order_number="FD-1",
+        summary=None,
+        payment="Payment: cancelled.",
+        closing=None,
+    )
+    assert "#b42318" in html
+    assert "#e7f6f1" not in html
 
 
 def test_outbox_envelope_round_trips_html_and_legacy_plain_text():

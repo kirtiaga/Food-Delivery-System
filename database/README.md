@@ -47,6 +47,7 @@ sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\014_optional_delivery_coordinates.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\015_prepared_order_status.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\016_location_precision_email_outbox_geocoding.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\migrations\017_email_outbox_html_body.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\001_demo_data.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\002_indian_state_restaurants.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\seeds\003_indian_capitals_and_major_cities.sql
@@ -61,6 +62,7 @@ sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\010_s
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\012_account_notifications_payments.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\013_rider_verification_review_history.sql
 sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\016_location_precision_email_outbox_geocoding.sql
+sqlcmd -S "<server-instance>" -E -d FoodDelivery_Test -b -i database\tests\017_email_outbox_html_body.sql
 ```
 
 Replace `<server-instance>` with the SQL Server instance configured on your
@@ -164,6 +166,10 @@ and `GeocodingRateLimits` to share OpenStreetMap lookups across backend
 processes. Apply it after migrations 014 and 015 and before deploying the
 corresponding application. Existing addresses and orders keep their coordinates;
 their new precision columns remain NULL.
+
+Migration 017 adds nullable `HtmlBody` to `EmailOutbox` so HTML can be retried
+without storing JSON in `Body`. Older senders can still email the plain `Body`.
+Apply it after migration 016.
 
 Migration 006 is required by the customer APIs under `/api/customer`: address
 list/create/update/deactivate, persistent cart read/add/update/remove/clear,

@@ -269,6 +269,17 @@ temporary limitations.
 - Needed next step: Apply migration 015 to other deployment databases before releasing this version.
 - Workaround: None
 
+## Apply migration 017 for HTML email bodies
+
+- Status: open
+- Added: 2026-12-28
+- Affected area: SQL Server, notification email outbox
+- Reason: HTML emails are stored in `EmailOutbox.HtmlBody`. SQLite tests create
+  the column from the model; SQL Server needs migration 017.
+- Needed next step: Run `python -m backend.migrate --apply --database <name>`
+  on each deployment database before releasing this version.
+- Workaround: None
+
 ## Apply migration 016 to other deployment databases
 
 - Status: open

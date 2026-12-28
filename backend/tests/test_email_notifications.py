@@ -89,7 +89,10 @@ def test_registration_sends_role_specific_email_once(app, smtp, role):
     if role == "CUSTOMER":
         assert message["Subject"] == "Welcome to Food Delivery"
         assert "browse restaurants" in html
+        assert "Welcome to Food Delivery." in body
     else:
+        assert "Thank you for applying to Food Delivery as a" in body
+        assert "Thank you for applying to Food Delivery as a" in html
         assert "awaiting admin approval" in body
         assert "awaiting admin approval" in html
     if role == "RIDER":
@@ -219,10 +222,15 @@ def test_order_lifecycle_emails_customer_through_delivery(world, smtp):
     assert "waiting for the rider to pick it up" in email_text(customer[3])
     assert "paid." in email_text(customer[-1])
 
-    assert len(received(messages, "restaurant@example.test")) == 1
+    restaurant_mail = received(messages, "restaurant@example.test")
+    assert len(restaurant_mail) == 1
+    assert "Paneer Bowl" not in email_text(restaurant_mail[0])
+    assert "Paneer Bowl" not in email_html(restaurant_mail[0])
     rider = received(messages, "rider@example.test")
     assert len(rider) == 1
     assert "rider has been assigned" in email_text(rider[0])
+    assert "Paneer Bowl" not in email_text(rider[0])
+    assert "Paneer Bowl" not in email_html(rider[0])
 
     count = len(messages)
     repeated = send(world["rider"], "POST", f"/api/trips/{trip_id}/deliver", {"orderId": order_id})

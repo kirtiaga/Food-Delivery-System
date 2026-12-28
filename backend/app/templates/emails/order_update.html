@@ -1,9 +1,8 @@
 {% extends "layout.html" %}
+{% from "macros.html" import amount_row, status_badge %}
 {% block content %}
 {% if status_label %}
-<p style="margin:0 0 16px 0;padding:10px 14px;border-radius:12px;background-color:#e7f6f1;color:#087c62;font-weight:700;">
-  {{ status_label }}{% if order_number %} · {{ order_number }}{% endif %}
-</p>
+{{ status_badge(status_label, order_number, status_tone|default("success")) }}
 {% endif %}
 <p style="margin:0 0 16px 0;">{{ intro }}</p>
 {% if detail %}
@@ -17,37 +16,10 @@
     </td>
   </tr>
   {% for item in summary.line_items %}
-  <tr>
-    <td style="padding:10px 16px;border-bottom:1px solid #e8ecef;">
-      <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
-        <tr>
-          <td>{{ item.quantity }} x {{ item.name }}</td>
-          <td align="right" style="white-space:nowrap;padding-left:12px;">INR {{ item.line_total }}</td>
-        </tr>
-      </table>
-    </td>
-  </tr>
+  {{ amount_row(item.quantity ~ " x " ~ item.name, item.line_total) }}
   {% endfor %}
-  <tr>
-    <td style="padding:10px 16px;border-bottom:1px solid #e8ecef;">
-      <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
-        <tr>
-          <td>{{ summary.delivery_label }}</td>
-          <td align="right" style="white-space:nowrap;padding-left:12px;">INR {{ summary.delivery_fee }}</td>
-        </tr>
-      </table>
-    </td>
-  </tr>
-  <tr>
-    <td style="padding:12px 16px;font-weight:700;">
-      <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
-        <tr>
-          <td>Total</td>
-          <td align="right" style="white-space:nowrap;padding-left:12px;">INR {{ summary.total }}</td>
-        </tr>
-      </table>
-    </td>
-  </tr>
+  {{ amount_row(summary.delivery_label, summary.delivery_fee) }}
+  {{ amount_row("Total", summary.total, true) }}
 </table>
 {% endif %}
 {% if payment %}

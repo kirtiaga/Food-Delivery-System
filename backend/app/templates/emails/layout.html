@@ -36,7 +36,7 @@
                 <p style="margin:0 0 16px 0;">Hello {{ user_name }},</p>
                 {% endif %}
                 {% block content %}
-                {% for paragraph in paragraphs %}
+                {% for paragraph in paragraphs|default([]) %}
                 <p style="margin:0 0 16px 0;white-space:pre-wrap;">{{ paragraph }}</p>
                 {% endfor %}
                 {% endblock %}

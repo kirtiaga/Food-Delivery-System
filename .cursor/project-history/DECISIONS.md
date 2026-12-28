@@ -1320,3 +1320,17 @@ and Stripe to enable those optional features.
 **Consequences:** Changing email wording is done in the template files. Pending outbox rows created after this change contain JSON until they are sent. User-supplied names, item names, and rejection reasons are HTML-escaped.
 
 **Supersedes:** None
+
+## 2026-12-28 - Store HTML email bodies in HtmlBody
+
+**Context:** PR 23 review found that packing HTML into `EmailOutbox.Body` as JSON would send raw JSON if an older process sent the row, and that the order card was reaching restaurants and riders.
+
+**Decision:** Add nullable `HtmlBody` in migration 017. Keep plain text in `Body` so older senders still email readable text. Send the customer order card only to the customer.
+
+**Reason:** A dedicated column is backward compatible and matches how the outbox already stores the message.
+
+**Alternatives rejected:** Keep the JSON envelope and drain pending rows before rollback - rejected because mixed versions could still email JSON.
+
+**Consequences:** SQL Server databases must apply migration 017 before this version sends HTML notifications. SQLite tests create the column from the model.
+
+**Supersedes:** The 2026-12-28 decision to persist HTML in a JSON envelope in `Body`

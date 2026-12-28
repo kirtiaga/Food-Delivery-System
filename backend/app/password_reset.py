@@ -40,14 +40,21 @@ def _hash_token(token: str) -> str:
 
 def send_reset_email(settings: dict, recipient: str, link: str) -> None:
     subject = "Reset your Food Delivery password"
+    minutes = int(RESET_TOKEN_LIFETIME.total_seconds() // 60)
     body, html = render_email(
         "password_reset",
         subject=subject,
-        preview="Reset your Food Delivery password. This link expires in 30 minutes.",
+        preview=subject,
         user_name=None,
         action_url=link,
         action_label="Reset your password",
-        reset_url=link,
+        paragraphs=[
+            (
+                "Use the following link to reset your password. "
+                f"This link expires in {minutes} minutes and can be used only once."
+            ),
+            "If you did not request a password reset, you can ignore this email.",
+        ],
     )
     message = build_email_message(
         sender=settings["sender"],

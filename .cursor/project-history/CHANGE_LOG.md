@@ -140,3 +140,4 @@ Each dated entry is stored as a separate file under `changes/YYYY-MM-DD/`.
 - [18:29 +05:30 - Remove Open another account button](changes/2026-12-28/1829-remove-open-another-account.md)
 - [21:10 +05:30 - HTML email templates](changes/2026-12-28/2110-html-email-templates.md)
 - [21:21 +05:30 - Consistent order email format](changes/2026-12-28/2121-order-email-status-format.md)
+- [21:48 +05:30 - Resolve email template PR comments](changes/2026-12-28/2148-resolve-email-template-pr-comments.md)

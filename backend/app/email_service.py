@@ -89,10 +89,10 @@ def _email(user: User, subject: str, template: str, path: str = "/", **context) 
     body, html = render_email(
         template,
         subject=subject,
-        preview=context.pop("preview", subject),
+        preview=subject,
         user_name=user.full_name,
         action_url=f"{frontend_url()}{path}",
-        action_label=context.pop("action_label", "Open Food Delivery"),
+        action_label="Open Food Delivery",
         **context,
     )
     return Email(recipient=user.email, subject=subject, body=body, html_body=html)
@@ -107,23 +107,41 @@ def queue_registration_email(session: Session, user: User) -> None:
     if not notification_emails_enabled():
         return
     if user.role == "RIDER":
+        kind = "rider"
+        next_step = "Sign in to upload and submit your verification documents."
         email = _email(
             user,
             "Your Food Delivery rider application was received",
             "application_received",
-            kind="rider",
-            next_step="Sign in to upload and submit your verification documents.",
+            paragraphs=[
+                f"Thank you for applying to Food Delivery as a {kind}.",
+                f"Your {kind} application is awaiting admin approval.",
+                next_step,
+            ],
         )
     elif user.role == "RESTAURANT":
+        kind = "restaurant"
+        next_step = "We will email you when an administrator reviews your application."
         email = _email(
             user,
             "Your Food Delivery restaurant application was received",
             "application_received",
-            kind="restaurant",
-            next_step="We will email you when an administrator reviews your application.",
+            paragraphs=[
+                f"Thank you for applying to Food Delivery as a {kind}.",
+                f"Your {kind} application is awaiting admin approval.",
+                next_step,
+            ],
         )
     else:
-        email = _email(user, "Welcome to Food Delivery", "welcome")
+        email = _email(
+            user,
+            "Welcome to Food Delivery",
+            "welcome",
+            paragraphs=[
+                "Welcome to Food Delivery.",
+                "Your account has been created. You can now browse restaurants and order food.",
+            ],
+        )
     _enqueue(session, lambda _: [email])
 
 
@@ -138,24 +156,29 @@ def queue_application_decision_email(
             user,
             f"Your Food Delivery {kind} application was approved",
             "application_decision",
-            kind=kind,
             approved=True,
-            reason=None,
-            next_step=None,
+            paragraphs=[
+                (
+                    f"Your {kind} application has been approved. "
+                    "You can now sign in and use your account."
+                )
+            ],
         )
     else:
+        paragraphs = [f"Your {kind} application was not approved."]
+        if reason:
+            paragraphs.append(f"Reason: {reason}")
+        paragraphs.append(
+            "Sign in to reopen your application and submit updated documents."
+            if user.role == "RIDER"
+            else "You can register again with the same email address to reapply."
+        )
         email = _email(
             user,
             f"Your Food Delivery {kind} application was rejected",
             "application_decision",
-            kind=kind,
             approved=False,
-            reason=reason,
-            next_step=(
-                "Sign in to reopen your application and submit updated documents."
-                if user.role == "RIDER"
-                else "You can register again with the same email address to reapply."
-            ),
+            paragraphs=paragraphs,
         )
     _enqueue(session, lambda _: [email])
 
@@ -232,10 +255,12 @@ ORDER_EMAIL_FORMAT = {
 }
 
 
-def _order_status_copy(status: str, description: str) -> tuple[str, str | None]:
-    if "rejected" in description:
-        return "Rejected", "The restaurant could not accept this order."
-    return ORDER_EMAIL_FORMAT.get(status, ("Order update", None))
+def _order_status_copy(status: str, *, rejected_by_restaurant: bool) -> tuple[str, str | None, str]:
+    if rejected_by_restaurant:
+        return "Rejected", "The restaurant could not accept this order.", "danger"
+    label, detail = ORDER_EMAIL_FORMAT.get(status, ("Order update", None))
+    tone = "danger" if status == "CANCELLED" else "success"
+    return label, detail, tone
 
 
 def _build_order_emails(
@@ -244,6 +269,7 @@ def _build_order_emails(
     recipient_ids: tuple[int, ...],
     status: str,
     description: str,
+    rejected_by_restaurant: bool = False,
 ) -> list[Email]:
     order = session.get(CustomerOrder, order_id)
     if order is None:
@@ -255,7 +281,9 @@ def _build_order_emails(
     )
     summary = _order_summary(session, order)
     payment = _payment_description(session, order.id)
-    status_label, detail = _order_status_copy(status, description)
+    status_label, detail, status_tone = _order_status_copy(
+        status, rejected_by_restaurant=rejected_by_restaurant
+    )
     emails = []
     for user in users:
         if not user.is_active or user.approval_status != "APPROVED":
@@ -279,9 +307,10 @@ def _build_order_emails(
                 f"/orders/{order.id}" if is_customer else "/",
                 intro=intro,
                 status_label=status_label,
+                status_tone=status_tone,
                 detail=detail if is_customer else None,
                 order_number=order.order_number,
-                summary=summary,
+                summary=summary if is_customer else None,
                 payment=payment if is_customer else None,
                 closing=closing,
             )
@@ -317,6 +346,7 @@ def queue_order_emails(
             recipient_ids=tuple(sorted(selected)),
             status=status,
             description=description,
+            rejected_by_restaurant=rejected_by_restaurant,
         ),
     )
 

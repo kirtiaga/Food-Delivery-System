@@ -1,6 +1,1 @@
 {% extends "layout.txt" %}
-{% block content %}
-Your {{ kind }} application is awaiting admin approval.
-
-{{ next_step }}
-{% endblock %}

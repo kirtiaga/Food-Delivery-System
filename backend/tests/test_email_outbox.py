@@ -20,6 +20,7 @@ def rows(app):
                 "status": row.status,
                 "attempts": row.attempts,
                 "body": row.body,
+                "html": row.html_body,
                 "next": row.next_attempt_at,
                 "error": row.last_error,
             }
@@ -44,6 +45,8 @@ def test_failed_order_email_is_persisted_and_retried_once(world, smtp, caplog):
     assert failed
     assert all(row["status"] == "PENDING" and row["attempts"] == 1 for row in failed)
     assert all(row["body"] and row["error"] == "SMTPServerDisconnected" for row in failed)
+    assert all(not row["body"].startswith("{") for row in failed)
+    assert all(row["html"] and "<" in row["html"] for row in failed)
     assert "private details" not in caplog.text
     assert world["customer"].get(f"/api/orders/{order_id}").status_code == 200
 

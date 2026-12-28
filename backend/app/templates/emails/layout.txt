@@ -1,6 +1,6 @@
-{% if user_name %}Hello {{ user_name }},{% else %}Hello,{% endif %}
+{% if user_name %}Hello {{ user_name }},
 
-{% block content %}{% for paragraph in paragraphs %}
+{% endif %}{% block content %}{% for paragraph in paragraphs|default([]) %}
 {{ paragraph }}
 {% endfor %}{% endblock %}
 {% if action_url %}

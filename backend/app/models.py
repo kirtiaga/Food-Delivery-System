@@ -804,6 +804,7 @@ class EmailOutbox(db.Model):
     recipient = db.Column("Recipient", db.Unicode(320), nullable=False)
     subject = db.Column("Subject", db.Unicode(500), nullable=False)
     body = db.Column("Body", db.UnicodeText, nullable=False)
+    html_body = db.Column("HtmlBody", db.UnicodeText)
     status = db.Column("Status", db.String(12), nullable=False, default="PENDING")
     attempts = db.Column("Attempts", db.Integer, nullable=False, default=0)
     created_at = db.Column("CreatedAt", db.DateTime, nullable=False)
