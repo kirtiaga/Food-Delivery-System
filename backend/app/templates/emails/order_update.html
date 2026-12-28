@@ -1,6 +1,14 @@
 {% extends "layout.html" %}
 {% block content %}
+{% if status_label %}
+<p style="margin:0 0 16px 0;padding:10px 14px;border-radius:12px;background-color:#e7f6f1;color:#087c62;font-weight:700;">
+  {{ status_label }}{% if order_number %} · {{ order_number }}{% endif %}
+</p>
+{% endif %}
 <p style="margin:0 0 16px 0;">{{ intro }}</p>
+{% if detail %}
+<p style="margin:0 0 16px 0;">{{ detail }}</p>
+{% endif %}
 {% if summary %}
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 16px 0;border:1px solid #e8ecef;border-radius:12px;">
   <tr>

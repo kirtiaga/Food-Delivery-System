@@ -208,6 +208,36 @@ def _payment_description(session: Session, order_id: int) -> str | None:
     return f"Payment: INR {amount:.2f} online payment is pending."
 
 
+ORDER_EMAIL_FORMAT = {
+    "PLACED": (
+        "Order placed",
+        "The restaurant has received your order and will confirm it shortly.",
+    ),
+    "ACCEPTED": (
+        "Accepted",
+        "The restaurant accepted your order and will start preparing your food.",
+    ),
+    "PREPARING": ("Preparing your food", "The kitchen is preparing your food now."),
+    "PREPARED": (
+        "Ready for pickup",
+        "Your food has been prepared and is waiting for the rider to pick it up.",
+    ),
+    "ASSIGNED": ("Rider assigned", "A rider has been assigned to your order."),
+    "OUT_FOR_DELIVERY": (
+        "On the way",
+        "Your rider has picked up the order and is on the way to you.",
+    ),
+    "DELIVERED": ("Delivered", "Your order has been delivered."),
+    "CANCELLED": ("Cancelled", None),
+}
+
+
+def _order_status_copy(status: str, description: str) -> tuple[str, str | None]:
+    if "rejected" in description:
+        return "Rejected", "The restaurant could not accept this order."
+    return ORDER_EMAIL_FORMAT.get(status, ("Order update", None))
+
+
 def _build_order_emails(
     session: Session,
     order_id: int,
@@ -223,27 +253,20 @@ def _build_order_emails(
         .scalars()
         .all()
     )
+    summary = _order_summary(session, order)
+    payment = _payment_description(session, order.id)
+    status_label, detail = _order_status_copy(status, description)
     emails = []
-    summary = None
-    payment = None
     for user in users:
         if not user.is_active or user.approval_status != "APPROVED":
             continue
         is_customer = user.id == order.customer_user_id
         intro = f"Order {order.order_number} {description}."
         closing = None
-        order_summary = None
-        order_payment = None
         if is_customer:
             intro = f"Your order {order.order_number} {description}."
             if status == "ASSIGNED":
                 intro = f"A rider has been assigned to your order {order.order_number}."
-            if status in {"PLACED", "DELIVERED", "CANCELLED"}:
-                if summary is None:
-                    summary = _order_summary(session, order)
-                    payment = _payment_description(session, order.id)
-                order_summary = summary
-                order_payment = payment
             if status == "DELIVERED":
                 closing = "Thank you for ordering with Food Delivery."
         elif status == "ASSIGNED":
@@ -255,8 +278,11 @@ def _build_order_emails(
                 "order_update",
                 f"/orders/{order.id}" if is_customer else "/",
                 intro=intro,
-                summary=order_summary,
-                payment=order_payment,
+                status_label=status_label,
+                detail=detail if is_customer else None,
+                order_number=order.order_number,
+                summary=summary,
+                payment=payment if is_customer else None,
                 closing=closing,
             )
         )

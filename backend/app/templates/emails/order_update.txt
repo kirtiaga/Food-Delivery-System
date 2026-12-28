@@ -1,6 +1,12 @@
 {% extends "layout.txt" %}
 {% block content %}
-{{ intro }}
+{% if status_label %}{{ status_label }}{% if order_number %} · {{ order_number }}{% endif %}
+
+{% endif %}{{ intro }}
+{% if detail %}
+
+{{ detail }}
+{% endif %}
 {% if summary %}
 
 Restaurant: {{ summary.restaurant }}

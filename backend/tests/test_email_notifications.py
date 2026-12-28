@@ -191,28 +191,32 @@ def test_order_lifecycle_emails_customer_through_delivery(world, smtp):
     customer = received(messages, "customer@example.test")
     assert len(customer) == 7
     expected = [
-        "has been placed",
-        "has been accepted by the restaurant",
-        "is being prepared",
-        "has been prepared and is ready for pickup",
-        "A rider has been assigned",
-        "is on the way",
-        "has been delivered",
+        ("has been placed", "Order placed"),
+        ("has been accepted by the restaurant", "Accepted"),
+        ("is being prepared", "Preparing your food"),
+        ("has been prepared and is ready for pickup", "Ready for pickup"),
+        ("A rider has been assigned", "Rider assigned"),
+        ("is on the way", "On the way"),
+        ("has been delivered", "Delivered"),
     ]
-    for message, text in zip(customer, expected, strict=True):
+    for message, (text, label) in zip(customer, expected, strict=True):
         body = email_text(message)
         html = email_html(message)
         assert text in body
         assert text in html
+        assert label in body
+        assert label in html
+        assert "Paneer Bowl" in body
+        assert "Paneer Bowl" in html
+        assert "Total: INR" in body
+        assert "INR" in html
         assert f"https://food.example.test/orders/{order_id}" in body
         assert f"https://food.example.test/orders/{order_id}" in html
         assert "12 Home Road" not in body
         assert "12 Home Road" not in html
-    assert "Paneer Bowl" in email_text(customer[0])
-    assert "Paneer Bowl" in email_html(customer[0])
-    assert "Total: INR" in email_text(customer[0])
-    assert "INR" in email_html(customer[0])
     assert "to be paid on delivery" in email_text(customer[0])
+    assert "The kitchen is preparing your food now." in email_text(customer[2])
+    assert "waiting for the rider to pick it up" in email_text(customer[3])
     assert "paid." in email_text(customer[-1])
 
     assert len(received(messages, "restaurant@example.test")) == 1
