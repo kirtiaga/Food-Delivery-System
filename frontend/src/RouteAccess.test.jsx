@@ -271,6 +271,17 @@ describe('signed-in page headers', () => {
     expect(screen.getByRole('heading', { name: 'Explore restaurants' })).toBeVisible();
   });
 
+  it.each([
+    ['CUSTOMER', 'Explore restaurants'],
+    ['RESTAURANT', 'Incoming and active orders'],
+    ['RIDER', 'Your delivery trips'],
+    ['ADMIN', 'Applications'],
+  ])('makes the greeting the only main heading on the %s dashboard', async (role, title) => {
+    openPage('/', account(role));
+    expect(await screen.findByRole('heading', { level: 2, name: title })).toBeVisible();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Welcome Test User');
+  });
+
   it('shows city selection without an open another account button', async () => {
     sessionStorage.removeItem('customer-city');
     openPage('/', account('CUSTOMER'));

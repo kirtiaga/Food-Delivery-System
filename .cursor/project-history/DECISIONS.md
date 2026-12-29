@@ -1447,3 +1447,17 @@ and Stripe to enable those optional features.
 **Consequences:** Restaurant, rider, and admin content is slightly wider on large screens.
 
 **Supersedes:** None
+
+## 2026-12-29 - Make the greeting the main dashboard heading
+
+**Context:** Section titles below the dashboard greeting were about the same size as the greeting.
+
+**Decision:** Keep the greeting as the only `h1`, use `h2` for section titles, and size every heading below the greeting smaller.
+
+**Reason:** The user asked for a clear main heading and subheadings.
+
+**Alternatives rejected:** Enlarging only the greeting, which would take too much space for long names.
+
+**Consequences:** All role dashboards share one heading scale.
+
+**Supersedes:** None

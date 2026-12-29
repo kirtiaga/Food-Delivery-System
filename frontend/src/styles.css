@@ -285,6 +285,7 @@ h2 {
 }
 
 .dashboard-page {
+  --dashboard-subheading-size: clamp(22px, 2.6vw, 28px);
   min-height: 100vh;
   padding: 28px clamp(20px, 6vw, 88px);
 }
@@ -330,7 +331,11 @@ h2 {
 .dashboard-welcome h1 {
   margin: 0;
   overflow-wrap: anywhere;
-  font-size: clamp(28px, 4vw, 40px);
+  font-size: clamp(30px, 4vw, 40px);
+}
+
+:where(.dashboard-welcome ~ section) h2 {
+  font-size: 20px;
 }
 
 .welcome-panel {
@@ -400,9 +405,9 @@ h2 {
   margin-top: 0;
 }
 
-.admin-panel h1 {
+.admin-panel > h2 {
   margin-bottom: 8px;
-  font-size: clamp(30px, 4vw, 40px);
+  font-size: var(--dashboard-subheading-size);
 }
 
 .application-list {
@@ -480,7 +485,7 @@ h2 {
 
 .catalog-heading h2 {
   margin-bottom: 0;
-  font-size: clamp(26px, 4vw, 36px);
+  font-size: var(--dashboard-subheading-size);
 }
 
 .catalog-filter {
@@ -1076,9 +1081,13 @@ h2 {
   justify-content: space-between;
 }
 
-.rider-workspace-heading h1,
+.rider-workspace-heading h2,
 .rider-trip-header h2 {
   margin: 8px 0;
+}
+
+.rider-workspace-heading h2 {
+  font-size: var(--dashboard-subheading-size);
 }
 
 .rider-feedback,
@@ -1462,10 +1471,10 @@ h2 {
   gap: 20px;
 }
 
-.restaurant-orders-heading h1 {
+.restaurant-orders-heading h2 {
   margin: 8px 0;
   color: var(--ink, #102e2b);
-  font-size: clamp(28px, 4vw, 38px);
+  font-size: var(--dashboard-subheading-size);
 }
 
 .restaurant-orders-empty,
@@ -1550,6 +1559,7 @@ h2 {
 .restaurant-menu-heading h2 {
   margin: 6px 0 0;
   color: #12332f;
+  font-size: var(--dashboard-subheading-size);
 }
 
 .restaurant-menu-add-form {

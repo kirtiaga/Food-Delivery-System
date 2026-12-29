@@ -660,7 +660,7 @@ export function AdminApplicationsPage() {
       <DashboardWelcome />
       <section className="admin-panel">
         <p className="eyebrow">Onboarding</p>
-        <h1>Applications</h1>
+        <h2>Applications</h2>
         <p className="intro">
           Review new rider and restaurant applications and see previous decisions.
         </p>

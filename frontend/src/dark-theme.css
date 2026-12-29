@@ -335,7 +335,7 @@ html[data-theme='dark'] .customer-review-stars {
 html[data-theme='dark'] .customer-order-actions {
   border-top: 1px solid #3b5048;
 }
-html[data-theme='dark'] .restaurant-orders-heading h1 {
+html[data-theme='dark'] .restaurant-orders-heading h2 {
   color: #e8f0ed;
 }
 html[data-theme='dark'] .restaurant-orders-empty,
