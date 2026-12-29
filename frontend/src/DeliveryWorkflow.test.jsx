@@ -697,7 +697,8 @@ describe('delivery workflow improvements', () => {
       }
       return null;
     });
-    const signOut = await screen.findByRole('button', { name: 'Sign out' });
+    fireEvent.click(await screen.findByRole('button', { name: /Account menu/ }));
+    const signOut = await screen.findByRole('menuitem', { name: 'Sign out' });
     document.cookie = 'csrf_access_token=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
     fireEvent.click(signOut);
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible();

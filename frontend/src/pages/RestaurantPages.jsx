@@ -1,4 +1,4 @@
-import { SignOutButton } from './SignOutButton.jsx';
+import { ProfileMenu } from './ProfileMenu.jsx';
 import { ThemeSelector } from './ThemeSelector.jsx';
 import './order-menu-ui.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -337,7 +337,7 @@ export function RestaurantMenuPage({ user, sessionLoading, selectedCity = '', on
             All restaurants
           </Link>
           <ThemeSelector />
-          <SignOutButton />
+          <ProfileMenu />
         </div>
       </header>
       <section aria-labelledby="restaurant-menu-heading" className="menu-panel">

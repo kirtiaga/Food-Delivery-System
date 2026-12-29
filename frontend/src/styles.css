@@ -322,6 +322,17 @@ h2 {
   background: #eef5f1;
 }
 
+.dashboard-welcome {
+  max-width: 1120px;
+  margin: 28px auto 0;
+}
+
+.dashboard-welcome h1 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: clamp(28px, 4vw, 40px);
+}
+
 .welcome-panel {
   display: flex;
   min-height: 62vh;
@@ -376,8 +387,8 @@ h2 {
 }
 
 .admin-panel {
-  max-width: 960px;
-  margin: 64px auto 0;
+  max-width: 1120px;
+  margin: 32px auto 0;
   padding: clamp(24px, 5vw, 48px);
   border: 1px solid #e8ecef;
   border-radius: 20px;
@@ -1040,16 +1051,21 @@ h2 {
   }
 }
 .restaurant-orders-panel {
-  width: min(100%, 1050px);
-  margin: 52px auto 0;
+  max-width: 1120px;
+  margin: 32px auto 0;
 }
 
 .rider-workspace {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 24px;
-  margin: 72px auto 80px;
-  max-width: 1080px;
-  padding: 0 24px;
+  margin: 32px auto 80px;
+  max-width: 1120px;
+}
+
+.restaurant-orders-heading .eyebrow,
+.rider-workspace-heading .eyebrow {
+  margin: 0 0 8px;
 }
 
 .rider-workspace-heading,
@@ -1517,7 +1533,7 @@ h2 {
 }
 
 .restaurant-menu-workspace {
-  width: min(100%, 1050px);
+  max-width: 1120px;
   margin: 44px auto 0;
   padding-top: 32px;
   border-top: 1px solid #e2ebe7;
@@ -1916,7 +1932,7 @@ h2 {
 }
 
 .history-panel {
-  width: min(100%, 1050px);
+  width: min(100%, 1120px);
   margin: 28px auto 0;
   padding: 20px 24px;
   border: 1px solid #dce5e0;
@@ -2058,13 +2074,15 @@ select:focus-visible {
     padding: 16px;
   }
 
-  .rider-workspace {
-    margin-top: 32px;
-    padding: 0;
+  .dashboard-welcome {
+    margin-top: 20px;
   }
 
-  .restaurant-orders-panel {
-    margin-top: 32px;
+  .catalog-section,
+  .rider-workspace,
+  .restaurant-orders-panel,
+  .admin-panel {
+    margin-top: 24px;
   }
 
   .restaurant-order-actions {

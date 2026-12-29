@@ -172,6 +172,7 @@ SQLAlchemy models do not create or migrate database tables.
 - `GET /api/auth/me`
 - `POST /api/auth/refresh`
 - `POST /api/auth/logout`
+- `POST /api/auth/change-password`
 - `GET /api/auth/applications`
 - `GET /api/auth/applications/:userId`
 - `POST /api/auth/applications/:userId/decision`
@@ -287,6 +288,11 @@ Requirements:
 
 - Users can request a single-use password reset email through configured SMTP.
   Resetting a password revokes existing sessions for that account.
+- Signed-in dashboards greet the user with `Welcome <name>`.
+  The header profile icon uses the first letter of the name. Opening the profile menu
+  shows the name, email, and role, then lets the user change their password or
+  sign out. Changing a password requires the current password and ends other
+  sessions for that account.
 - Signed-in users receive persistent in-app notifications for order updates.
 - When SMTP is configured, users receive emails for registration, rider and
   restaurant approval or rejection, and order updates including delivery.

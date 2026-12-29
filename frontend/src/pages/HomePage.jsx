@@ -1,6 +1,7 @@
+import { DashboardWelcome } from './DashboardWelcome.jsx';
+import { ProfileMenu } from './ProfileMenu.jsx';
 import { ThemeSelector } from './ThemeSelector.jsx';
-import { useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { RestaurantCatalog as CatalogPage } from './RestaurantPages.jsx';
 import { AdminApplicationsPage } from './AdminApplicationsPage.jsx';
 import { HistoryPanel } from './HistoryPanel.jsx';
@@ -11,11 +12,8 @@ import { RestaurantOrdersWorkspace } from './RestaurantOrdersWorkspace.jsx';
 import { RestaurantMenuWorkspace } from './RestaurantMenuWorkspace.jsx';
 
 export function HomePage() {
-  const { user, loading, signOut } = useAuth();
+  const { user, loading } = useAuth();
   const { selectedCity, startChangingCity } = useCity();
-  const navigate = useNavigate();
-  const [error, setError] = useState('');
-  const [submitting, setSubmitting] = useState(false);
 
   if (loading) {
     return <LoadingState />;
@@ -24,20 +22,7 @@ export function HomePage() {
     return <Navigate to="/login" replace />;
   }
   if (user.role === 'ADMIN') {
-    return <AdminApplicationsPage signOut={signOut} />;
-  }
-
-  async function handleSignOut() {
-    setError('');
-    setSubmitting(true);
-    try {
-      await signOut();
-      navigate('/login');
-    } catch (signOutError) {
-      setError(signOutError.message);
-    } finally {
-      setSubmitting(false);
-    }
+    return <AdminApplicationsPage />;
   }
 
   const descriptions = {
@@ -68,16 +53,10 @@ export function HomePage() {
             </>
           )}
           <ThemeSelector />
-          <button className="secondary-button" disabled={submitting} onClick={handleSignOut}>
-            {submitting ? 'Signing out...' : 'Sign out'}
-          </button>
+          <ProfileMenu />
         </div>
       </header>
-      {error && (
-        <p className="form-error dashboard-error" role="alert">
-          {error}
-        </p>
-      )}
+      <DashboardWelcome />
       {user.role === 'CUSTOMER' ? (
         <CatalogPage selectedCity={selectedCity} />
       ) : user.role === 'RESTAURANT' ? (

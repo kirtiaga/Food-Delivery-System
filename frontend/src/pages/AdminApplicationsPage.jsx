@@ -1,6 +1,7 @@
+import { DashboardWelcome } from './DashboardWelcome.jsx';
+import { ProfileMenu } from './ProfileMenu.jsx';
 import { ThemeSelector } from './ThemeSelector.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 
 import { decideApplication, getApplication, getApplications } from '../api.js';
 import { VerificationDocument } from './VerificationDocument.jsx';
@@ -629,12 +630,10 @@ function ApplicationsList({ role, status, onReviewingChange }) {
   );
 }
 
-export function AdminApplicationsPage({ signOut }) {
-  const navigate = useNavigate();
+export function AdminApplicationsPage() {
   const [role, setRole] = useState('RIDER');
   const [status, setStatus] = useState('PENDING');
   const [reviewing, setReviewing] = useState(false);
-  const [error, setError] = useState('');
 
   function changeRole(next) {
     setRole(next);
@@ -642,15 +641,6 @@ export function AdminApplicationsPage({ signOut }) {
 
   function changeStatus(next) {
     setStatus(next);
-  }
-
-  async function handleSignOut() {
-    try {
-      await signOut();
-      navigate('/login');
-    } catch (signOutError) {
-      setError(signOutError.message);
-    }
   }
 
   return (
@@ -664,22 +654,16 @@ export function AdminApplicationsPage({ signOut }) {
         </div>
         <div className="header-actions">
           <ThemeSelector />
-          <button className="secondary-button" onClick={handleSignOut}>
-            Sign out
-          </button>
+          <ProfileMenu />
         </div>
       </header>
+      <DashboardWelcome />
       <section className="admin-panel">
         <p className="eyebrow">Onboarding</p>
         <h1>Applications</h1>
         <p className="intro">
           Review new rider and restaurant applications and see previous decisions.
         </p>
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
         <Tabs
           id="application-role"
           label="Application type"

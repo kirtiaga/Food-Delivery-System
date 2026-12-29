@@ -1,4 +1,4 @@
-import { SignOutButton } from './SignOutButton.jsx';
+import { ProfileMenu } from './ProfileMenu.jsx';
 import { ThemeSelector } from './ThemeSelector.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
@@ -211,7 +211,7 @@ export function CheckoutPage() {
             My orders
           </Link>
           <ThemeSelector />
-          <SignOutButton />
+          <ProfileMenu />
         </div>
       </header>
       <section className="checkout-panel">

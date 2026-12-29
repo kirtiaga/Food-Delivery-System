@@ -244,6 +244,13 @@ export function resetPassword(token, password) {
   });
 }
 
+export function changePassword(currentPassword, newPassword) {
+  return request('/api/auth/change-password', {
+    method: 'POST',
+    body: JSON.stringify({ currentPassword, newPassword }),
+  });
+}
+
 export function getNotifications() {
   return request('/api/notifications');
 }

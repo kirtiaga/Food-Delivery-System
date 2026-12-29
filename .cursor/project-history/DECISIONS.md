@@ -995,6 +995,7 @@ to mapping services would disclose customer addresses without confirmation.
 and Stripe to enable those optional features.
 
 **Supersedes:** Previous cash-on-delivery-only payment behavior, partially.
+
 ## 2026-12-27 - Show user-friendly API error messages
 
 **Context:** The frontend displayed technical errors such as "The request failed with status 500."
@@ -1261,7 +1262,6 @@ and Stripe to enable those optional features.
 
 **Supersedes:** Previous behavior where all tabs in a browser shared one login session.
 
-
 ## 2026-12-28 - Persist delivery maintenance and location precision
 
 **Context:** The user requested completing the remaining delivery work and putting all migrations, backend, and frontend changes into `dev`.
@@ -1313,6 +1313,7 @@ and Stripe to enable those optional features.
 **Reason:** Flask already includes Jinja2, email clients that cannot display HTML still receive the original information, and a new SQL Server column is unnecessary while the outbox already stores the full message body.
 
 **Alternatives rejected:**
+
 - Keep inline Python strings - rejected because copy and branding cannot be edited as templates
 - HTML-only messages - rejected because some clients display the plain-text part
 - Add an `HtmlBody` column in a new migration - deferred because the current body column can carry both parts without blocking this change
@@ -1334,3 +1335,115 @@ and Stripe to enable those optional features.
 **Consequences:** SQL Server databases must apply migration 017 before this version sends HTML notifications. SQLite tests create the column from the model.
 
 **Supersedes:** The 2026-12-28 decision to persist HTML in a JSON envelope in `Body`
+
+## 2026-12-29 - Show signed-in identity in a header profile menu
+
+**Context:** Signed-in headers had no profile control. The user asked to add a profile icon and chose a header icon with a name, email, and role menu.
+
+**Decision:** Add a circular profile icon on every signed-in page. Opening it shows the current user's name, email, and role. Keep the existing Sign out button in the header.
+
+**Reason:** This identifies the signed-in account without adding a profile-edit page or changing the current sign-out flow.
+
+**Alternatives rejected:** Icon only, a full profile page, and moving Sign out into the menu.
+
+**Consequences:** Users can confirm which account is signed in from any signed-in header. Account editing remains out of scope.
+
+**Supersedes:** None
+
+## 2026-12-29 - Combine header Sign out into the profile menu
+
+**Context:** A profile icon had been added beside Sign out. The user then asked to combine those controls so one click shows the name, Profile, Change password, and Sign out. They asked to keep the work local and not change Git.
+
+**Decision:** Replace the header Sign out button with the profile icon. Opening it shows the signed-in name, a Profile page, a signed-in Change password form, and Sign out. Change password requires the current password through `POST /api/auth/change-password`, then keeps the current session and ends other sessions for that account.
+
+**Reason:** This matches the requested header behavior and lets a signed-in user change a password without using the email reset flow.
+
+**Alternatives rejected:** Keep Sign out in the header; send Change password through forgot-password email; sign the user out after a successful password change.
+
+**Consequences:** Signed-in headers use one account control. Profile is read-only. Password changes need the current password and CSRF-protected authentication.
+
+**Supersedes:** 2026-12-29 - Show signed-in identity in a header profile menu
+
+## 2026-12-29 - Show profile details in the account menu
+
+**Context:** The combined profile menu included a Profile button that opened a separate page. The user asked to display the account details in the menu instead, followed by Change password and Sign out.
+
+**Decision:** Opening the profile icon shows the signed-in name, email, and role as text, then Change password and Sign out. The menu has no Profile button.
+
+**Reason:** This matches the requested menu layout and keeps account details visible without an extra click.
+
+**Alternatives rejected:** Keep a Profile button that opens a separate page.
+
+**Consequences:** Account details appear in the header menu. Change password and Sign out remain the only menu actions.
+
+**Supersedes:** The Profile-button portion of 2026-12-29 - Combine header Sign out into the profile menu
+
+## 2026-12-29 - Show the user's first-letter initial
+
+**Context:** The profile icon used two letters from the first and last name. The user asked to add the initial, like a welcome, using the first letter of the signed-in user's name.
+
+**Decision:** Show the first letter of the user's name on the profile icon and again with a Welcome label in the account menu.
+
+**Reason:** This matches the requested first-letter welcome initial.
+
+**Alternatives rejected:** Keep two-letter initials from the first and last name.
+
+**Consequences:** The profile icon and menu welcome use one letter from the start of the user's name.
+
+**Supersedes:** None
+
+## 2026-12-29 - Show the first-letter welcome on the dashboard
+
+**Context:** The first-letter welcome was added to the profile menu. The user clarified that they wanted it on the dashboard.
+
+**Decision:** Show a dashboard welcome with the user's first-letter initial and name. Remove the welcome block from the profile menu.
+
+**Reason:** This matches the requested dashboard placement.
+
+**Alternatives rejected:** Keep the welcome inside the profile menu.
+
+**Consequences:** Signed-in home dashboards greet the user with their first letter. The profile menu stays limited to account details and actions.
+
+**Supersedes:** The menu-welcome portion of 2026-12-29 - Show the user's first-letter initial
+
+## 2026-12-29 - Use a single dashboard welcome line
+
+**Context:** The dashboard showed a "Welcome" label above `Welcome, <name>`. The user asked for just "Welcome <name>".
+
+**Decision:** Show one heading in the form `Welcome <name>` beside the first-letter initial.
+
+**Reason:** This removes the repeated word and matches the requested wording.
+
+**Alternatives rejected:** Forcing uppercase text, because the user's capitals read as emphasis.
+
+**Consequences:** All signed-in dashboards use the shorter greeting.
+
+**Supersedes:** None
+
+## 2026-12-29 - Remove the initial from the dashboard welcome
+
+**Context:** The dashboard greeting showed a first-letter initial beside `Welcome <name>`. The user asked to remove it.
+
+**Decision:** Show only the `Welcome <name>` heading on signed-in dashboards.
+
+**Reason:** This matches the user's request.
+
+**Alternatives rejected:** Also removing the letter from the header profile icon, which was outside the greeting being discussed.
+
+**Consequences:** The dashboard greeting is text only. The header profile icon keeps its letter.
+
+**Supersedes:** The initial portion of 2026-12-29 - Show the first-letter welcome on the dashboard and 2026-12-29 - Use a single dashboard welcome line
+
+## 2026-12-29 - Share one content width across dashboards
+
+**Context:** The greeting and header used a 1120px column while restaurant, rider, and admin content was narrower.
+
+**Decision:** Align the header, greeting, and content of every role dashboard to the same 1120px column with consistent spacing.
+
+**Reason:** One shared edge keeps each dashboard aligned. The restaurant dashboard was included because the user's screenshot showed it.
+
+**Alternatives rejected:** Shifting only the greeting, which would leave the header out of line.
+
+**Consequences:** Restaurant, rider, and admin content is slightly wider on large screens.
+
+**Supersedes:** None

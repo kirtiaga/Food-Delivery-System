@@ -141,3 +141,15 @@ Each dated entry is stored as a separate file under `changes/YYYY-MM-DD/`.
 - [21:10 +05:30 - HTML email templates](changes/2026-12-28/2110-html-email-templates.md)
 - [21:21 +05:30 - Consistent order email format](changes/2026-12-28/2121-order-email-status-format.md)
 - [21:48 +05:30 - Resolve email template PR comments](changes/2026-12-28/2148-resolve-email-template-pr-comments.md)
+
+### 2026-12-29
+
+- [12:24 +05:30 - Add header profile menu](changes/2026-12-29/1224-add-header-profile-menu.md)
+- [19:11 +05:30 - Combine profile icon with account actions](changes/2026-12-29/1911-combine-profile-menu-actions.md)
+- [19:27 +05:30 - Show profile details in the account menu](changes/2026-12-29/1927-show-profile-details-in-menu.md)
+- [19:33 +05:30 - Show the user's first-letter initial](changes/2026-12-29/1933-show-user-first-letter-initial.md)
+- [19:43 +05:30 - Add dashboard welcome initial](changes/2026-12-29/1943-add-dashboard-welcome-initial.md)
+- [19:50 +05:30 - Simplify dashboard welcome text](changes/2026-12-29/1950-simplify-dashboard-welcome.md)
+- [19:56 +05:30 - Remove dashboard welcome initial](changes/2026-12-29/1956-remove-dashboard-welcome-initial.md)
+- [19:59 +05:30 - Align dashboard layouts](changes/2026-12-29/1959-align-dashboard-layouts.md)
+- [20:05 +05:30 - Raise profile menu pull request](changes/2026-12-29/2005-raise-profile-menu-pr.md)
