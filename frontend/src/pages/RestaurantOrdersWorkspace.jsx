@@ -73,7 +73,7 @@ export function RestaurantOrdersWorkspace() {
       <div className="restaurant-orders-heading">
         <div>
           <p className="eyebrow">Restaurant workspace</p>
-          <h1 id="restaurant-orders-title">Incoming and active orders</h1>
+          <h2 id="restaurant-orders-title">Incoming and active orders</h2>
           <p className="intro">
             Review new orders and keep customers up to date as you prepare them.
           </p>

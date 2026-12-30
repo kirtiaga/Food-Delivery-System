@@ -16,6 +16,7 @@ html[data-theme='dark'] .brand-mark {
   color: #fff;
   background: #087c62;
 }
+
 html[data-theme='dark'] .eyebrow {
   color: #e8f0ed;
 }
@@ -334,7 +335,7 @@ html[data-theme='dark'] .customer-review-stars {
 html[data-theme='dark'] .customer-order-actions {
   border-top: 1px solid #3b5048;
 }
-html[data-theme='dark'] .restaurant-orders-heading h1 {
+html[data-theme='dark'] .restaurant-orders-heading h2 {
   color: #e8f0ed;
 }
 html[data-theme='dark'] .restaurant-orders-empty,
@@ -679,7 +680,9 @@ html[data-theme='dark'] .action-popup-close:focus-visible {
 
 .theme-toggle-row {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
+  gap: 10px;
   margin-bottom: 12px;
 }
 

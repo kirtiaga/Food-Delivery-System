@@ -63,6 +63,9 @@ function successMessage(path, method, options, result) {
   if (path === '/api/auth/reset-password') {
     return ['Password updated', 'You can now sign in with your new password.'];
   }
+  if (path === '/api/auth/change-password') {
+    return ['Password updated', 'Your password has been changed.'];
+  }
   if (/^\/api\/auth\/applications\/[^/]+\/decision$/.test(path)) {
     return body.decision === 'APPROVE'
       ? ['Application approved', 'The applicant can now access their account.']

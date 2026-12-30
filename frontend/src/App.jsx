@@ -1,16 +1,10 @@
 import { useState } from 'react';
-import {
-  BrowserRouter,
-  Navigate,
-  Route,
-  Routes,
-  useLocation,
-  useNavigate,
-  useParams,
-} from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { ForgotPasswordPage, ResetPasswordPage } from './pages/PasswordResetPages.jsx';
+import { ChangePasswordPage } from './pages/AccountPages.jsx';
 import { Notifications } from './pages/Notifications.jsx';
 import { ActionPopups } from './pages/ActionPopups.jsx';
+import { ProfileMenu } from './pages/ProfileMenu.jsx';
 import { ThemeSelector, ThemeWatcher } from './pages/ThemeSelector.jsx';
 import './account-features.css';
 import { RestaurantMenuPage as MenuPage } from './pages/RestaurantPages.jsx';
@@ -30,19 +24,7 @@ function CustomerOrdersRoute() {
   return <CustomerOrdersPage key={orderId || 'list'} />;
 }
 
-function RiderApplicantLayout({ user, signOut, onApproved }) {
-  const [error, setError] = useState('');
-  const navigate = useNavigate();
-
-  async function handleSignOut() {
-    try {
-      await signOut();
-      navigate('/login', { replace: true });
-    } catch (failure) {
-      setError(failure.message);
-    }
-  }
-
+function RiderApplicantLayout({ user, onApproved }) {
   return (
     <main className="dashboard-page">
       <header className="dashboard-header">
@@ -54,23 +36,16 @@ function RiderApplicantLayout({ user, signOut, onApproved }) {
         </div>
         <div className="header-actions">
           <ThemeSelector />
-          <button className="secondary-button" type="button" onClick={handleSignOut}>
-            Sign out
-          </button>
+          <ProfileMenu />
         </div>
       </header>
-      {error && (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      )}
       <RiderVerificationPage user={user} onApproved={onApproved} />
     </main>
   );
 }
 
 function AppRoutes() {
-  const { user, loading, signOut, reloadUser } = useAuth();
+  const { user, loading, reloadUser } = useAuth();
   const location = useLocation();
   const sessionLoading = loading;
   const { selectedCity, chooseCity, isChangingCity, startChangingCity, cancelChangingCity } =
@@ -91,17 +66,21 @@ function AppRoutes() {
   }
   if (
     user?.role === 'RIDER' &&
-    (user.approvalStatus === 'PENDING' || user.approvalStatus === 'REJECTED')
+    (user.approvalStatus === 'PENDING' || user.approvalStatus === 'REJECTED') &&
+    location.pathname !== '/change-password'
   ) {
-    return (
-      <RiderApplicantLayout key={user.id} user={user} signOut={signOut} onApproved={reloadUser} />
-    );
+    return <RiderApplicantLayout key={user.id} user={user} onApproved={reloadUser} />;
   }
-  if (user?.role === 'CUSTOMER' && (!selectedCity || isChangingCity)) {
+  if (
+    user?.role === 'CUSTOMER' &&
+    (!selectedCity || isChangingCity) &&
+    location.pathname !== '/change-password'
+  ) {
     return (
       <main className="dashboard-page">
         <section className="checkout-panel city-selection-panel">
           <div className="theme-toggle-row">
+            <ProfileMenu />
             <ThemeSelector />
           </div>
           <p className="eyebrow">Before you order</p>
@@ -171,6 +150,7 @@ function AppRoutes() {
         <Route path="/checkout" element={<CheckoutPage />} />
         <Route path="/orders" element={<CustomerOrdersRoute />} />
         <Route path="/orders/:orderId" element={<CustomerOrdersRoute />} />
+        <Route path="/change-password" element={<ChangePasswordPage />} />
         <Route path="/" element={<HomePage />} />
         <Route
           path="*"

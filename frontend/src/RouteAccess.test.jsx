@@ -50,6 +50,15 @@ async function expectLogin() {
   expect(window.location.pathname).toBe('/login');
 }
 
+async function openAccountMenu() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Account menu for Test User' }));
+}
+
+async function findSignOut() {
+  await openAccountMenu();
+  return screen.findByRole('button', { name: 'Sign out' });
+}
+
 async function expectAccessPage(heading) {
   expect(await screen.findByRole('heading', { name: heading })).toBeVisible();
   expect(window.location.pathname).toBe('/login');
@@ -191,7 +200,7 @@ describe('customer navigation across pages', () => {
     'provides orders and sign out on %s',
     async (path) => {
       openPage(path, account('CUSTOMER'));
-      const signOut = await screen.findByRole('button', { name: 'Sign out' });
+      const signOut = await findSignOut();
       expect(screen.getByRole('link', { name: 'My orders' })).toHaveAttribute('href', '/orders');
       const originalFetch = globalThis.fetch;
       globalThis.fetch = vi.fn(async (url, options) => {
@@ -208,7 +217,7 @@ describe('customer navigation across pages', () => {
 
   it('keeps the customer signed in when signing out fails', async () => {
     openPage('/orders', account('CUSTOMER'));
-    const signOut = await screen.findByRole('button', { name: 'Sign out' });
+    const signOut = await findSignOut();
     const originalFetch = globalThis.fetch;
     globalThis.fetch = vi.fn(async (url, options) => {
       if (url.endsWith('/api/auth/logout')) {
@@ -241,10 +250,37 @@ describe('signed-in page headers', () => {
     'keeps sign out without an open another account button for %s on %s',
     async (role, path, extra) => {
       openPage(path, account(role, extra));
-      expect(await screen.findByRole('button', { name: 'Sign out' })).toBeVisible();
+      expect(
+        await screen.findByRole('button', { name: 'Account menu for Test User' }),
+      ).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument();
+      await openAccountMenu();
+      expect(screen.getByText('Test User')).toBeVisible();
+      expect(screen.getByText('test@example.com')).toBeVisible();
+      expect(screen.queryByRole('link', { name: 'Profile' })).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Change password' })).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Sign out' })).toBeVisible();
       expect(screen.queryByText('Open another account')).not.toBeInTheDocument();
     },
   );
+
+  it('shows only the welcome greeting on the dashboard', async () => {
+    openPage('/', account('CUSTOMER'));
+    expect(await screen.findByRole('heading', { name: 'Welcome Test User' })).toBeVisible();
+    expect(screen.getByLabelText('Welcome')).toHaveTextContent(/^Welcome Test User$/);
+    expect(screen.getByRole('heading', { name: 'Explore restaurants' })).toBeVisible();
+  });
+
+  it.each([
+    ['CUSTOMER', 'Explore restaurants'],
+    ['RESTAURANT', 'Incoming and active orders'],
+    ['RIDER', 'Your delivery trips'],
+    ['ADMIN', 'Applications'],
+  ])('makes the greeting the only main heading on the %s dashboard', async (role, title) => {
+    openPage('/', account(role));
+    expect(await screen.findByRole('heading', { level: 2, name: title })).toBeVisible();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Welcome Test User');
+  });
 
   it('shows city selection without an open another account button', async () => {
     sessionStorage.removeItem('customer-city');
@@ -253,5 +289,38 @@ describe('signed-in page headers', () => {
       await screen.findByRole('heading', { name: 'Which city are you ordering in?' }),
     ).toBeVisible();
     expect(screen.queryByText('Open another account')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Account menu for Test User' })).toBeVisible();
+  });
+});
+
+describe('signed-in account pages', () => {
+  it('shows the profile details in the account menu', async () => {
+    openPage('/', account('CUSTOMER'));
+    await openAccountMenu();
+    expect(screen.getByText('Test User')).toBeVisible();
+    expect(screen.getByText('test@example.com')).toBeVisible();
+    expect(screen.getByText('Customer')).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Profile' })).not.toBeInTheDocument();
+    expect(window.location.pathname).toBe('/');
+  });
+
+  it('opens the change password form from the account menu', async () => {
+    openPage('/', account('CUSTOMER'));
+    await openAccountMenu();
+    fireEvent.click(screen.getByRole('link', { name: 'Change password' }));
+    expect(await screen.findByRole('heading', { name: 'Change password' })).toBeVisible();
+    expect(screen.getByLabelText('Current password')).toBeVisible();
+    expect(screen.getByLabelText('New password')).toBeVisible();
+    expect(window.location.pathname).toBe('/change-password');
+  });
+
+  it('lets a pending rider open the change password page', async () => {
+    openPage('/change-password', account('RIDER', { approvalStatus: 'PENDING' }));
+    expect(await screen.findByRole('heading', { name: 'Change password' })).toBeVisible();
+  });
+
+  it('redirects a signed-out visitor from the change password page to login', async () => {
+    openPage('/change-password');
+    await expectLogin();
   });
 });

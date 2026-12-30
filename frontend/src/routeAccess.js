@@ -4,7 +4,8 @@ const ALL_ROLES = ['CUSTOMER', 'RESTAURANT', 'RIDER', 'ADMIN'];
 const CUSTOMER_ONLY = ['CUSTOMER'];
 
 const PROTECTED_ROUTES = [
-  { path: '/', roles: ALL_ROLES },
+  { path: '/', roles: ALL_ROLES, allowPendingRider: true },
+  { path: '/change-password', roles: ALL_ROLES, allowPendingRider: true },
   { path: '/restaurants/:restaurantId', roles: CUSTOMER_ONLY, id: 'restaurantId' },
   { path: '/checkout', roles: CUSTOMER_ONLY },
   { path: '/orders', roles: CUSTOMER_ONLY },
@@ -31,7 +32,7 @@ export function getRouteRedirect(pathname, user) {
     const pendingRider =
       user.role === 'RIDER' &&
       (user.approvalStatus === 'PENDING' || user.approvalStatus === 'REJECTED');
-    if (!route.roles.includes(user.role) || (pendingRider && route.path !== '/')) {
+    if (!route.roles.includes(user.role) || (pendingRider && !route.allowPendingRider)) {
       return { routeAccessIssue: 'forbidden' };
     }
     return null;

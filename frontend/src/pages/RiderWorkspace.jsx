@@ -102,7 +102,7 @@ export function RiderWorkspace() {
       <div className="rider-workspace-heading">
         <div>
           <p className="eyebrow">Rider workspace</p>
-          <h1 id="rider-workspace-title">Your delivery trips</h1>
+          <h2 id="rider-workspace-title">Your delivery trips</h2>
           <p className="intro">
             {currentTrip
               ? 'Complete your current delivery before accepting another trip.'

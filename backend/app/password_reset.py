@@ -10,10 +10,9 @@ from sqlalchemy import update
 from werkzeug.security import generate_password_hash
 
 from .auth import (
-    PASSWORD_MAX_LENGTH,
-    PASSWORD_MIN_LENGTH,
     _auth_rate_limit,
     _json_object,
+    password_error,
 )
 from .email_service import frontend_url as frontend_url
 from .email_service import smtp_connection, smtp_settings
@@ -153,11 +152,9 @@ def reset_password():
     password = payload.get("password")
     if not isinstance(token, str) or not token or len(token) > 256:
         return jsonify(error=INVALID_TOKEN_MESSAGE), 400
-    if (
-        not isinstance(password, str)
-        or not PASSWORD_MIN_LENGTH <= len(password) <= PASSWORD_MAX_LENGTH
-    ):
-        return jsonify(error="Password must be between 8 and 128 characters."), 400
+    password_message = password_error(password)
+    if password_message is not None:
+        return jsonify(error=password_message), 400
     try:
         token_hash = _hash_token(token)
         password.encode("utf-8")

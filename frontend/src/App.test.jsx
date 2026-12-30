@@ -813,6 +813,7 @@ describe('authentication screens', () => {
     window.history.pushState({}, '', '/');
     render(<App />);
     await screen.findByRole('heading', { name: 'Your delivery trips' });
+    fireEvent.click(screen.getByRole('button', { name: 'Account menu for Taylor User' }));
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
 
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible();
