@@ -1461,3 +1461,17 @@ and Stripe to enable those optional features.
 **Consequences:** All role dashboards share one heading scale.
 
 **Supersedes:** None
+
+## 2026-12-30 - Resolve the profile-menu review comments
+
+**Context:** Pull request 24 review asked to cancel unused reset links, share the password rule, and simplify the account pages and menu.
+
+**Decision:** Cancel unused reset links on password change, share one password rule, remove the unused profile page, and make the account panel a disclosure instead of an incomplete menu.
+
+**Reason:** These changes match the review and the earlier request to show account details in the menu.
+
+**Alternatives rejected:** Linking the unused profile page from the menu.
+
+**Consequences:** A password change also invalidates outstanding reset links.
+
+**Supersedes:** The unused profile-page portion of 2026-12-29 - Combine header Sign out into the profile menu

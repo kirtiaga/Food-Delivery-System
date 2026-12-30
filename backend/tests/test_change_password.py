@@ -1,7 +1,10 @@
+import re
+
 from werkzeug.security import check_password_hash
 
+from backend.app import password_reset
 from backend.app.extensions import db
-from backend.app.models import User
+from backend.app.models import PasswordResetToken, User
 
 
 def _register(client, **overrides):
@@ -88,3 +91,45 @@ def test_change_password_updates_credentials_and_keeps_the_current_session(clien
         json={"email": "taylor@example.com", "password": "correct-horse-7"},
     )
     assert old_login.status_code == 401
+
+
+def test_change_password_cancels_unused_reset_links(client, app, monkeypatch):
+    app.config.update(
+        SMTP_HOST="smtp.example.test",
+        SMTP_PORT="587",
+        SMTP_USERNAME="mailer",
+        SMTP_PASSWORD="mail-secret",
+        SMTP_FROM="noreply@example.test",
+        SMTP_SECURITY="starttls",
+        FRONTEND_URL="https://food.example.test/",
+    )
+    messages = []
+    monkeypatch.setattr(
+        password_reset,
+        "send_reset_email",
+        lambda settings, recipient, link: messages.append((recipient, link)),
+    )
+    assert _register(client).status_code == 201
+    anonymous = app.test_client()
+    forgot = anonymous.post("/api/auth/forgot-password", json={"email": "taylor@example.com"})
+    assert forgot.status_code == 200
+    match = re.search(r"#token=([A-Za-z0-9_-]+)$", messages[-1][1])
+    assert match is not None
+    token = match.group(1)
+
+    response = client.post(
+        "/api/auth/change-password",
+        json={"currentPassword": "correct-horse-7", "newPassword": "new-password-9"},
+        headers=_csrf_header(client),
+    )
+    assert response.status_code == 200
+
+    with app.app_context():
+        stored = db.session.execute(db.select(PasswordResetToken)).scalar_one()
+        assert stored.used_at is not None
+
+    reset = app.test_client().post(
+        "/api/auth/reset-password",
+        json={"token": token, "password": "reset-password-1"},
+    )
+    assert reset.status_code == 400

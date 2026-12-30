@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { requestPasswordReset, resetPassword } from '../api.js';
+import {
+  isPasswordLengthValid,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  passwordLengthMessage,
+} from '../password.js';
 import { AuthLayout } from './SharedLayout.jsx';
 import { useAuth } from '../context/appContexts.js';
 
@@ -83,8 +89,8 @@ export function ResetPasswordPage() {
   async function submit(event) {
     event.preventDefault();
     setError('');
-    if (password.length < 8 || password.length > 128) {
-      setError('Password must be between 8 and 128 characters.');
+    if (!isPasswordLengthValid(password)) {
+      setError(passwordLengthMessage());
       return;
     }
     if (password !== confirmation) {
@@ -122,8 +128,8 @@ export function ResetPasswordPage() {
           <input
             autoComplete="new-password"
             id="reset-password"
-            minLength={8}
-            maxLength={128}
+            minLength={PASSWORD_MIN_LENGTH}
+            maxLength={PASSWORD_MAX_LENGTH}
             required
             type="password"
             value={password}
@@ -133,8 +139,8 @@ export function ResetPasswordPage() {
           <input
             autoComplete="new-password"
             id="reset-confirmation"
-            minLength={8}
-            maxLength={128}
+            minLength={PASSWORD_MIN_LENGTH}
+            maxLength={PASSWORD_MAX_LENGTH}
             required
             type="password"
             value={confirmation}

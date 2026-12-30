@@ -10,7 +10,11 @@ const ROLE_LABELS = {
   ADMIN: 'Administrator',
 };
 
-export function getProfileInitials(fullName) {
+export function getDisplayName(user) {
+  return user?.fullName || 'Signed-in user';
+}
+
+export function getProfileInitial(fullName) {
   const firstLetter = String(fullName || '')
     .trim()
     .charAt(0);
@@ -28,7 +32,7 @@ export function ProfileMenu() {
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
-  const menuId = useId();
+  const panelId = useId();
   const rootRef = useRef(null);
   const buttonRef = useRef(null);
 
@@ -62,8 +66,8 @@ export function ProfileMenu() {
     return null;
   }
 
-  const displayName = user.fullName || 'Signed-in user';
-  const initial = getProfileInitials(user.fullName);
+  const displayName = getDisplayName(user);
+  const initial = getProfileInitial(user.fullName);
 
   async function handleSignOut() {
     setError('');
@@ -81,9 +85,8 @@ export function ProfileMenu() {
   return (
     <div className="profile-menu" ref={rootRef}>
       <button
-        aria-controls={menuId}
+        aria-controls={panelId}
         aria-expanded={open}
-        aria-haspopup="menu"
         aria-label={`Account menu for ${displayName}`}
         className="profile-icon-button"
         onClick={() => setOpen((current) => !current)}
@@ -94,23 +97,17 @@ export function ProfileMenu() {
         <span aria-hidden="true">{initial}</span>
       </button>
       {open && (
-        <div aria-label="Account menu" className="profile-menu-panel" id={menuId} role="menu">
+        <div aria-label="Account menu" className="profile-menu-panel" id={panelId}>
           <p className="profile-menu-name">{displayName}</p>
           {user.email && <p className="profile-menu-email">{user.email}</p>}
           <p className="profile-menu-role">{formatProfileRole(user.role)}</p>
-          <Link
-            className="profile-menu-item"
-            onClick={() => setOpen(false)}
-            role="menuitem"
-            to="/change-password"
-          >
+          <Link className="profile-menu-item" onClick={() => setOpen(false)} to="/change-password">
             Change password
           </Link>
           <button
             className="profile-menu-item profile-menu-signout"
             disabled={submitting}
             onClick={handleSignOut}
-            role="menuitem"
             type="button"
           >
             {submitting ? 'Signing out...' : 'Sign out'}

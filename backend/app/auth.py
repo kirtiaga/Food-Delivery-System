@@ -18,6 +18,7 @@ from flask_jwt_extended import (
 )
 from flask_jwt_extended.exceptions import JWTDecodeError
 from jwt.exceptions import InvalidTokenError
+from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import aliased
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -29,6 +30,7 @@ from .models import (
     ApplicationReview,
     AuthRateLimit,
     City,
+    PasswordResetToken,
     Restaurant,
     RestaurantUser,
     RevokedJWT,
@@ -37,6 +39,7 @@ from .models import (
     User,
 )
 from .tab_sessions import TAB_ID, tab_cookie_header
+from .time_utils import utc_now
 from .validation import is_valid_email
 
 auth_blueprint = Blueprint("auth", __name__)
@@ -46,6 +49,20 @@ VEHICLE_TYPES = {"BICYCLE", "MOTORCYCLE", "SCOOTER"}
 FULL_NAME_MAX_LENGTH = 120
 PASSWORD_MIN_LENGTH = 8
 PASSWORD_MAX_LENGTH = 128
+
+
+def password_error(password: object) -> str | None:
+    if (
+        not isinstance(password, str)
+        or not PASSWORD_MIN_LENGTH <= len(password) <= PASSWORD_MAX_LENGTH
+    ):
+        return (
+            f"Password must be between {PASSWORD_MIN_LENGTH} and "
+            f"{PASSWORD_MAX_LENGTH} characters."
+        )
+    return None
+
+
 PHONE_MAX_LENGTH = 20
 RESTAURANT_NAME_MAX_LENGTH = 150
 ADDRESS_MAX_LENGTH = 500
@@ -414,11 +431,9 @@ def register():
     if not isinstance(normalized_email, str) or not is_valid_email(normalized_email.strip()):
         return jsonify(error="A valid email address is required."), 400
     email = normalized_email
-    if (
-        not isinstance(password, str)
-        or not PASSWORD_MIN_LENGTH <= len(password) <= PASSWORD_MAX_LENGTH
-    ):
-        return jsonify(error="Password must be between 8 and 128 characters."), 400
+    password_message = password_error(password)
+    if password_message is not None:
+        return jsonify(error=password_message), 400
     normalized_phone = phone.strip() if isinstance(phone, str) else None
     if phone is not None and (normalized_phone is None or len(normalized_phone) > PHONE_MAX_LENGTH):
         return jsonify(error="Phone must be 20 characters or fewer."), 400
@@ -840,11 +855,9 @@ def change_password():
     new_password = payload.get("newPassword")
     if not isinstance(current_password, str) or not current_password:
         return jsonify(error="Current password is required."), 400
-    if (
-        not isinstance(new_password, str)
-        or not PASSWORD_MIN_LENGTH <= len(new_password) <= PASSWORD_MAX_LENGTH
-    ):
-        return jsonify(error="Password must be between 8 and 128 characters."), 400
+    password_message = password_error(new_password)
+    if password_message is not None:
+        return jsonify(error=password_message), 400
     try:
         current_password.encode("utf-8")
         new_password.encode("utf-8")
@@ -872,6 +885,15 @@ def change_password():
 
     locked_user.password_hash = generate_password_hash(new_password)
     locked_user.credential_version = (locked_user.credential_version or 0) + 1
+    db.session.execute(
+        update(PasswordResetToken)
+        .where(
+            PasswordResetToken.user_id == locked_user.id,
+            PasswordResetToken.used_at.is_(None),
+        )
+        .values(used_at=utc_now())
+        .execution_options(synchronize_session=False)
+    )
     db.session.commit()
     return _session_response(locked_user)
 

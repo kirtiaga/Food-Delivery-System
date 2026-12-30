@@ -154,3 +154,7 @@ Each dated entry is stored as a separate file under `changes/YYYY-MM-DD/`.
 - [19:59 +05:30 - Align dashboard layouts](changes/2026-12-29/1959-align-dashboard-layouts.md)
 - [20:05 +05:30 - Raise profile menu pull request](changes/2026-12-29/2005-raise-profile-menu-pr.md)
 - [20:24 +05:30 - Make dashboard headings smaller than the greeting](changes/2026-12-29/2024-dashboard-heading-hierarchy.md)
+
+### 2026-12-30
+
+- [21:11 +05:30 - Resolve PR 24 review comments](changes/2026-12-30/2111-resolve-pr24-review-comments.md)

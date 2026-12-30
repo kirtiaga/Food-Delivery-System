@@ -292,7 +292,7 @@ Requirements:
   The header profile icon uses the first letter of the name. Opening the profile menu
   shows the name, email, and role, then lets the user change their password or
   sign out. Changing a password requires the current password and ends other
-  sessions for that account.
+  sessions for that account and cancels unused password-reset links.
 - Signed-in users receive persistent in-app notifications for order updates.
 - When SMTP is configured, users receive emails for registration, rider and
   restaurant approval or rejection, and order updates including delivery.

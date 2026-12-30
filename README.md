@@ -104,7 +104,8 @@ Authentication endpoints:
   previous refresh token cannot be reused
 - `POST /api/auth/logout` - clear the JWT cookies
 - `POST /api/auth/change-password` - change the signed-in user's password after
-  confirming the current password; other sessions for that account end
+  confirming the current password; other sessions for that account end and
+  unused reset links are cancelled
 - `GET /api/auth/applications` - list applications (ADMIN only); optional
   `role` is RIDER or RESTAURANT and `status` is PENDING, APPROVED, or REJECTED
 - `GET /api/auth/applications/<userId>` - get full application details and review

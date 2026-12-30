@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { ForgotPasswordPage, ResetPasswordPage } from './pages/PasswordResetPages.jsx';
-import { ChangePasswordPage, ProfilePage } from './pages/AccountPages.jsx';
+import { ChangePasswordPage } from './pages/AccountPages.jsx';
 import { Notifications } from './pages/Notifications.jsx';
 import { ActionPopups } from './pages/ActionPopups.jsx';
 import { ProfileMenu } from './pages/ProfileMenu.jsx';
@@ -64,29 +64,18 @@ function AppRoutes() {
   if (showRedirectedLogin) {
     return <LoginPage />;
   }
-  if (user && location.pathname === '/profile') {
-    return (
-      <>
-        <ProfilePage />
-        <Notifications key={user.id} user={user} />
-      </>
-    );
-  }
-  if (user && location.pathname === '/change-password') {
-    return (
-      <>
-        <ChangePasswordPage />
-        <Notifications key={user.id} user={user} />
-      </>
-    );
-  }
   if (
     user?.role === 'RIDER' &&
-    (user.approvalStatus === 'PENDING' || user.approvalStatus === 'REJECTED')
+    (user.approvalStatus === 'PENDING' || user.approvalStatus === 'REJECTED') &&
+    location.pathname !== '/change-password'
   ) {
     return <RiderApplicantLayout key={user.id} user={user} onApproved={reloadUser} />;
   }
-  if (user?.role === 'CUSTOMER' && (!selectedCity || isChangingCity)) {
+  if (
+    user?.role === 'CUSTOMER' &&
+    (!selectedCity || isChangingCity) &&
+    location.pathname !== '/change-password'
+  ) {
     return (
       <main className="dashboard-page">
         <section className="checkout-panel city-selection-panel">
@@ -161,7 +150,6 @@ function AppRoutes() {
         <Route path="/checkout" element={<CheckoutPage />} />
         <Route path="/orders" element={<CustomerOrdersRoute />} />
         <Route path="/orders/:orderId" element={<CustomerOrdersRoute />} />
-        <Route path="/profile" element={<ProfilePage />} />
         <Route path="/change-password" element={<ChangePasswordPage />} />
         <Route path="/" element={<HomePage />} />
         <Route

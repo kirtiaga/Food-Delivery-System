@@ -3,7 +3,12 @@ import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 
 import { AuthContext } from './context/appContexts.js';
-import { formatProfileRole, getProfileInitials, ProfileMenu } from './pages/ProfileMenu.jsx';
+import {
+  formatProfileRole,
+  getDisplayName,
+  getProfileInitial,
+  ProfileMenu,
+} from './pages/ProfileMenu.jsx';
 
 function renderMenu(user, signOut = vi.fn()) {
   return render(
@@ -18,9 +23,14 @@ function renderMenu(user, signOut = vi.fn()) {
 
 describe('profile initials and roles', () => {
   it('uses the first letter of the user name', () => {
-    expect(getProfileInitials('Alex Customer')).toBe('A');
-    expect(getProfileInitials('  Madonna  ')).toBe('M');
-    expect(getProfileInitials('')).toBe('?');
+    expect(getProfileInitial('Alex Customer')).toBe('A');
+    expect(getProfileInitial('  Madonna  ')).toBe('M');
+    expect(getProfileInitial('')).toBe('?');
+  });
+
+  it('uses a fallback display name', () => {
+    expect(getDisplayName({ fullName: 'Alex Customer' })).toBe('Alex Customer');
+    expect(getDisplayName({})).toBe('Signed-in user');
   });
 
   it('shows readable role labels', () => {
@@ -40,21 +50,21 @@ describe('profile menu', () => {
 
     const button = screen.getByRole('button', { name: 'Account menu for Alex Customer' });
     expect(button).toHaveTextContent('A');
-    expect(screen.queryByRole('menu', { name: 'Account menu' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('menuitem', { name: 'Sign out' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Account menu')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument();
 
     fireEvent.click(button);
 
-    const menu = screen.getByRole('menu', { name: 'Account menu' });
-    expect(menu).toHaveTextContent('Alex Customer');
-    expect(menu).toHaveTextContent('alex@example.com');
-    expect(menu).toHaveTextContent('Customer');
-    expect(screen.queryByRole('menuitem', { name: 'Profile' })).not.toBeInTheDocument();
-    expect(screen.getByRole('menuitem', { name: 'Change password' })).toHaveAttribute(
+    const panel = screen.getByLabelText('Account menu');
+    expect(panel).toHaveTextContent('Alex Customer');
+    expect(panel).toHaveTextContent('alex@example.com');
+    expect(panel).toHaveTextContent('Customer');
+    expect(screen.queryByRole('link', { name: 'Profile' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Change password' })).toHaveAttribute(
       'href',
       '/change-password',
     );
-    expect(screen.getByRole('menuitem', { name: 'Sign out' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeVisible();
     expect(button).toHaveAttribute('aria-expanded', 'true');
   });
 
@@ -68,11 +78,11 @@ describe('profile menu', () => {
     const button = screen.getByRole('button', { name: 'Account menu for Alex Customer' });
     fireEvent.click(button);
     fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('menu', { name: 'Account menu' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Account menu')).not.toBeInTheDocument();
 
     fireEvent.click(button);
     fireEvent.pointerDown(screen.getByRole('button', { name: 'Outside' }));
-    expect(screen.queryByRole('menu', { name: 'Account menu' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Account menu')).not.toBeInTheDocument();
   });
 
   it('signs out from the profile menu', async () => {
@@ -87,7 +97,7 @@ describe('profile menu', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Account menu for Alex Customer' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Sign out' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
     expect(signOut).toHaveBeenCalledTimes(1);
   });
 

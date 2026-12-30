@@ -1,4 +1,5 @@
 import { useAuth } from '../context/appContexts.js';
+import { getDisplayName } from './ProfileMenu.jsx';
 
 export function DashboardWelcome() {
   const { user } = useAuth();
@@ -6,11 +7,9 @@ export function DashboardWelcome() {
     return null;
   }
 
-  const displayName = user.fullName || 'Signed-in user';
-
   return (
     <section aria-label="Welcome" className="dashboard-welcome">
-      <h1>Welcome {displayName}</h1>
+      <h1>Welcome {getDisplayName(user)}</h1>
     </section>
   );
 }
