@@ -69,9 +69,9 @@ The user asked to fix, commit, reply to, and resolve the review comments on pull
 
 **Commit/push:**
 
-- Commit: pending
-- Push: pending
+- Commit: `35ea201` on `feature/profile-menu`
+- Push: `origin/feature/profile-menu`
 
 **Follow-up:**
 
-- Reply to and resolve the 10 review threads after the commit is on the pull request
+- None. All 10 review threads were answered and resolved on pull request 24.
